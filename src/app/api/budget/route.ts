@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { AuthError, requireAdmin, requireUser } from "@/lib/auth";
 import { sql } from "@/lib/db";
+import { newId } from "@/lib/ids";
 import { listBudgetItems } from "@/lib/queries";
 import { ensureSeeded } from "@/lib/seed";
 
@@ -32,10 +33,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Jaar en label zijn verplicht." }, { status: 400 });
     }
     const rows = await sql(
-      `insert into budget_items (year, label, planned_usd, sort_order)
-       values ($1,$2,$3, coalesce((select max(sort_order)+1 from budget_items where year=$1), 1))
+      `insert into budget_items (id, year, label, planned_usd, sort_order)
+       values ($1,$2,$3,$4, coalesce((select max(sort_order)+1 from budget_items where year=$2), 1))
        returning *`,
-      [year, label, planned],
+      [newId(), year, label, planned],
     );
     return NextResponse.json(rows[0], { status: 201 });
   } catch (error) {

@@ -4,6 +4,7 @@ import { sql } from "@/lib/db";
 import { listInvestors } from "@/lib/queries";
 import { ensureSeeded } from "@/lib/seed";
 import { toUsd } from "@/lib/format";
+import { newId } from "@/lib/ids";
 import { getFxRate } from "@/lib/queries";
 
 export async function GET() {
@@ -35,20 +36,22 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Naam is verplicht." }, { status: 400 });
     }
     const target = Number(body.target_usd ?? 11000);
+    const investorId = newId();
     const rows = await sql(
-      `insert into investors (display_name, target_usd, notes, sort_order)
-       values ($1, $2, $3, coalesce((select max(sort_order)+1 from investors), 1))
+      `insert into investors (id, display_name, target_usd, notes, sort_order)
+       values ($1, $2, $3, $4, coalesce((select max(sort_order)+1 from investors), 1))
        returning *`,
-      [name, target, body.notes?.trim() ?? ""],
+      [investorId, name, target, body.notes?.trim() ?? ""],
     );
     const investor = rows[0] as { id: string };
     if (body.contribution_amount && body.contribution_amount > 0) {
       const currency = body.contribution_currency === "EUR" ? "EUR" : "USD";
       const fx = await getFxRate();
       await sql(
-        `insert into contributions (investor_id, amount, currency, amount_usd, contributed_on, note)
-         values ($1,$2,$3,$4, current_date, $5)`,
+        `insert into contributions (id, investor_id, amount, currency, amount_usd, contributed_on, note)
+         values ($1,$2,$3,$4,$5, current_date, $6)`,
         [
+          newId(),
           investor.id,
           body.contribution_amount,
           currency,

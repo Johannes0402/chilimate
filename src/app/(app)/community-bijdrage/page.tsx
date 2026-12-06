@@ -36,7 +36,7 @@ export default async function CommunityDuesPage({
           monthlyDueUsd={settings.annualDueUsd / 12}
           status={status}
           investors={investors
-            .filter((i) => !i.display_name.toLowerCase().includes("nieuwe plek"))
+            .filter((i) => !i.display_name.toLowerCase().includes("open plek"))
             .map((i) => ({ id: i.id, display_name: i.display_name }))}
         />
       ) : null}

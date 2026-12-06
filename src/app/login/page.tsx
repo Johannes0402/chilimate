@@ -5,15 +5,12 @@ import { ensureSeeded } from "@/lib/seed";
 
 export default async function LoginPage() {
   let needsSetup = true;
-  let bootError: string | null = null;
+  let bootError = false;
   try {
     await ensureSeeded();
     needsSetup = (await countUsers()) === 0;
-  } catch (error) {
-    bootError =
-      error instanceof Error
-        ? error.message
-        : "Database of setup is tijdelijk niet bereikbaar.";
+  } catch {
+    bootError = true;
   }
 
   return (
@@ -48,11 +45,8 @@ export default async function LoginPage() {
                 Even geduld
               </h2>
               <p className="mt-2 text-sm text-muted-foreground">
-                De database start nog of gaf een fout. Vernieuw over een paar
-                seconden. Als het blijft: zeg het in de chat.
-              </p>
-              <p className="mt-3 rounded-lg bg-secondary/70 px-3 py-2 text-xs text-muted-foreground">
-                {bootError}
+                De server start nog of is tijdelijk niet bereikbaar. Vernieuw over
+                een paar seconden.
               </p>
             </>
           ) : needsSetup ? (
@@ -61,8 +55,8 @@ export default async function LoginPage() {
                 Eerste setup
               </h2>
               <p className="mt-2 text-sm text-muted-foreground">
-                Er zijn nog geen accounts. Maak eerst de twee admin-accounts aan
-                met een wachtwoord dat alleen jullie kennen.
+                Er zijn nog geen accounts. Maak de eerste admin aan met setup-code
+                en een eigen wachtwoord.
               </p>
               <Link
                 href="/setup"

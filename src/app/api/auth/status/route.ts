@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
-import { countUsers, resolveAuthSecret } from "@/lib/auth";
+import {
+  countUsers,
+  resolveAuthSecret,
+  resolveSetupBootstrapSecret,
+} from "@/lib/auth";
 import { ensureSeeded } from "@/lib/seed";
 
 export async function GET() {
@@ -9,11 +13,13 @@ export async function GET() {
     return NextResponse.json({
       needsSetup: users === 0,
       authConfigured: Boolean(resolveAuthSecret()),
+      bootstrapConfigured: Boolean(resolveSetupBootstrapSecret()),
     });
   } catch {
-    return NextResponse.json(
-      { needsSetup: true, authConfigured: Boolean(resolveAuthSecret()) },
-      { status: 200 },
-    );
+    return NextResponse.json({
+      needsSetup: true,
+      authConfigured: Boolean(resolveAuthSecret()),
+      bootstrapConfigured: Boolean(resolveSetupBootstrapSecret()),
+    });
   }
 }

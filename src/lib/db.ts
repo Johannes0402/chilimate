@@ -25,16 +25,7 @@ async function getPool() {
     pool = new pg.Pool({
       connectionString: databaseUrl,
       max: 5,
-      ssl:
-        databaseUrl.includes("localhost") || databaseUrl.includes("127.0.0.1")
-          ? undefined
-          : { rejectUnauthorized: false },
     });
-    try {
-      await pool.query('create extension if not exists "pgcrypto"');
-    } catch {
-      // Extension may already exist or be managed by the host.
-    }
   }
   return pool;
 }

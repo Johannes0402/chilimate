@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { AuthError, requireAdmin } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { toUsd } from "@/lib/format";
+import { newId } from "@/lib/ids";
 import { getFxRate } from "@/lib/queries";
 import { ensureSeeded } from "@/lib/seed";
 
@@ -23,9 +24,10 @@ export async function POST(request: Request) {
     const currency = body.currency === "EUR" ? "EUR" : "USD";
     const fx = await getFxRate();
     const rows = await sql(
-      `insert into contributions (investor_id, amount, currency, amount_usd, contributed_on, note)
-       values ($1,$2,$3,$4,$5,$6) returning *`,
+      `insert into contributions (id, investor_id, amount, currency, amount_usd, contributed_on, note)
+       values ($1,$2,$3,$4,$5,$6,$7) returning *`,
       [
+        newId(),
         body.investor_id,
         amount,
         currency,

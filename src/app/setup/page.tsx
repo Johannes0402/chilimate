@@ -1,19 +1,21 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { SetupForm } from "@/components/setup-form";
-import { countUsers } from "@/lib/auth";
+import {
+  countUsers,
+  resolveSetupBootstrapSecret,
+} from "@/lib/auth";
 import { ensureSeeded } from "@/lib/seed";
 
 export default async function SetupPage() {
-  let bootError: string | null = null;
+  let bootError = false;
+  let bootstrapReady = false;
   try {
     await ensureSeeded();
     if ((await countUsers()) > 0) redirect("/login");
-  } catch (error) {
-    bootError =
-      error instanceof Error
-        ? error.message
-        : "Database of setup is tijdelijk niet bereikbaar.";
+    bootstrapReady = Boolean(resolveSetupBootstrapSecret());
+  } catch {
+    bootError = true;
   }
 
   return (
@@ -34,11 +36,7 @@ export default async function SetupPage() {
           {bootError ? (
             <>
               <p className="mt-2 text-sm text-muted-foreground">
-                Setup kan nu niet starten door een serverfout. Vernieuw de pagina
-                of probeer opnieuw na een herpublicatie.
-              </p>
-              <p className="mt-3 rounded-lg bg-secondary/70 px-3 py-2 text-xs text-muted-foreground">
-                {bootError}
+                Setup kan nu niet starten. Vernieuw de pagina of probeer later opnieuw.
               </p>
               <Link href="/login" className="mt-4 inline-block text-sm text-[var(--canopy)]">
                 ← Terug
@@ -47,10 +45,10 @@ export default async function SetupPage() {
           ) : (
             <>
               <p className="mt-2 text-sm text-muted-foreground">
-                Eenmalig: kies een sterk wachtwoord (min. 10 tekens) voor de twee
-                start-admins. Daarna is deze pagina dicht.
+                Eenmalig: setup-code + sterk wachtwoord (min. 10 tekens) voor de
+                eerste admin. Daarna is deze pagina dicht.
               </p>
-              <SetupForm />
+              <SetupForm bootstrapReady={bootstrapReady} />
             </>
           )}
         </div>

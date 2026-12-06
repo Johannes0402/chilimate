@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { AuthError, requireAdmin, requireUser } from "@/lib/auth";
 import { sql } from "@/lib/db";
+import { newId } from "@/lib/ids";
 import { listMeetings } from "@/lib/queries";
 import { ensureSeeded } from "@/lib/seed";
 
@@ -31,10 +32,12 @@ export async function POST(request: Request) {
     if (!title || !body.meeting_date) {
       return NextResponse.json({ error: "Datum en titel zijn verplicht." }, { status: 400 });
     }
-    const rows = await sql<{ id: string }>(
-      `insert into meetings (meeting_date, title, attendees, body, created_by)
-       values ($1,$2,$3,$4,$5) returning id`,
+    const meetingId = newId();
+    await sql(
+      `insert into meetings (id, meeting_date, title, attendees, body, created_by)
+       values ($1,$2,$3,$4,$5,$6)`,
       [
+        meetingId,
         body.meeting_date,
         title,
         body.attendees?.trim() ?? "",
@@ -42,13 +45,13 @@ export async function POST(request: Request) {
         admin.id,
       ],
     );
-    const meetingId = rows[0].id;
     for (const action of body.actions ?? []) {
       if (!action.title?.trim()) continue;
       await sql(
-        `insert into action_items (meeting_id, title, owner, due_date)
-         values ($1,$2,$3,$4)`,
+        `insert into action_items (id, meeting_id, title, owner, due_date)
+         values ($1,$2,$3,$4,$5)`,
         [
+          newId(),
           meetingId,
           action.title.trim(),
           action.owner?.trim() ?? "",

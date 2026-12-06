@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { AuthError, requireAdmin, requireUser } from "@/lib/auth";
 import { sql } from "@/lib/db";
+import { newId } from "@/lib/ids";
 import {
   communityDueStatus,
   getCommunityDueSettings,
@@ -72,10 +73,11 @@ export async function POST(request: Request) {
 
     const rows = await sql(
       `insert into community_dues
-        (investor_id, year, amount_usd, paid_on, period_label, note, created_by)
-       values ($1,$2,$3,$4,$5,$6,$7)
+        (id, investor_id, year, amount_usd, paid_on, period_label, note, created_by)
+       values ($1,$2,$3,$4,$5,$6,$7,$8)
        returning *`,
       [
+        newId(),
         body.investor_id,
         year,
         amount,

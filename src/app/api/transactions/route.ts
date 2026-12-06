@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { AuthError, requireUser } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { toUsd } from "@/lib/format";
+import { newId } from "@/lib/ids";
 import { ensureSeeded } from "@/lib/seed";
 import { getFxRate } from "@/lib/queries";
 
@@ -61,10 +62,11 @@ export async function POST(request: Request) {
 
     const rows = await sql(
       `insert into transactions
-        (amount, currency, fx_rate, amount_usd, category, description, funding, direction, status, paid_by_name, transaction_date, created_by, approved_by, approved_at)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+        (id, amount, currency, fx_rate, amount_usd, category, description, funding, direction, status, paid_by_name, transaction_date, created_by, approved_by, approved_at)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
        returning *`,
       [
+        newId(),
         amount,
         currency,
         fx,

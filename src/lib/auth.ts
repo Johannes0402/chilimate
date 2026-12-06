@@ -7,8 +7,12 @@ import type { Role, SessionUser } from "./types";
 const COOKIE = "chilimate_session";
 
 export function resolveAuthSecret(): string | null {
-  const raw =
-    process.env.AUTH_SECRET?.trim() || process.env.CURSOR_APP_ID?.trim() || "";
+  const raw = process.env.AUTH_SECRET?.trim() || "";
+  return raw.length > 0 ? raw : null;
+}
+
+export function resolveSetupBootstrapSecret(): string | null {
+  const raw = process.env.SETUP_BOOTSTRAP_SECRET?.trim() || "";
   return raw.length > 0 ? raw : null;
 }
 

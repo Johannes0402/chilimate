@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { AuthError, hashPassword, requireAdmin } from "@/lib/auth";
 import { sql } from "@/lib/db";
+import { newId } from "@/lib/ids";
 import { listUsers } from "@/lib/queries";
 import { ensureSeeded } from "@/lib/seed";
 
@@ -38,10 +39,10 @@ export async function POST(request: Request) {
     const role = body.role === "admin" ? "admin" : "member";
     const passwordHash = await hashPassword(password);
     const rows = await sql(
-      `insert into users (email, name, role, password_hash)
-       values ($1,$2,$3,$4)
+      `insert into users (id, email, name, role, password_hash)
+       values ($1,$2,$3,$4,$5)
        returning id, email, name, role, created_at`,
-      [email, name, role, passwordHash],
+      [newId(), email, name, role, passwordHash],
     );
     return NextResponse.json(rows[0], { status: 201 });
   } catch (error) {

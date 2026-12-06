@@ -16,20 +16,8 @@ export async function POST(request: Request) {
     await ensureSeeded();
     if (!resolveAuthSecret()) {
       return NextResponse.json(
-        { error: "AUTH_SECRET ontbreekt op de server." },
+        { error: "Server is nog niet geconfigureerd." },
         { status: 503 },
-      );
-    }
-
-    const ip =
-      request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-      request.headers.get("x-real-ip") ||
-      "unknown";
-    const limited = consumeRateLimit(`login:${ip}`, 8, 15 * 60 * 1000);
-    if (!limited.ok) {
-      return NextResponse.json(
-        { error: `Te veel pogingen. Probeer over ${limited.retryAfterSec}s.` },
-        { status: 429 },
       );
     }
 
@@ -41,7 +29,7 @@ export async function POST(request: Request) {
     }
 
     const body = (await request.json()) as { email?: string; password?: string };
-    const email = body.email?.trim() ?? "";
+    const email = body.email?.trim().toLowerCase() ?? "";
     const password = body.password ?? "";
     if (!email || !password) {
       return NextResponse.json(
@@ -49,6 +37,15 @@ export async function POST(request: Request) {
         { status: 400 },
       );
     }
+
+    const limited = consumeRateLimit(`login:${email}`, 8, 15 * 60 * 1000);
+    if (!limited.ok) {
+      return NextResponse.json(
+        { error: `Te veel pogingen. Probeer over ${limited.retryAfterSec}s.` },
+        { status: 429 },
+      );
+    }
+
     const user = await findUserByEmail(email);
     if (!user || !(await verifyPassword(password, user.password_hash))) {
       return NextResponse.json(
@@ -71,7 +68,6 @@ export async function POST(request: Request) {
     if (error instanceof AuthError) {
       return NextResponse.json({ error: error.message }, { status: error.status });
     }
-    console.error(error);
     return NextResponse.json(
       { error: "Inloggen mislukt. Probeer opnieuw." },
       { status: 500 },

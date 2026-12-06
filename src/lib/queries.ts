@@ -190,7 +190,7 @@ export async function communityDueStatus(year: number): Promise<DueStatus[]> {
   const monthly = annualDueUsd / 12;
 
   return investors
-    .filter((inv) => !inv.display_name.toLowerCase().includes("nieuwe plek"))
+    .filter((inv) => !inv.display_name.toLowerCase().includes("open plek"))
     .map((inv) => {
       const paid = payments
         .filter((p) => p.investor_id === inv.id)

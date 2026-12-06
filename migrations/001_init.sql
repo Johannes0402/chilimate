@@ -1,5 +1,5 @@
 create table if not exists users (
-  id uuid primary key default gen_random_uuid(),
+  id text primary key,
   email text not null unique,
   name text not null,
   role text not null check (role in ('admin', 'member')),
@@ -13,7 +13,7 @@ create table if not exists settings (
 );
 
 create table if not exists investors (
-  id uuid primary key default gen_random_uuid(),
+  id text primary key,
   display_name text not null,
   target_usd numeric(12, 2) not null default 11000,
   notes text not null default '',
@@ -23,8 +23,8 @@ create table if not exists investors (
 );
 
 create table if not exists contributions (
-  id uuid primary key default gen_random_uuid(),
-  investor_id uuid not null references investors(id) on delete cascade,
+  id text primary key,
+  investor_id text not null references investors(id) on delete cascade,
   amount numeric(12, 2) not null,
   currency text not null check (currency in ('USD', 'EUR')),
   amount_usd numeric(12, 2) not null,
@@ -34,7 +34,7 @@ create table if not exists contributions (
 );
 
 create table if not exists transactions (
-  id uuid primary key default gen_random_uuid(),
+  id text primary key,
   amount numeric(12, 2) not null,
   currency text not null check (currency in ('USD', 'EUR')),
   fx_rate numeric(8, 4) not null default 1.10,
@@ -46,14 +46,14 @@ create table if not exists transactions (
   status text not null check (status in ('pending', 'approved', 'rejected')),
   paid_by_name text not null default '',
   transaction_date date not null,
-  created_by uuid references users(id) on delete set null,
-  approved_by uuid references users(id) on delete set null,
+  created_by text references users(id) on delete set null,
+  approved_by text references users(id) on delete set null,
   approved_at timestamptz,
   created_at timestamptz not null default now()
 );
 
 create table if not exists budget_items (
-  id uuid primary key default gen_random_uuid(),
+  id text primary key,
   year int not null,
   label text not null,
   planned_usd numeric(12, 2) not null default 0,
@@ -61,19 +61,19 @@ create table if not exists budget_items (
 );
 
 create table if not exists meetings (
-  id uuid primary key default gen_random_uuid(),
+  id text primary key,
   meeting_date date not null,
   title text not null,
   attendees text not null default '',
   body text not null default '',
-  created_by uuid references users(id) on delete set null,
+  created_by text references users(id) on delete set null,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
 
 create table if not exists action_items (
-  id uuid primary key default gen_random_uuid(),
-  meeting_id uuid not null references meetings(id) on delete cascade,
+  id text primary key,
+  meeting_id text not null references meetings(id) on delete cascade,
   title text not null,
   owner text not null default '',
   due_date date,
