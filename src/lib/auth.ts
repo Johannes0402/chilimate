@@ -16,6 +16,11 @@ export function resolveSetupBootstrapSecret(): string | null {
   return raw.length > 0 ? raw : null;
 }
 
+export function resolveAdminBootstrapPassword(): string | null {
+  const raw = process.env.ADMIN_BOOTSTRAP_PASSWORD?.trim() || "";
+  return raw.length >= 10 ? raw : null;
+}
+
 function secretKey() {
   const raw = resolveAuthSecret();
   if (!raw) {

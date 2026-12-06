@@ -4,6 +4,7 @@ import {
   countUsers,
   createSessionToken,
   hashPassword,
+  resolveAdminBootstrapPassword,
   resolveAuthSecret,
   resolveSetupBootstrapSecret,
   setSessionCookie,
@@ -36,9 +37,13 @@ export async function POST(request: Request) {
     }
 
     const expected = resolveSetupBootstrapSecret();
-    if (!expected) {
+    const adminPassword = resolveAdminBootstrapPassword();
+    if (!expected || !adminPassword) {
       return NextResponse.json(
-        { error: "Setup is geblokkeerd tot de bootstrap-secret is gezet." },
+        {
+          error:
+            "Setup is geblokkeerd tot SETUP_BOOTSTRAP_SECRET en ADMIN_BOOTSTRAP_PASSWORD gezet zijn.",
+        },
         { status: 503 },
       );
     }
@@ -58,12 +63,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const body = (await request.json()) as {
-      password?: string;
-      confirm?: string;
-      bootstrapSecret?: string;
-    };
-
+    const body = (await request.json()) as { bootstrapSecret?: string };
     const provided = body.bootstrapSecret?.trim() ?? "";
     if (!provided || !secretsEqual(provided, expected)) {
       return NextResponse.json(
@@ -72,21 +72,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const password = body.password ?? "";
-    if (password.length < 10) {
-      return NextResponse.json(
-        { error: "Kies een wachtwoord van minstens 10 tekens." },
-        { status: 400 },
-      );
-    }
-    if (password !== (body.confirm ?? "")) {
-      return NextResponse.json(
-        { error: "Wachtwoorden komen niet overeen." },
-        { status: 400 },
-      );
-    }
-
-    const passwordHash = await hashPassword(password);
+    const passwordHash = await hashPassword(adminPassword);
     const id = newId();
     const rows = await sql<{
       id: string;

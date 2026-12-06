@@ -17,6 +17,7 @@ Webportaal voor de Chilimate / New Earth community op Ometepe: gedeeld overzicht
 npm install
 export AUTH_SECRET="jouw-lokale-geheime-sleutel"
 export SETUP_BOOTSTRAP_SECRET="jouw-eenmalige-setup-code"
+export ADMIN_BOOTSTRAP_PASSWORD="wachtwoord-voor-johannes-min-10-tekens"
 env -u DATABASE_URL npm run dev
 ```
 
@@ -24,8 +25,8 @@ Open [http://127.0.0.1:3457](http://127.0.0.1:3457).
 
 1. Ga naar **/setup**
 2. Vul de setup-code in (= `SETUP_BOOTSTRAP_SECRET`)
-3. Kies een wachtwoord voor de eerste admin: `johannes0402@proton.me`
-4. Log daarna in met dat account
+3. Admin `johannes0402@proton.me` krijgt het wachtwoord uit `ADMIN_BOOTSTRAP_PASSWORD`
+4. Log daarna in; nieuwe accounts alleen via **Beheer** (geen open registratie)
 
 Demo-seeddata gebruikt anonieme unit-namen (geen echte investeerdersgegevens).
 
@@ -35,6 +36,7 @@ Zet in Secrets:
 
 - `AUTH_SECRET` — sessie-ondertekening (verplicht)
 - `SETUP_BOOTSTRAP_SECRET` — eenmalige setup-code (verplicht tot de eerste admin bestaat)
+- `ADMIN_BOOTSTRAP_PASSWORD` — wachtwoord voor `johannes0402@proton.me` (min. 10 tekens)
 
 ```bash
 npm run build

@@ -71,8 +71,8 @@ export default async function LoginPage() {
                 Inloggen
               </h2>
               <p className="mt-2 text-sm text-muted-foreground">
-                Alleen community-leden. Iedereen ziet dezelfde cijfers; admins
-                keuren wijzigingen goed.
+                Alleen met een account dat Johannes (of een andere admin) heeft
+                aangemaakt. Geen open registratie.
               </p>
               <LoginForm />
             </>
