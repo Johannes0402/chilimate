@@ -1,6 +1,6 @@
 "use client";
 
-import { apiFetch } from "@/lib/api-fetch";
+import { apiFetch, readApiJson } from "@/lib/api-fetch";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -23,8 +23,9 @@ export function UserForm() {
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const formEl = e.currentTarget;
+    const form = new FormData(formEl);
     setLoading(true);
-    const form = new FormData(e.currentTarget);
     try {
       const res = await apiFetch("/api/users", {
         method: "POST",
@@ -36,19 +37,20 @@ export function UserForm() {
           role,
         }),
       });
-      const data = await res.json();
+      const data = await readApiJson<{ error?: string }>(res);
       if (!res.ok) {
         toast.error(data.error || "Mislukt");
         return;
       }
       toast.success("Gebruiker aangemaakt");
-      e.currentTarget.reset();
-      router.refresh();
+      formEl.reset();
     } catch {
       toast.error("Netwerkfout");
+      return;
     } finally {
       setLoading(false);
     }
+    router.refresh();
   }
 
   return (

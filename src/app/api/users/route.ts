@@ -44,7 +44,10 @@ export async function POST(request: Request) {
        returning id, email, name, role, active, failed_login_count, locked_at, created_at`,
       [newId(), email, name, role, passwordHash],
     );
-    return NextResponse.json(rows[0], { status: 201 });
+    // Dates from pg must be JSON-safe; an empty 201 also used to trip the client parser.
+    return NextResponse.json(JSON.parse(JSON.stringify(rows[0] ?? { ok: true })), {
+      status: 201,
+    });
   } catch (error) {
     if (error instanceof AuthError) {
       return NextResponse.json({ error: error.message }, { status: error.status });

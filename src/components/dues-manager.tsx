@@ -1,6 +1,6 @@
 "use client";
 
-import { apiFetch } from "@/lib/api-fetch";
+import { apiFetch, readApiJson } from "@/lib/api-fetch";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -78,18 +78,19 @@ export function DuesManager({
           paid_on: paidOn,
         }),
       });
-      const data = await res.json();
+      const data = await readApiJson<{ error?: string }>(res);
       if (!res.ok) {
         toast.error(data.error || "Opslaan mislukt");
         return;
       }
       toast.success("Bijdrage geregistreerd");
-      router.refresh();
     } catch {
       toast.error("Netwerkfout");
+      return;
     } finally {
       setLoading(false);
     }
+    router.refresh();
   }
 
   return (

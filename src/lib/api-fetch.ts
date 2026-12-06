@@ -10,3 +10,17 @@ export function apiFetch(input: RequestInfo | URL, init?: RequestInit) {
   }
   return fetch(input, { ...init, headers, credentials: "same-origin" });
 }
+
+/** Parse JSON without throwing on empty or HTML bodies (common on 201/proxied hosts). */
+export function parseApiJson<T = { error?: string }>(text: string): T {
+  if (!text.trim()) return {} as T;
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    return { error: "Onverwacht antwoord van de server." } as T;
+  }
+}
+
+export async function readApiJson<T = { error?: string }>(res: Response): Promise<T> {
+  return parseApiJson<T>(await res.text());
+}

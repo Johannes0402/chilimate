@@ -1,6 +1,6 @@
 "use client";
 
-import { apiFetch } from "@/lib/api-fetch";
+import { apiFetch, readApiJson } from "@/lib/api-fetch";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -28,13 +28,11 @@ export function LoginForm() {
           password: form.get("password"),
         }),
       });
-      let data: { error?: string; needsSetup?: boolean; user?: { name: string } } =
-        {};
-      try {
-        data = await res.json();
-      } catch {
-        data = { error: "Onverwacht antwoord van de server." };
-      }
+      const data = await readApiJson<{
+        error?: string;
+        needsSetup?: boolean;
+        user?: { name: string };
+      }>(res);
       if (!res.ok) {
         if (data.needsSetup) {
           router.push("/setup");
@@ -68,12 +66,7 @@ export function LoginForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: form.get("email") }),
       });
-      let data: { error?: string; message?: string } = {};
-      try {
-        data = await res.json();
-      } catch {
-        data = { error: "Onverwacht antwoord van de server." };
-      }
+      const data = await readApiJson<{ error?: string; message?: string }>(res);
       if (!res.ok) {
         const message = data.error || "Aanvraag mislukt";
         setError(message);
