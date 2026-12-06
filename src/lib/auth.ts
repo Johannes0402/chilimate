@@ -17,7 +17,8 @@ export function normalizeSecret(raw: string): string {
 
 export function resolveAuthSecret(): string | null {
   const raw = normalizeSecret(process.env.AUTH_SECRET ?? "");
-  return raw.length > 0 ? raw : null;
+  // Require enough entropy for HS256 session tokens.
+  return raw.length >= 32 ? raw : null;
 }
 
 export function resolveSetupBootstrapSecret(): string | null {

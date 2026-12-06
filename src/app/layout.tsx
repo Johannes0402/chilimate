@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Fraunces, Source_Sans_3 } from "next/font/google";
+import { headers } from "next/headers";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
 
@@ -19,14 +20,18 @@ export const metadata: Metadata = {
     "Transparant overzicht van inleg, kas, begroting en vergaderingen voor de Chilimate community op Ometepe.",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     <html lang="nl">
-      <body className={`${sans.variable} ${heading.variable} font-sans antialiased`}>
+      <body
+        className={`${sans.variable} ${heading.variable} font-sans antialiased`}
+        data-nonce={nonce}
+      >
         {children}
         <Toaster richColors position="top-center" />
       </body>

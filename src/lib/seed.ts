@@ -1,4 +1,4 @@
-import { sql } from "./db";
+import { sql, withAdvisoryLock } from "./db";
 import { newId } from "./ids";
 
 /** Bumps when sheet import content changes; triggers replace of demo/old import. */
@@ -62,6 +62,8 @@ async function shouldImportSheetData() {
     "select count(*)::text as count from investors",
   );
   const count = Number(countRow?.count ?? 0);
+  // Mid-import marker: only retry when the wipe left an empty set.
+  if (version?.startsWith("importing:") && count > 0) return false;
   if (count === 0) return true;
 
   // Replace anonymized demo units from earlier publishes.
@@ -87,20 +89,23 @@ async function clearFinancialData() {
 
 async function runSeed() {
   await ensureSettings();
-  if (!(await shouldImportSheetData())) return;
-
-  await clearFinancialData();
-  await importSheetData();
-  await setSetting("data_import_version", IMPORT_VERSION);
-  await setSetting(
-    "import_notes",
-    [
-      "Geïmporteerd uit sheet Balans/Begroting/verslagen (sheet_v1).",
-      "Kasuitgaven als Balans-subtotalen zodat In kas ≈ $1859,50 klopt.",
-      "Bonnetjes + Ferry-excels niet regel-voor-regel (voorkomt dubbeltelling).",
-      "Open met groep: uitsplitsen land/bouw-post, lening Duco/Pieter, landkoop Tommie/Michel $4000, unit Nieuwe mensen, Edje/Karuna-naam.",
-    ].join(" "),
-  );
+  await withAdvisoryLock(7272742, async () => {
+    if (!(await shouldImportSheetData())) return;
+    // Marker first so concurrent starters skip wipe/import.
+    await setSetting("data_import_version", `importing:${IMPORT_VERSION}`);
+    await clearFinancialData();
+    await importSheetData();
+    await setSetting("data_import_version", IMPORT_VERSION);
+    await setSetting(
+      "import_notes",
+      [
+        "Geïmporteerd uit sheet Balans/Begroting/verslagen (sheet_v1).",
+        "Kasuitgaven als Balans-subtotalen zodat In kas ≈ $1859,50 klopt.",
+        "Bonnetjes + Ferry-excels niet regel-voor-regel (voorkomt dubbeltelling).",
+        "Open met groep: uitsplitsen land/bouw-post, lening Duco/Pieter, landkoop Tommie/Michel $4000, unit Nieuwe mensen, Edje/Karuna-naam.",
+      ].join(" "),
+    );
+  });
 }
 
 type InvestorSeed = {

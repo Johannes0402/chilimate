@@ -1,5 +1,6 @@
 "use client";
 
+import { apiFetch } from "@/lib/api-fetch";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -65,7 +66,7 @@ export function DuesManager({
     if (user.role !== "admin") return;
     setLoading(true);
     try {
-      const res = await fetch("/api/dues", {
+      const res = await apiFetch("/api/dues", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

@@ -1,5 +1,6 @@
 "use client";
 
+import { apiFetch } from "@/lib/api-fetch";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -17,7 +18,7 @@ export function SetupForm({ bootstrapReady }: { bootstrapReady: boolean }) {
     const form = new FormData(e.currentTarget);
     const raw = form.get("bootstrapSecret");
     try {
-      const res = await fetch("/api/auth/setup", {
+      const res = await apiFetch("/api/auth/setup", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

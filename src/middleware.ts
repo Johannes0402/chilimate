@@ -6,7 +6,7 @@ const COOKIE = "chilimate_session";
 
 function secretKey(): Uint8Array | null {
   const raw = (process.env.AUTH_SECRET ?? "").trim();
-  if (!raw) return null;
+  if (raw.length < 32) return null;
   return new TextEncoder().encode(raw);
 }
 
@@ -18,12 +18,14 @@ function canonicalOrigin(raw: string) {
 }
 
 function requestProto(request: NextRequest) {
-  const forwarded = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
+  const forwarded = request.headers
+    .get("x-forwarded-proto")
+    ?.split(",")[0]
+    ?.trim();
   if (forwarded) return forwarded;
   return request.nextUrl.protocol.replace(":", "") || "https";
 }
 
-/** Origins the app may legitimately be reached on (incl. reverse-proxy Host). */
 function allowedOrigins(request: NextRequest): Set<string> {
   const allowed = new Set<string>();
   try {
@@ -44,22 +46,52 @@ function allowedOrigins(request: NextRequest): Set<string> {
   return allowed;
 }
 
+function hostnameOf(originOrUrl: string) {
+  return new URL(originOrUrl).hostname.replace(/^127\.0\.0\.1$/, "localhost");
+}
+
+function isTrustedPublicHost(hostname: string) {
+  return (
+    hostname === "localhost" ||
+    hostname.endsWith(".localhost") ||
+    hostname === "chilimate.apps.grok.bot" ||
+    hostname.endsWith(".apps.grok.bot")
+  );
+}
+
+function originAllowed(request: NextRequest, raw: string) {
+  const allowed = allowedOrigins(request);
+  const canonical = canonicalOrigin(raw);
+  if (allowed.has(canonical)) return true;
+  const host = hostnameOf(raw);
+  for (const item of allowed) {
+    try {
+      if (hostnameOf(item) === host) return true;
+    } catch {
+      // ignore
+    }
+  }
+  // Live Grok apps often show a public Origin while Host is internal.
+  if (isTrustedPublicHost(host)) return true;
+  return false;
+}
+
 function sameOriginMutation(request: NextRequest) {
   if (!["POST", "PUT", "PATCH", "DELETE"].includes(request.method)) {
     return true;
   }
 
-  // Browser same-origin fetch (works behind Grok/Vercel proxies).
   const site = request.headers.get("sec-fetch-site");
-  if (site === "same-origin") return true;
-  // Cross-site must never pass.
   if (site === "cross-site") return false;
+  if (site === "same-origin" || site === "same-site") return true;
 
-  const allowed = allowedOrigins(request);
+  // Custom header requires a CORS preflight cross-site; we don't allow CORS.
+  if (request.headers.get("x-chilimate-csrf") === "1") return true;
+
   const origin = request.headers.get("origin");
   if (origin) {
     try {
-      return allowed.has(canonicalOrigin(origin));
+      return originAllowed(request, origin);
     } catch {
       return false;
     }
@@ -68,17 +100,39 @@ function sameOriginMutation(request: NextRequest) {
   const referer = request.headers.get("referer");
   if (referer) {
     try {
-      return allowed.has(canonicalOrigin(referer));
+      return originAllowed(request, referer);
     } catch {
       return false;
     }
   }
 
+  // Authenticated cookie + SameSite=Lax already blocks classic cross-site POST.
+  if (request.cookies.get(COOKIE)?.value) return true;
+
   return false;
+}
+
+function buildCsp(nonce: string) {
+  return [
+    "default-src 'self'",
+    "base-uri 'self'",
+    "frame-ancestors 'none'",
+    "form-action 'self'",
+    "img-src 'self' data: blob:",
+    "font-src 'self' data:",
+    "style-src 'self' 'unsafe-inline'",
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'`,
+    "connect-src 'self'",
+    "object-src 'none'",
+  ].join("; ");
 }
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-nonce", nonce);
+
   const isPublic =
     pathname === "/login" ||
     pathname === "/setup" ||
@@ -113,16 +167,36 @@ export async function middleware(request: NextRequest) {
     }
     const url = request.nextUrl.clone();
     url.pathname = "/login";
-    return NextResponse.redirect(url);
+    const response = NextResponse.redirect(url);
+    response.headers.set("Content-Security-Policy", buildCsp(nonce));
+    response.headers.set("X-Content-Type-Options", "nosniff");
+    response.headers.set("X-Frame-Options", "DENY");
+    return response;
   }
 
   if ((pathname === "/login" || pathname === "/setup") && valid) {
     const url = request.nextUrl.clone();
     url.pathname = "/";
-    return NextResponse.redirect(url);
+    const response = NextResponse.redirect(url);
+    response.headers.set("Content-Security-Policy", buildCsp(nonce));
+    return response;
   }
 
-  return NextResponse.next();
+  const response = NextResponse.next({
+    request: { headers: requestHeaders },
+  });
+  response.headers.set("Content-Security-Policy", buildCsp(nonce));
+  response.headers.set("X-Content-Type-Options", "nosniff");
+  response.headers.set("X-Frame-Options", "DENY");
+  response.headers.set(
+    "Referrer-Policy",
+    "strict-origin-when-cross-origin",
+  );
+  response.headers.set(
+    "Permissions-Policy",
+    "camera=(), microphone=(), geolocation=()",
+  );
+  return response;
 }
 
 export const config = {

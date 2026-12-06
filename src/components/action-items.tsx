@@ -1,5 +1,6 @@
 "use client";
 
+import { apiFetch } from "@/lib/api-fetch";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { formatDate } from "@/lib/format";
@@ -10,7 +11,7 @@ export function ActionItemsList({ items }: { items: ActionItem[] }) {
 
   async function toggle(id: string, done: boolean) {
     try {
-      const res = await fetch(`/api/action-items/${id}`, {
+      const res = await apiFetch(`/api/action-items/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ done: !done }),

@@ -1,5 +1,6 @@
 "use client";
 
+import { apiFetch } from "@/lib/api-fetch";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -32,7 +33,7 @@ export function UsersAdmin({
   async function patchUser(id: string, body: Record<string, unknown>) {
     setBusy(id);
     try {
-      const res = await fetch(`/api/users/${id}`, {
+      const res = await apiFetch(`/api/users/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
@@ -55,7 +56,7 @@ export function UsersAdmin({
     if (!confirm("Gebruiker permanent verwijderen?")) return;
     setBusy(id);
     try {
-      const res = await fetch(`/api/users/${id}`, { method: "DELETE" });
+      const res = await apiFetch(`/api/users/${id}`, { method: "DELETE" });
       const data = await res.json();
       if (!res.ok) {
         toast.error(data.error || "Mislukt");
@@ -77,7 +78,7 @@ export function UsersAdmin({
   ) {
     setBusy(id);
     try {
-      const res = await fetch(`/api/password-resets/${id}`, {
+      const res = await apiFetch(`/api/password-resets/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action, password }),

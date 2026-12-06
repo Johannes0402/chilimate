@@ -2,7 +2,11 @@ import { NextResponse } from "next/server";
 import {
   MAX_FAILED_LOGINS,
   clearFailedLogins,
+  clientIpFromRequest,
+  hashClientIp,
+  ipThrottleBlocked,
   recordFailedLogin,
+  recordIpFailure,
 } from "@/lib/account-security";
 import {
   AuthError,
@@ -14,6 +18,9 @@ import {
   verifyPassword,
 } from "@/lib/auth";
 import { ensureSeeded } from "@/lib/seed";
+
+const GENERIC_FAIL =
+  "Inloggen mislukt. Controleer je gegevens of vraag een admin om vrijgave/reset.";
 
 export async function POST(request: Request) {
   try {
@@ -42,48 +49,32 @@ export async function POST(request: Request) {
       );
     }
 
+    const ipHash = hashClientIp(clientIpFromRequest(request));
+    if (await ipThrottleBlocked(ipHash)) {
+      await recordIpFailure(ipHash);
+      return NextResponse.json({ error: GENERIC_FAIL }, { status: 401 });
+    }
+
     const user = await findUserByEmail(email);
+
+    // Uniform responses: no account enumeration / lockout signaling.
     if (!user || !user.active) {
-      return NextResponse.json(
-        { error: "Onjuiste inloggegevens." },
-        { status: 401 },
-      );
+      await recordIpFailure(ipHash);
+      return NextResponse.json({ error: GENERIC_FAIL }, { status: 401 });
     }
 
     if (user.locked_at || user.failed_login_count >= MAX_FAILED_LOGINS) {
-      return NextResponse.json(
-        {
-          error:
-            "Account vergrendeld na 5 mislukte pogingen. Vraag een admin om vrijgave.",
-          locked: true,
-        },
-        { status: 423 },
-      );
+      await recordIpFailure(ipHash);
+      return NextResponse.json({ error: GENERIC_FAIL }, { status: 401 });
     }
 
     if (!(await verifyPassword(password, user.password_hash))) {
-      const updated = await recordFailedLogin(user.id);
-      const locked =
-        Boolean(updated?.locked_at) ||
-        Number(updated?.failed_login_count ?? 0) >= MAX_FAILED_LOGINS;
-      if (locked) {
-        return NextResponse.json(
-          {
-            error:
-              "Account vergrendeld na 5 mislukte pogingen. Vraag een admin om vrijgave.",
-            locked: true,
-          },
-          { status: 423 },
-        );
+      const ip = await recordIpFailure(ipHash);
+      // Only escalate account lockout while this IP is under the abuse ceiling.
+      if (!ip.locked) {
+        await recordFailedLogin(user.id);
       }
-      const left =
-        MAX_FAILED_LOGINS - Number(updated?.failed_login_count ?? 0);
-      return NextResponse.json(
-        {
-          error: `Onjuiste inloggegevens. Nog ${Math.max(left, 0)} poging(en) vóór vergrendeling.`,
-        },
-        { status: 401 },
-      );
+      return NextResponse.json({ error: GENERIC_FAIL }, { status: 401 });
     }
 
     await clearFailedLogins(user.id);

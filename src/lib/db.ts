@@ -47,6 +47,29 @@ export async function sql<T = Record<string, unknown>>(
   return plainRows<T>(result.rows as unknown[]);
 }
 
+/** Serialize critical work across instances when Postgres is available. */
+export async function withAdvisoryLock<T>(
+  key: number,
+  fn: () => Promise<T>,
+): Promise<T> {
+  if (databaseUrl === "") {
+    return fn();
+  }
+  const pool = await getPool();
+  const client = await pool.connect();
+  try {
+    await client.query("select pg_advisory_lock($1)", [key]);
+    return await fn();
+  } finally {
+    try {
+      await client.query("select pg_advisory_unlock($1)", [key]);
+    } catch {
+      // ignore unlock errors
+    }
+    client.release();
+  }
+}
+
 async function startLocal(): Promise<LocalDb> {
   const { PGlite } = await import("@electric-sql/pglite");
   const db = new PGlite();

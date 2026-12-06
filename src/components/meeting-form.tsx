@@ -1,5 +1,6 @@
 "use client";
 
+import { apiFetch } from "@/lib/api-fetch";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -24,7 +25,7 @@ export function MeetingForm() {
       .map((title) => ({ title }));
 
     try {
-      const res = await fetch("/api/meetings", {
+      const res = await apiFetch("/api/meetings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

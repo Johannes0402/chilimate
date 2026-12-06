@@ -1,5 +1,6 @@
 "use client";
 
+import { apiFetch } from "@/lib/api-fetch";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -18,7 +19,7 @@ export function InvestorForm() {
     setLoading(true);
     const form = new FormData(e.currentTarget);
     try {
-      const res = await fetch("/api/investors", {
+      const res = await apiFetch("/api/investors", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
