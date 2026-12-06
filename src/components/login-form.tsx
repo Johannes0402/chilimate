@@ -12,10 +12,12 @@ export function LoginForm() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [mode, setMode] = useState<"login" | "reset">("login");
+  const [error, setError] = useState<string | null>(null);
 
   async function onLogin(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setLoading(true);
+    setError(null);
     const form = new FormData(e.currentTarget);
     try {
       const res = await apiFetch("/api/auth/login", {
@@ -26,20 +28,30 @@ export function LoginForm() {
           password: form.get("password"),
         }),
       });
-      const data = await res.json();
+      let data: { error?: string; needsSetup?: boolean; user?: { name: string } } =
+        {};
+      try {
+        data = await res.json();
+      } catch {
+        data = { error: "Onverwacht antwoord van de server." };
+      }
       if (!res.ok) {
         if (data.needsSetup) {
           router.push("/setup");
           return;
         }
-        toast.error(data.error || "Inloggen mislukt");
+        const message = data.error || "Inloggen mislukt";
+        setError(message);
+        toast.error(message);
         return;
       }
-      toast.success(`Welkom ${data.user.name}`);
+      toast.success(`Welkom ${data.user?.name ?? ""}`.trim());
       router.push("/");
       router.refresh();
     } catch {
-      toast.error("Netwerkfout — probeer opnieuw");
+      const message = "Netwerkfout — probeer opnieuw";
+      setError(message);
+      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -48,6 +60,7 @@ export function LoginForm() {
   async function onReset(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setLoading(true);
+    setError(null);
     const form = new FormData(e.currentTarget);
     try {
       const res = await apiFetch("/api/auth/password-reset", {
@@ -55,9 +68,16 @@ export function LoginForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: form.get("email") }),
       });
-      const data = await res.json();
+      let data: { error?: string; message?: string } = {};
+      try {
+        data = await res.json();
+      } catch {
+        data = { error: "Onverwacht antwoord van de server." };
+      }
       if (!res.ok) {
-        toast.error(data.error || "Aanvraag mislukt");
+        const message = data.error || "Aanvraag mislukt";
+        setError(message);
+        toast.error(message);
         return;
       }
       toast.success(
@@ -66,7 +86,9 @@ export function LoginForm() {
       );
       setMode("login");
     } catch {
-      toast.error("Netwerkfout — probeer opnieuw");
+      const message = "Netwerkfout — probeer opnieuw";
+      setError(message);
+      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -79,6 +101,14 @@ export function LoginForm() {
           Vraag een reset aan. Een admin keurt goed en zet een nieuw wachtwoord —
           er wordt niets automatisch gemaild.
         </p>
+        {error ? (
+          <p
+            role="alert"
+            className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+          >
+            {error}
+          </p>
+        ) : null}
         <div className="space-y-2">
           <Label htmlFor="email">E-mail</Label>
           <Input
@@ -96,7 +126,10 @@ export function LoginForm() {
         <button
           type="button"
           className="w-full text-sm text-[var(--canopy)] underline-offset-2 hover:underline"
-          onClick={() => setMode("login")}
+          onClick={() => {
+            setError(null);
+            setMode("login");
+          }}
         >
           Terug naar inloggen
         </button>
@@ -106,6 +139,14 @@ export function LoginForm() {
 
   return (
     <form onSubmit={onLogin} className="mt-6 space-y-4">
+      {error ? (
+        <p
+          role="alert"
+          className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+        >
+          {error}
+        </p>
+      ) : null}
       <div className="space-y-2">
         <Label htmlFor="email">E-mail</Label>
         <Input
@@ -133,7 +174,10 @@ export function LoginForm() {
       <button
         type="button"
         className="w-full text-sm text-[var(--canopy)] underline-offset-2 hover:underline"
-        onClick={() => setMode("reset")}
+        onClick={() => {
+          setError(null);
+          setMode("reset");
+        }}
       >
         Wachtwoord vergeten?
       </button>

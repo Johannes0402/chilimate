@@ -1,11 +1,9 @@
 import { NextResponse } from "next/server";
 import { requestPasswordReset } from "@/lib/account-security";
 import { resolveAuthSecret } from "@/lib/auth";
-import { ensureSeeded } from "@/lib/seed";
 
 export async function POST(request: Request) {
   try {
-    await ensureSeeded();
     if (!resolveAuthSecret()) {
       return NextResponse.json(
         { error: "Server is nog niet geconfigureerd." },

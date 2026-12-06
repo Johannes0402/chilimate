@@ -6,8 +6,16 @@ const COOKIE = "chilimate_session";
 /** Exact production origin only — never a sibling *.apps.grok.bot wildcard. */
 const PRODUCTION_ORIGIN = "https://chilimate.apps.grok.bot";
 
+function normalizeSecret(raw: string) {
+  return raw
+    .replace(/^\uFEFF/, "")
+    .trim()
+    .replace(/^["']+|["']+$/g, "")
+    .trim();
+}
+
 async function secretKey(): Promise<Uint8Array | null> {
-  const raw = (process.env.AUTH_SECRET ?? "").trim();
+  const raw = normalizeSecret(process.env.AUTH_SECRET ?? "");
   if (!raw) return null;
   const digest = await crypto.subtle.digest(
     "SHA-256",

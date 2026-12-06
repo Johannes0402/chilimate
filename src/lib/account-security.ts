@@ -1,13 +1,21 @@
+import { createHash } from "node:crypto";
 import { sql } from "./db";
 import { newId } from "./ids";
 
 export const MAX_FAILED_LOGINS = 5;
-/** Temporary lock; auto-clears so attackers cannot permanently lock members. */
-export const ACCOUNT_LOCKOUT_MS = 30 * 60 * 1000;
-/** Global ceiling (no client IP) so one attacker cannot spray every account. */
-const MAX_GLOBAL_FAILURES_PER_WINDOW = 40;
-const GLOBAL_WINDOW_MS = 60 * 60 * 1000;
-const GLOBAL_SCOPE = "login:global";
+/** Temporary lock so attackers cannot permanently lock members. */
+export const ACCOUNT_LOCKOUT_MS = 15 * 60 * 1000;
+/** Per-account ceiling (email hash) — never blocks other members' logins. */
+const MAX_EMAIL_FAILURES_PER_WINDOW = 12;
+const EMAIL_WINDOW_MS = 60 * 60 * 1000;
+
+function emailScope(email: string) {
+  const hash = createHash("sha256")
+    .update(email.trim().toLowerCase())
+    .digest("hex")
+    .slice(0, 32);
+  return `login:email:${hash}`;
+}
 
 async function bumpThrottle(scope: string, max: number, windowMs: number) {
   const rows = await sql<{
@@ -57,34 +65,35 @@ async function bumpThrottle(scope: string, max: number, windowMs: number) {
   return { fail_count: next, locked };
 }
 
-export async function globalLoginThrottleBlocked() {
+export async function emailLoginThrottleBlocked(email: string) {
+  const scope = emailScope(email);
   const rows = await sql<{
     fail_count: number;
     window_started_at: string;
     locked_at: string | null;
   }>("select fail_count, window_started_at, locked_at from login_throttle where scope = $1", [
-    GLOBAL_SCOPE,
+    scope,
   ]);
   const row = rows[0];
   if (!row) return false;
   const started = new Date(row.window_started_at).getTime();
-  if (Date.now() - started > GLOBAL_WINDOW_MS) return false;
+  if (Date.now() - started > EMAIL_WINDOW_MS) return false;
   return (
     Boolean(row.locked_at) ||
-    Number(row.fail_count) >= MAX_GLOBAL_FAILURES_PER_WINDOW
+    Number(row.fail_count) >= MAX_EMAIL_FAILURES_PER_WINDOW
   );
 }
 
-export async function recordGlobalLoginFailure() {
+export async function recordEmailLoginFailure(email: string) {
   return bumpThrottle(
-    GLOBAL_SCOPE,
-    MAX_GLOBAL_FAILURES_PER_WINDOW,
-    GLOBAL_WINDOW_MS,
+    emailScope(email),
+    MAX_EMAIL_FAILURES_PER_WINDOW,
+    EMAIL_WINDOW_MS,
   );
 }
 
 export function accountLockActive(lockedAt: string | null, failedCount: number) {
-  if (failedCount < MAX_FAILED_LOGINS && !lockedAt) return false;
+  if (!lockedAt && failedCount < MAX_FAILED_LOGINS) return false;
   if (!lockedAt) return failedCount >= MAX_FAILED_LOGINS;
   const age = Date.now() - new Date(lockedAt).getTime();
   if (Number.isNaN(age)) return true;
@@ -132,6 +141,17 @@ export async function clearExpiredLockIfNeeded(
 
 export async function unlockUser(userId: string) {
   await clearFailedLogins(userId);
+}
+
+export async function cancelPendingPasswordResets(userId: string) {
+  await sql(
+    `update password_reset_requests
+     set status = 'rejected',
+         note = 'Geannuleerd: account uitgeschakeld',
+         reviewed_at = now()
+     where user_id = $1 and status = 'pending'`,
+    [userId],
+  );
 }
 
 export async function requestPasswordReset(email: string) {

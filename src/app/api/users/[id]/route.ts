@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
-import { unlockUser } from "@/lib/account-security";
+import {
+  cancelPendingPasswordResets,
+  unlockUser,
+} from "@/lib/account-security";
 import {
   AuthError,
   bumpSessionEpoch,
@@ -46,7 +49,10 @@ export async function PATCH(request: Request, context: Ctx) {
         );
       }
       await sql(`update users set active = $2 where id = $1`, [id, body.active]);
-      if (!body.active) await bumpSessionEpoch(id);
+      if (!body.active) {
+        await cancelPendingPasswordResets(id);
+        await bumpSessionEpoch(id);
+      }
     }
 
     if (body.role === "admin" || body.role === "member") {

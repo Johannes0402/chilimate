@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { LoginForm } from "@/components/login-form";
 import { countUsers } from "@/lib/auth";
-import { ensureSeeded } from "@/lib/seed";
 
 export const dynamic = "force-dynamic";
 
@@ -9,7 +8,6 @@ export default async function LoginPage() {
   let needsSetup = true;
   let bootError = false;
   try {
-    await ensureSeeded();
     needsSetup = (await countUsers()) === 0;
   } catch {
     bootError = true;
@@ -73,8 +71,8 @@ export default async function LoginPage() {
                 Inloggen
               </h2>
               <p className="mt-2 text-sm text-muted-foreground">
-                Alleen met een account dat Johannes (of een andere admin) heeft
-                aangemaakt. Geen open registratie.
+                Alleen met een account dat een admin heeft aangemaakt. Geen open
+                registratie.
               </p>
               <LoginForm />
             </>

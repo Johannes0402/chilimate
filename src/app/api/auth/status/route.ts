@@ -6,8 +6,6 @@ import {
   resolveAuthSecret,
   resolveSetupBootstrapSecret,
 } from "@/lib/auth";
-import { ensureSeeded } from "@/lib/seed";
-
 export async function GET() {
   const bootstrapConfigured =
     Boolean(resolveSetupBootstrapSecret()) &&
@@ -19,7 +17,6 @@ export async function GET() {
     bootstrapConfigured,
   };
   try {
-    await ensureSeeded();
     payload.needsSetup = (await countUsers()) === 0;
     return NextResponse.json(payload);
   } catch {

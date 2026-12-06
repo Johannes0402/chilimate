@@ -63,8 +63,22 @@ export async function PATCH(request: Request, context: Ctx) {
       );
     }
 
+    const target = await sql<{ id: string; active: boolean }>(
+      `select id, active from users where id = $1 limit 1`,
+      [req.user_id],
+    );
+    if (!target[0]) {
+      return NextResponse.json({ error: "Gebruiker niet gevonden." }, { status: 404 });
+    }
+    if (!target[0].active) {
+      return NextResponse.json(
+        { error: "Account is uitgeschakeld. Zet het eerst weer actief." },
+        { status: 409 },
+      );
+    }
+
     const passwordHash = await hashPassword(password);
-    await sql(`update users set password_hash = $2, active = true where id = $1`, [
+    await sql(`update users set password_hash = $2 where id = $1`, [
       req.user_id,
       passwordHash,
     ]);

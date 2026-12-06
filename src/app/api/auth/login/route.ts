@@ -3,9 +3,9 @@ import {
   accountLockActive,
   clearExpiredLockIfNeeded,
   clearFailedLogins,
-  globalLoginThrottleBlocked,
+  emailLoginThrottleBlocked,
+  recordEmailLoginFailure,
   recordFailedLogin,
-  recordGlobalLoginFailure,
 } from "@/lib/account-security";
 import {
   AuthError,
@@ -16,14 +16,16 @@ import {
   setSessionCookie,
   verifyPassword,
 } from "@/lib/auth";
-import { ensureSeeded } from "@/lib/seed";
 
 const GENERIC_FAIL =
-  "Inloggen mislukt. Controleer je gegevens of vraag een admin om vrijgave/reset.";
+  "Inloggen mislukt. Controleer e-mail en wachtwoord, of vraag een admin om vrijgave.";
+const LOCKED_FAIL =
+  "Dit account is tijdelijk vergrendeld na te veel pogingen. Probeer later opnieuw of vraag een admin.";
+const THROTTLE_FAIL =
+  "Te veel mislukte pogingen voor dit adres. Wacht even en probeer opnieuw.";
 
 export async function POST(request: Request) {
   try {
-    await ensureSeeded();
     if (!resolveAuthSecret()) {
       return NextResponse.json(
         { error: "Server is nog niet geconfigureerd." },
@@ -48,17 +50,17 @@ export async function POST(request: Request) {
       );
     }
 
-    if (await globalLoginThrottleBlocked()) {
-      await recordGlobalLoginFailure();
-      return NextResponse.json({ error: GENERIC_FAIL }, { status: 401 });
+    if (await emailLoginThrottleBlocked(email)) {
+      await recordEmailLoginFailure(email);
+      return NextResponse.json({ error: THROTTLE_FAIL, code: "throttled" }, { status: 429 });
     }
 
     const user = await findUserByEmail(email);
 
-    // Uniform responses: no account enumeration / lockout signaling.
+    // Uniform responses for unknown/inactive (no account enumeration).
     if (!user || !user.active) {
-      await recordGlobalLoginFailure();
-      return NextResponse.json({ error: GENERIC_FAIL }, { status: 401 });
+      await recordEmailLoginFailure(email);
+      return NextResponse.json({ error: GENERIC_FAIL, code: "invalid" }, { status: 401 });
     }
 
     await clearExpiredLockIfNeeded(
@@ -71,17 +73,21 @@ export async function POST(request: Request) {
       fresh &&
       accountLockActive(fresh.locked_at, fresh.failed_login_count)
     ) {
-      await recordGlobalLoginFailure();
-      return NextResponse.json({ error: GENERIC_FAIL }, { status: 401 });
+      await recordEmailLoginFailure(email);
+      return NextResponse.json({ error: LOCKED_FAIL, code: "locked" }, { status: 423 });
     }
 
     if (!(await verifyPassword(password, user.password_hash))) {
-      const global = await recordGlobalLoginFailure();
-      // Only escalate account lockout while under the global abuse ceiling.
-      if (!global.locked) {
-        await recordFailedLogin(user.id);
+      await recordEmailLoginFailure(email);
+      await recordFailedLogin(user.id);
+      const after = await findUserByEmail(email);
+      if (
+        after &&
+        accountLockActive(after.locked_at, after.failed_login_count)
+      ) {
+        return NextResponse.json({ error: LOCKED_FAIL, code: "locked" }, { status: 423 });
       }
-      return NextResponse.json({ error: GENERIC_FAIL }, { status: 401 });
+      return NextResponse.json({ error: GENERIC_FAIL, code: "invalid" }, { status: 401 });
     }
 
     await clearFailedLogins(user.id);

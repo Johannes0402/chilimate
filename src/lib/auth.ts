@@ -145,7 +145,12 @@ export async function getSessionUser(): Promise<SessionUser | null> {
       [payload.sub],
     );
     const row = live[0];
-    if (!row || !row.active || row.locked_at) return null;
+    if (!row || !row.active) return null;
+    // Expired temporary locks must not kill an otherwise valid session.
+    if (row.locked_at) {
+      const age = Date.now() - new Date(row.locked_at).getTime();
+      if (!Number.isNaN(age) && age < 15 * 60 * 1000) return null;
+    }
 
     return {
       id: row.id,
