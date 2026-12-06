@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { SetupForm } from "@/components/setup-form";
 import {
   countUsers,
+  resolveAdminBootstrapEmail,
   resolveAdminBootstrapPassword,
   resolveSetupBootstrapSecret,
 } from "@/lib/auth";
@@ -18,7 +19,8 @@ export default async function SetupPage() {
     if ((await countUsers()) > 0) redirect("/login");
     bootstrapReady =
       Boolean(resolveSetupBootstrapSecret()) &&
-      Boolean(resolveAdminBootstrapPassword());
+      Boolean(resolveAdminBootstrapPassword()) &&
+      Boolean(resolveAdminBootstrapEmail());
   } catch {
     bootError = true;
   }
@@ -50,9 +52,9 @@ export default async function SetupPage() {
           ) : (
             <>
               <p className="mt-2 text-sm text-muted-foreground">
-                Eenmalig: vul de setup-code in. Het wachtwoord voor
-                johannes0402@proton.me komt uit Secrets
-                (ADMIN_BOOTSTRAP_PASSWORD). Daarna is deze pagina dicht.
+                Eenmalig: vul de setup-code in. E-mail en wachtwoord van de eerste
+                admin komen uit Secrets (ADMIN_BOOTSTRAP_EMAIL /
+                ADMIN_BOOTSTRAP_PASSWORD). Daarna is deze pagina dicht.
               </p>
               <SetupForm bootstrapReady={bootstrapReady} />
             </>

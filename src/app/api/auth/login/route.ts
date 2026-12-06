@@ -1,12 +1,11 @@
 import { NextResponse } from "next/server";
 import {
-  MAX_FAILED_LOGINS,
+  accountLockActive,
+  clearExpiredLockIfNeeded,
   clearFailedLogins,
-  clientIpFromRequest,
-  hashClientIp,
-  ipThrottleBlocked,
+  globalLoginThrottleBlocked,
   recordFailedLogin,
-  recordIpFailure,
+  recordGlobalLoginFailure,
 } from "@/lib/account-security";
 import {
   AuthError,
@@ -49,9 +48,8 @@ export async function POST(request: Request) {
       );
     }
 
-    const ipHash = hashClientIp(clientIpFromRequest(request));
-    if (await ipThrottleBlocked(ipHash)) {
-      await recordIpFailure(ipHash);
+    if (await globalLoginThrottleBlocked()) {
+      await recordGlobalLoginFailure();
       return NextResponse.json({ error: GENERIC_FAIL }, { status: 401 });
     }
 
@@ -59,19 +57,28 @@ export async function POST(request: Request) {
 
     // Uniform responses: no account enumeration / lockout signaling.
     if (!user || !user.active) {
-      await recordIpFailure(ipHash);
+      await recordGlobalLoginFailure();
       return NextResponse.json({ error: GENERIC_FAIL }, { status: 401 });
     }
 
-    if (user.locked_at || user.failed_login_count >= MAX_FAILED_LOGINS) {
-      await recordIpFailure(ipHash);
+    await clearExpiredLockIfNeeded(
+      user.id,
+      user.locked_at,
+      user.failed_login_count,
+    );
+    const fresh = await findUserByEmail(email);
+    if (
+      fresh &&
+      accountLockActive(fresh.locked_at, fresh.failed_login_count)
+    ) {
+      await recordGlobalLoginFailure();
       return NextResponse.json({ error: GENERIC_FAIL }, { status: 401 });
     }
 
     if (!(await verifyPassword(password, user.password_hash))) {
-      const ip = await recordIpFailure(ipHash);
-      // Only escalate account lockout while this IP is under the abuse ceiling.
-      if (!ip.locked) {
+      const global = await recordGlobalLoginFailure();
+      // Only escalate account lockout while under the global abuse ceiling.
+      if (!global.locked) {
         await recordFailedLogin(user.id);
       }
       return NextResponse.json({ error: GENERIC_FAIL }, { status: 401 });

@@ -1,20 +1,13 @@
-import { createHash } from "node:crypto";
 import { sql } from "./db";
 import { newId } from "./ids";
 
 export const MAX_FAILED_LOGINS = 5;
-/** Per-IP ceiling so one attacker cannot lock every account. */
-const MAX_IP_FAILURES_PER_WINDOW = 20;
-const IP_WINDOW_MS = 60 * 60 * 1000;
-
-export function hashClientIp(ip: string) {
-  return createHash("sha256").update(ip.trim().toLowerCase()).digest("hex");
-}
-
-export function clientIpFromRequest(request: Request) {
-  const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  return forwarded || request.headers.get("x-real-ip")?.trim() || "unknown";
-}
+/** Temporary lock; auto-clears so attackers cannot permanently lock members. */
+export const ACCOUNT_LOCKOUT_MS = 30 * 60 * 1000;
+/** Global ceiling (no client IP) so one attacker cannot spray every account. */
+const MAX_GLOBAL_FAILURES_PER_WINDOW = 40;
+const GLOBAL_WINDOW_MS = 60 * 60 * 1000;
+const GLOBAL_SCOPE = "login:global";
 
 async function bumpThrottle(scope: string, max: number, windowMs: number) {
   const rows = await sql<{
@@ -64,24 +57,38 @@ async function bumpThrottle(scope: string, max: number, windowMs: number) {
   return { fail_count: next, locked };
 }
 
-export async function ipThrottleBlocked(ipHash: string) {
-  const scope = `ip:${ipHash}`;
+export async function globalLoginThrottleBlocked() {
   const rows = await sql<{
     fail_count: number;
     window_started_at: string;
     locked_at: string | null;
   }>("select fail_count, window_started_at, locked_at from login_throttle where scope = $1", [
-    scope,
+    GLOBAL_SCOPE,
   ]);
   const row = rows[0];
   if (!row) return false;
   const started = new Date(row.window_started_at).getTime();
-  if (Date.now() - started > IP_WINDOW_MS) return false;
-  return Boolean(row.locked_at) || Number(row.fail_count) >= MAX_IP_FAILURES_PER_WINDOW;
+  if (Date.now() - started > GLOBAL_WINDOW_MS) return false;
+  return (
+    Boolean(row.locked_at) ||
+    Number(row.fail_count) >= MAX_GLOBAL_FAILURES_PER_WINDOW
+  );
 }
 
-export async function recordIpFailure(ipHash: string) {
-  return bumpThrottle(`ip:${ipHash}`, MAX_IP_FAILURES_PER_WINDOW, IP_WINDOW_MS);
+export async function recordGlobalLoginFailure() {
+  return bumpThrottle(
+    GLOBAL_SCOPE,
+    MAX_GLOBAL_FAILURES_PER_WINDOW,
+    GLOBAL_WINDOW_MS,
+  );
+}
+
+export function accountLockActive(lockedAt: string | null, failedCount: number) {
+  if (failedCount < MAX_FAILED_LOGINS && !lockedAt) return false;
+  if (!lockedAt) return failedCount >= MAX_FAILED_LOGINS;
+  const age = Date.now() - new Date(lockedAt).getTime();
+  if (Number.isNaN(age)) return true;
+  return age < ACCOUNT_LOCKOUT_MS;
 }
 
 export async function recordFailedLogin(userId: string) {
@@ -109,6 +116,18 @@ export async function clearFailedLogins(userId: string) {
      where id = $1`,
     [userId],
   );
+}
+
+/** Drop an expired temporary lock so the member can try again. */
+export async function clearExpiredLockIfNeeded(
+  userId: string,
+  lockedAt: string | null,
+  failedCount: number,
+) {
+  if (!lockedAt && failedCount < MAX_FAILED_LOGINS) return false;
+  if (accountLockActive(lockedAt, failedCount)) return false;
+  await clearFailedLogins(userId);
+  return true;
 }
 
 export async function unlockUser(userId: string) {

@@ -5,6 +5,8 @@ import {
   createSessionToken,
   hashPassword,
   normalizeSecret,
+  resolveAdminBootstrapEmail,
+  resolveAdminBootstrapName,
   resolveAdminBootstrapPassword,
   resolveAuthSecret,
   resolveSetupBootstrapSecret,
@@ -14,11 +16,6 @@ import { sql } from "@/lib/db";
 import { newId } from "@/lib/ids";
 import { consumeRateLimit } from "@/lib/rate-limit";
 import { ensureSeeded } from "@/lib/seed";
-
-const BOOTSTRAP_ADMIN = {
-  email: "johannes0402@proton.me",
-  name: "Johannes",
-} as const;
 
 function secretsEqual(a: string, b: string) {
   const left = Buffer.from(a);
@@ -39,11 +36,13 @@ export async function POST(request: Request) {
 
     const expected = resolveSetupBootstrapSecret();
     const adminPassword = resolveAdminBootstrapPassword();
-    if (!expected || !adminPassword) {
+    const adminEmail = resolveAdminBootstrapEmail();
+    const adminName = resolveAdminBootstrapName();
+    if (!expected || !adminPassword || !adminEmail) {
       return NextResponse.json(
         {
           error:
-            "Setup is geblokkeerd tot SETUP_BOOTSTRAP_SECRET en ADMIN_BOOTSTRAP_PASSWORD gezet zijn.",
+            "Setup is geblokkeerd tot SETUP_BOOTSTRAP_SECRET, ADMIN_BOOTSTRAP_EMAIL en ADMIN_BOOTSTRAP_PASSWORD gezet zijn.",
         },
         { status: 503 },
       );
@@ -89,7 +88,7 @@ export async function POST(request: Request) {
       `insert into users (id, email, name, role, password_hash)
        values ($1, $2, $3, 'admin', $4)
        returning id, email, name, role`,
-      [id, BOOTSTRAP_ADMIN.email, BOOTSTRAP_ADMIN.name, passwordHash],
+      [id, adminEmail, adminName, passwordHash],
     );
     const firstUser = rows[0];
     if (!firstUser) {

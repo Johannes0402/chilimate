@@ -185,7 +185,7 @@ export function UsersAdmin({
                     {!u.active
                       ? "Uitgeschakeld"
                       : locked
-                        ? `Vergrendeld (${u.failed_login_count}/5)`
+                        ? `Tijdelijk vergrendeld (${u.failed_login_count}/5)`
                         : "Actief"}
                   </TableCell>
                   <TableCell>

@@ -75,7 +75,7 @@ export function MeetingForm() {
       </div>
       <div className="space-y-2">
         <Label htmlFor="attendees">Aanwezigen</Label>
-        <Input id="attendees" name="attendees" placeholder="Tom, Margot, …" />
+        <Input id="attendees" name="attendees" placeholder="Deelnemers…" />
       </div>
       <div className="space-y-2">
         <Label htmlFor="body">Verslag</Label>

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import {
   countUsers,
+  resolveAdminBootstrapEmail,
   resolveAdminBootstrapPassword,
   resolveAuthSecret,
   resolveSetupBootstrapSecret,
@@ -10,7 +11,8 @@ import { ensureSeeded } from "@/lib/seed";
 export async function GET() {
   const bootstrapConfigured =
     Boolean(resolveSetupBootstrapSecret()) &&
-    Boolean(resolveAdminBootstrapPassword());
+    Boolean(resolveAdminBootstrapPassword()) &&
+    Boolean(resolveAdminBootstrapEmail());
   const payload = {
     needsSetup: true as boolean,
     authConfigured: Boolean(resolveAuthSecret()),

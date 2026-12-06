@@ -44,9 +44,9 @@ export function SetupForm({ bootstrapReady }: { bootstrapReady: boolean }) {
     return (
       <p className="mt-6 rounded-lg bg-secondary/70 px-3 py-2 text-sm text-muted-foreground">
         Setup wacht op secrets:{" "}
-        <code className="text-foreground">SETUP_BOOTSTRAP_SECRET</code> en{" "}
-        <code className="text-foreground">ADMIN_BOOTSTRAP_PASSWORD</code>{" "}
-        (wachtwoord voor johannes0402@proton.me).
+        <code className="text-foreground">SETUP_BOOTSTRAP_SECRET</code>,{" "}
+        <code className="text-foreground">ADMIN_BOOTSTRAP_EMAIL</code> en{" "}
+        <code className="text-foreground">ADMIN_BOOTSTRAP_PASSWORD</code>.
       </p>
     );
   }
@@ -54,9 +54,9 @@ export function SetupForm({ bootstrapReady }: { bootstrapReady: boolean }) {
   return (
     <form onSubmit={onSubmit} className="mt-6 space-y-4">
       <p className="rounded-lg bg-secondary/70 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
-        Dit activeert admin{" "}
-        <span className="font-medium text-foreground">johannes0402@proton.me</span>{" "}
-        met het wachtwoord uit{" "}
+        Dit activeert het admin-account uit{" "}
+        <code className="text-foreground">ADMIN_BOOTSTRAP_EMAIL</code> met het
+        wachtwoord uit{" "}
         <code className="text-foreground">ADMIN_BOOTSTRAP_PASSWORD</code>. Hieronder
         hoort alleen{" "}
         <code className="text-foreground">SETUP_BOOTSTRAP_SECRET</code>.

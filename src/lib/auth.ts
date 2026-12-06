@@ -37,6 +37,17 @@ export function resolveAdminBootstrapPassword(): string | null {
   return raw.length >= 10 ? raw : null;
 }
 
+export function resolveAdminBootstrapEmail(): string | null {
+  const raw = normalizeSecret(process.env.ADMIN_BOOTSTRAP_EMAIL ?? "").toLowerCase();
+  if (!raw || !raw.includes("@") || raw.length < 5) return null;
+  return raw;
+}
+
+export function resolveAdminBootstrapName(): string {
+  const raw = normalizeSecret(process.env.ADMIN_BOOTSTRAP_NAME ?? "");
+  return raw.length >= 2 ? raw : "Admin";
+}
+
 function secretKey() {
   const raw = resolveAuthSecret();
   if (!raw) {

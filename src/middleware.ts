@@ -3,6 +3,8 @@ import type { NextRequest } from "next/server";
 import { jwtVerify } from "jose";
 
 const COOKIE = "chilimate_session";
+/** Exact production origin only — never a sibling *.apps.grok.bot wildcard. */
+const PRODUCTION_ORIGIN = "https://chilimate.apps.grok.bot";
 
 async function secretKey(): Promise<Uint8Array | null> {
   const raw = (process.env.AUTH_SECRET ?? "").trim();
@@ -30,6 +32,15 @@ function requestProto(request: NextRequest) {
   return request.nextUrl.protocol.replace(":", "") || "https";
 }
 
+function isExactAppHost(hostname: string) {
+  const host = hostname.replace(/^127\.0\.0\.1$/, "localhost").toLowerCase();
+  return (
+    host === "localhost" ||
+    host.endsWith(".localhost") ||
+    host === "chilimate.apps.grok.bot"
+  );
+}
+
 function allowedOrigins(request: NextRequest): Set<string> {
   const allowed = new Set<string>();
   try {
@@ -37,12 +48,24 @@ function allowedOrigins(request: NextRequest): Set<string> {
   } catch {
     // ignore
   }
+  allowed.add(PRODUCTION_ORIGIN);
+  const fromEnv = (process.env.APP_ORIGIN ?? "").trim();
+  if (fromEnv) {
+    try {
+      allowed.add(canonicalOrigin(fromEnv));
+    } catch {
+      // ignore
+    }
+  }
   const proto = requestProto(request);
   for (const header of ["x-forwarded-host", "host"]) {
     const value = request.headers.get(header)?.split(",")[0]?.trim();
     if (!value) continue;
     try {
-      allowed.add(canonicalOrigin(`${proto}://${value}`));
+      const candidate = canonicalOrigin(`${proto}://${value}`);
+      if (isExactAppHost(new URL(candidate).hostname)) {
+        allowed.add(candidate);
+      }
     } catch {
       // ignore
     }
@@ -50,68 +73,38 @@ function allowedOrigins(request: NextRequest): Set<string> {
   return allowed;
 }
 
-function hostnameOf(originOrUrl: string) {
-  return new URL(originOrUrl).hostname.replace(/^127\.0\.0\.1$/, "localhost");
-}
-
-function isTrustedPublicHost(hostname: string) {
-  return (
-    hostname === "localhost" ||
-    hostname.endsWith(".localhost") ||
-    hostname === "chilimate.apps.grok.bot" ||
-    hostname.endsWith(".apps.grok.bot")
-  );
-}
-
 function originAllowed(request: NextRequest, raw: string) {
-  const allowed = allowedOrigins(request);
-  const canonical = canonicalOrigin(raw);
-  if (allowed.has(canonical)) return true;
-  const host = hostnameOf(raw);
-  for (const item of allowed) {
-    try {
-      if (hostnameOf(item) === host) return true;
-    } catch {
-      // ignore
-    }
+  try {
+    return allowedOrigins(request).has(canonicalOrigin(raw));
+  } catch {
+    return false;
   }
-  // Live Grok apps often show a public Origin while Host is internal.
-  if (isTrustedPublicHost(host)) return true;
-  return false;
 }
 
+function isJsonContentType(request: NextRequest) {
+  const ct = (request.headers.get("content-type") ?? "").toLowerCase();
+  return ct.startsWith("application/json");
+}
+
+/**
+ * CSRF: mutations must be JSON and come from this app's exact origin.
+ * Rejects same-site sibling hosts and classic form posts.
+ */
 function sameOriginMutation(request: NextRequest) {
   if (!["POST", "PUT", "PATCH", "DELETE"].includes(request.method)) {
     return true;
   }
 
-  const site = request.headers.get("sec-fetch-site");
-  if (site === "cross-site") return false;
-  if (site === "same-origin" || site === "same-site") return true;
+  if (!isJsonContentType(request)) return false;
 
-  // Custom header requires a CORS preflight cross-site; we don't allow CORS.
-  if (request.headers.get("x-chilimate-csrf") === "1") return true;
+  const site = request.headers.get("sec-fetch-site");
+  if (site === "cross-site" || site === "same-site") return false;
 
   const origin = request.headers.get("origin");
-  if (origin) {
-    try {
-      return originAllowed(request, origin);
-    } catch {
-      return false;
-    }
-  }
+  if (origin) return originAllowed(request, origin);
 
-  const referer = request.headers.get("referer");
-  if (referer) {
-    try {
-      return originAllowed(request, referer);
-    } catch {
-      return false;
-    }
-  }
-
-  // Authenticated cookie + SameSite=Lax already blocks classic cross-site POST.
-  if (request.cookies.get(COOKIE)?.value) return true;
+  // Some same-origin navigations omit Origin; require Sec-Fetch-Site: same-origin.
+  if (site === "same-origin") return true;
 
   return false;
 }

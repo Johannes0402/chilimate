@@ -87,7 +87,7 @@ export function LoginForm() {
             type="email"
             autoComplete="email"
             required
-            placeholder="jij@proton.me"
+            placeholder="jij@example.com"
           />
         </div>
         <Button type="submit" className="w-full" disabled={loading}>
@@ -114,7 +114,7 @@ export function LoginForm() {
           type="email"
           autoComplete="email"
           required
-          placeholder="jij@proton.me"
+          placeholder="jij@example.com"
         />
       </div>
       <div className="space-y-2">
