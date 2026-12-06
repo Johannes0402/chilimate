@@ -17,28 +17,64 @@ function canonicalOrigin(raw: string) {
   return `${url.protocol}//${host}${port}`;
 }
 
+function requestProto(request: NextRequest) {
+  const forwarded = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
+  if (forwarded) return forwarded;
+  return request.nextUrl.protocol.replace(":", "") || "https";
+}
+
+/** Origins the app may legitimately be reached on (incl. reverse-proxy Host). */
+function allowedOrigins(request: NextRequest): Set<string> {
+  const allowed = new Set<string>();
+  try {
+    allowed.add(canonicalOrigin(request.nextUrl.origin));
+  } catch {
+    // ignore
+  }
+  const proto = requestProto(request);
+  for (const header of ["x-forwarded-host", "host"]) {
+    const value = request.headers.get(header)?.split(",")[0]?.trim();
+    if (!value) continue;
+    try {
+      allowed.add(canonicalOrigin(`${proto}://${value}`));
+    } catch {
+      // ignore
+    }
+  }
+  return allowed;
+}
+
 function sameOriginMutation(request: NextRequest) {
   if (!["POST", "PUT", "PATCH", "DELETE"].includes(request.method)) {
     return true;
   }
 
-  const expected = canonicalOrigin(request.nextUrl.origin);
+  // Browser same-origin fetch (works behind Grok/Vercel proxies).
+  const site = request.headers.get("sec-fetch-site");
+  if (site === "same-origin") return true;
+  // Cross-site must never pass.
+  if (site === "cross-site") return false;
+
+  const allowed = allowedOrigins(request);
   const origin = request.headers.get("origin");
-  if (!origin) {
-    // Same-site form posts sometimes omit Origin; require matching Referer.
-    const referer = request.headers.get("referer");
-    if (!referer) return false;
+  if (origin) {
     try {
-      return canonicalOrigin(referer) === expected;
+      return allowed.has(canonicalOrigin(origin));
     } catch {
       return false;
     }
   }
-  try {
-    return canonicalOrigin(origin) === expected;
-  } catch {
-    return false;
+
+  const referer = request.headers.get("referer");
+  if (referer) {
+    try {
+      return allowed.has(canonicalOrigin(referer));
+    } catch {
+      return false;
+    }
   }
+
+  return false;
 }
 
 export async function middleware(request: NextRequest) {
