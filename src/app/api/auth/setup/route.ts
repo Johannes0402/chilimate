@@ -15,7 +15,6 @@ import {
 import { sql } from "@/lib/db";
 import { newId } from "@/lib/ids";
 import { consumeRateLimit } from "@/lib/rate-limit";
-import { ensureSeeded } from "@/lib/seed";
 
 function secretsEqual(a: string, b: string) {
   const left = Buffer.from(a);
@@ -26,7 +25,6 @@ function secretsEqual(a: string, b: string) {
 
 export async function POST(request: Request) {
   try {
-    await ensureSeeded();
     if (!resolveAuthSecret()) {
       return NextResponse.json(
         { error: "Server is nog niet geconfigureerd." },

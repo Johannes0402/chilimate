@@ -7,15 +7,12 @@ import {
   resolveAdminBootstrapPassword,
   resolveSetupBootstrapSecret,
 } from "@/lib/auth";
-import { ensureSeeded } from "@/lib/seed";
-
 export const dynamic = "force-dynamic";
 
 export default async function SetupPage() {
   let bootError = false;
   let bootstrapReady = false;
   try {
-    await ensureSeeded();
     if ((await countUsers()) > 0) redirect("/login");
     bootstrapReady =
       Boolean(resolveSetupBootstrapSecret()) &&

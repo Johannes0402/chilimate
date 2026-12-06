@@ -2,9 +2,9 @@ import { createHash } from "node:crypto";
 import { sql } from "./db";
 import { newId } from "./ids";
 
-export const MAX_FAILED_LOGINS = 5;
-/** Temporary lock so attackers cannot permanently lock members. */
-export const ACCOUNT_LOCKOUT_MS = 15 * 60 * 1000;
+export const MAX_FAILED_LOGINS = 8;
+/** Short temporary lock; auto-clears so members cannot lock each other for long. */
+export const ACCOUNT_LOCKOUT_MS = 5 * 60 * 1000;
 /** Per-account ceiling (email hash) — never blocks other members' logins. */
 const MAX_EMAIL_FAILURES_PER_WINDOW = 12;
 const EMAIL_WINDOW_MS = 60 * 60 * 1000;
