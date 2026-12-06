@@ -27,6 +27,8 @@ Open [http://127.0.0.1:3457](http://127.0.0.1:3457).
 2. Vul de setup-code in (= `SETUP_BOOTSTRAP_SECRET`)
 3. Admin `johannes0402@proton.me` krijgt het wachtwoord uit `ADMIN_BOOTSTRAP_PASSWORD`
 4. Log daarna in; nieuwe accounts alleen via **Beheer** (geen open registratie)
+5. **Wachtwoord vergeten** vraagt een reset aan; een admin keurt goed onder Beheer
+6. Na **5 mislukte logins** is het account vergrendeld tot een admin vrijgeeft
 
 Bij een lege (of oude demo-)database importeert de app eenmalig kerncijfers uit het Google Sheet *Chilimate/New earth financiële overview v2* (investeerders/inleg, kas-subtotalen, begroting, verslagen Erling/Yves). Bonnetjes en Ferry-logs zijn bewust niet regel-voor-regel meegenomen; open punten (lening Duco/Pieter, landkoop, open unit) staan in notities om later met de groep te zetten.
 

@@ -86,7 +86,22 @@ export type AppUser = {
   email: string;
   name: string;
   role: Role;
+  active: boolean;
+  failed_login_count: number;
+  locked_at: string | null;
   created_at: string;
+};
+
+export type PasswordResetRequest = {
+  id: string;
+  user_id: string;
+  email: string;
+  status: "pending" | "approved" | "rejected";
+  note: string;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  created_at: string;
+  name?: string;
 };
 
 export type CommunityDuePayment = {

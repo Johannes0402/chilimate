@@ -10,26 +10,32 @@ function secretKey(): Uint8Array | null {
   return new TextEncoder().encode(raw);
 }
 
+function canonicalOrigin(raw: string) {
+  const url = new URL(raw);
+  const host = url.hostname === "127.0.0.1" ? "localhost" : url.hostname;
+  const port = url.port ? `:${url.port}` : "";
+  return `${url.protocol}//${host}${port}`;
+}
+
 function sameOriginMutation(request: NextRequest) {
   if (!["POST", "PUT", "PATCH", "DELETE"].includes(request.method)) {
     return true;
   }
-  // Auth bootstrap must work from the login/setup pages themselves.
-  if (request.nextUrl.pathname.startsWith("/api/auth/")) return true;
 
+  const expected = canonicalOrigin(request.nextUrl.origin);
   const origin = request.headers.get("origin");
   if (!origin) {
-    // Same-site navigations / some clients omit Origin; require a matching Referer.
+    // Same-site form posts sometimes omit Origin; require matching Referer.
     const referer = request.headers.get("referer");
     if (!referer) return false;
     try {
-      return new URL(referer).origin === request.nextUrl.origin;
+      return canonicalOrigin(referer) === expected;
     } catch {
       return false;
     }
   }
   try {
-    return new URL(origin).origin === request.nextUrl.origin;
+    return canonicalOrigin(origin) === expected;
   } catch {
     return false;
   }

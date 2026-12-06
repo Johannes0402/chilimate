@@ -49,7 +49,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const limited = consumeRateLimit("setup:global", 30, 60 * 60 * 1000);
+    const limited = consumeRateLimit("setup:global", 5, 60 * 60 * 1000);
     if (!limited.ok) {
       return NextResponse.json(
         { error: `Te veel pogingen. Probeer over ${limited.retryAfterSec}s.` },

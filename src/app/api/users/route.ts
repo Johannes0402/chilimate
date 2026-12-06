@@ -39,9 +39,9 @@ export async function POST(request: Request) {
     const role = body.role === "admin" ? "admin" : "member";
     const passwordHash = await hashPassword(password);
     const rows = await sql(
-      `insert into users (id, email, name, role, password_hash)
-       values ($1,$2,$3,$4,$5)
-       returning id, email, name, role, created_at`,
+      `insert into users (id, email, name, role, password_hash, active, failed_login_count)
+       values ($1,$2,$3,$4,$5, true, 0)
+       returning id, email, name, role, active, failed_login_count, locked_at, created_at`,
       [newId(), email, name, role, passwordHash],
     );
     return NextResponse.json(rows[0], { status: 201 });

@@ -113,11 +113,27 @@ export async function getSessionUser(): Promise<SessionUser | null> {
       typeof payload.epoch === "number" ? payload.epoch : Number(payload.epoch);
     const epoch = await currentSessionEpoch(payload.sub);
     if (Number.isFinite(tokenEpoch) && tokenEpoch !== epoch) return null;
+
+    const live = await sql<{
+      id: string;
+      email: string;
+      name: string;
+      role: Role;
+      active: boolean;
+      locked_at: string | null;
+    }>(
+      `select id, email, name, role, active, locked_at
+       from users where id = $1 limit 1`,
+      [payload.sub],
+    );
+    const row = live[0];
+    if (!row || !row.active || row.locked_at) return null;
+
     return {
-      id: payload.sub,
-      email: payload.email,
-      name: typeof payload.name === "string" ? payload.name : "",
-      role: payload.role === "admin" ? "admin" : "member",
+      id: row.id,
+      email: row.email,
+      name: row.name,
+      role: row.role === "admin" ? "admin" : "member",
     };
   } catch {
     return null;
@@ -153,8 +169,13 @@ export async function findUserByEmail(email: string) {
     name: string;
     role: Role;
     password_hash: string;
+    active: boolean;
+    failed_login_count: number;
+    locked_at: string | null;
   }>(
-    "select id, email, name, role, password_hash from users where lower(email) = lower($1) limit 1",
+    `select id, email, name, role, password_hash, active,
+            failed_login_count, locked_at
+     from users where lower(email) = lower($1) limit 1`,
     [email.trim()],
   );
   return rows[0] ?? null;

@@ -145,7 +145,23 @@ export async function getMeeting(id: string) {
 export async function listUsers() {
   await readyDb();
   return sql<AppUser>(
-    `select id, email, name, role, created_at from users order by created_at`,
+    `select id, email, name, role, active, failed_login_count, locked_at, created_at
+     from users
+     order by created_at`,
+  );
+}
+
+export async function listPendingPasswordResets() {
+  await readyDb();
+  return sql<
+    import("./types").PasswordResetRequest & { name: string }
+  >(
+    `select r.id, r.user_id, r.email, r.status, r.note, r.reviewed_by,
+            r.reviewed_at, r.created_at, u.name
+     from password_reset_requests r
+     join users u on u.id = r.user_id
+     where r.status = 'pending'
+     order by r.created_at`,
   );
 }
 
