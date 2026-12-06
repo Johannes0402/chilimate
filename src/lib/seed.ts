@@ -1,7 +1,4 @@
 import { sql } from "./db";
-import { hashPassword } from "./auth";
-
-const DEFAULT_PASSWORD = "Chilimate2026!";
 
 const globalForSeed = globalThis as unknown as {
   __chilimateSeeding?: Promise<void>;
@@ -38,29 +35,10 @@ async function ensureSettings() {
 
 async function runSeed() {
   await ensureSettings();
-  const existing = await sql<{ count: string }>("select count(*)::text as count from users");
+  const existing = await sql<{ count: string }>(
+    "select count(*)::text as count from investors",
+  );
   if (Number(existing[0]?.count ?? 0) > 0) return;
-
-  const passwordHash = await hashPassword(DEFAULT_PASSWORD);
-
-  await sql(
-    `insert into users (email, name, role, password_hash) values
-      ($1, $2, 'admin', $3),
-      ($4, $5, 'admin', $3)`,
-    [
-      "tessafrunt@proton.me",
-      "Tessa",
-      passwordHash,
-      "johannes0402@proton.me",
-      "Johannes",
-    ],
-  );
-
-  await sql(
-    `insert into settings (key, value) values ('default_password_hint', $1)
-     on conflict (key) do update set value = excluded.value`,
-    [DEFAULT_PASSWORD],
-  );
 
   const investors: Array<[string, number, string, number]> = [
     ["Tom", 11000, "Tickets/onkosten historisch apart geboekt.", 1],
@@ -260,5 +238,3 @@ Nadelen: 2x/jaar Managua, min. 6 maanden aanwezigheid, als rentier/gepensioneerd
     [yves[0].id],
   );
 }
-
-export { DEFAULT_PASSWORD };

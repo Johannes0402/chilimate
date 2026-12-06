@@ -26,6 +26,10 @@ export function LoginForm() {
       });
       const data = await res.json();
       if (!res.ok) {
+        if (data.needsSetup) {
+          router.push("/setup");
+          return;
+        }
         toast.error(data.error || "Inloggen mislukt");
         return;
       }

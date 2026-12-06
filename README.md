@@ -15,22 +15,19 @@ Webportaal voor de Chilimate / New Earth community op Ometepe: gedeeld overzicht
 
 ```bash
 npm install
+export AUTH_SECRET="jouw-lokale-geheime-sleutel"
 env -u DATABASE_URL npm run dev
 ```
 
 Open [http://127.0.0.1:3457](http://127.0.0.1:3457).
 
-Startaccounts (seed):
+Bij de eerste start: ga naar **Setup** en kies zelf een wachtwoord voor de twee admin-accounts (`tessafrunt@proton.me` en `johannes0402@proton.me`). Er staat geen standaardwachtwoord in de code.
 
-- `tessafrunt@proton.me`
-- `johannes0402@proton.me`
-- wachtwoord: `Chilimate2026!` (wijzig na livegang)
-
-Zonder `DATABASE_URL` gebruikt de app een lokale in-memory Postgres (PGlite) en seeden de startgegevens automatisch.
+Zonder `DATABASE_URL` gebruikt de app een lokale in-memory Postgres (PGlite) en seeden de community-startgegevens automatisch.
 
 ## Productie
 
-Bij publish via Grok Build krijgt de app Postgres. Zet optioneel `AUTH_SECRET` in Secrets voor sessie-ondertekening (lokaal is er een fallback).
+Bij publish via Grok Build krijgt de app Postgres. Zet `AUTH_SECRET` in Secrets voor sessie-ondertekening (verplicht).
 
 ```bash
 npm run build

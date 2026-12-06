@@ -1,7 +1,12 @@
+import Link from "next/link";
 import { LoginForm } from "@/components/login-form";
-import { DEFAULT_PASSWORD } from "@/lib/seed";
+import { countUsers } from "@/lib/auth";
+import { ensureSeeded } from "@/lib/seed";
 
-export default function LoginPage() {
+export default async function LoginPage() {
+  await ensureSeeded();
+  const needsSetup = (await countUsers()) === 0;
+
   return (
     <div className="relative min-h-screen overflow-hidden">
       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -28,18 +33,34 @@ export default function LoginPage() {
         </div>
 
         <div className="w-full max-w-md animate-fade-up-delay rounded-2xl border border-white/15 bg-[rgba(255,253,248,0.94)] p-6 shadow-2xl backdrop-blur md:p-8">
-          <h2 className="font-heading text-2xl font-semibold text-foreground">Inloggen</h2>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Alleen community-leden. Iedereen ziet dezelfde cijfers; admins
-            keuren wijzigingen goed.
-          </p>
-          <LoginForm />
-          <p className="mt-4 rounded-lg bg-secondary/70 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
-            Startaccounts: <span className="font-medium text-foreground">tessafrunt@proton.me</span> en{" "}
-            <span className="font-medium text-foreground">johannes0402@proton.me</span>.
-            Tijdelijk wachtwoord: <span className="font-medium text-foreground">{DEFAULT_PASSWORD}</span>
-            — wijzig dit zodra jullie live gaan.
-          </p>
+          {needsSetup ? (
+            <>
+              <h2 className="font-heading text-2xl font-semibold text-foreground">
+                Eerste setup
+              </h2>
+              <p className="mt-2 text-sm text-muted-foreground">
+                Er zijn nog geen accounts. Maak eerst de twee admin-accounts aan
+                met een wachtwoord dat alleen jullie kennen.
+              </p>
+              <Link
+                href="/setup"
+                className="mt-6 inline-flex h-10 w-full items-center justify-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground"
+              >
+                Naar setup
+              </Link>
+            </>
+          ) : (
+            <>
+              <h2 className="font-heading text-2xl font-semibold text-foreground">
+                Inloggen
+              </h2>
+              <p className="mt-2 text-sm text-muted-foreground">
+                Alleen community-leden. Iedereen ziet dezelfde cijfers; admins
+                keuren wijzigingen goed.
+              </p>
+              <LoginForm />
+            </>
+          )}
         </div>
       </div>
     </div>

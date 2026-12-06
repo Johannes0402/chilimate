@@ -6,11 +6,20 @@ import type { Role, SessionUser } from "./types";
 
 const COOKIE = "chilimate_session";
 
-function secretKey() {
+export function resolveAuthSecret(): string | null {
   const raw =
-    process.env.AUTH_SECRET?.trim() ||
-    process.env.CURSOR_APP_ID?.trim() ||
-    "chilimate-local-dev-secret-change-me";
+    process.env.AUTH_SECRET?.trim() || process.env.CURSOR_APP_ID?.trim() || "";
+  return raw.length > 0 ? raw : null;
+}
+
+function secretKey() {
+  const raw = resolveAuthSecret();
+  if (!raw) {
+    throw new AuthError(
+      "AUTH_SECRET ontbreekt. Zet deze secret voordat je inlogt.",
+      503,
+    );
+  }
   return new TextEncoder().encode(raw);
 }
 
@@ -98,8 +107,16 @@ export async function findUserByEmail(email: string) {
     name: string;
     role: Role;
     password_hash: string;
-  }>("select id, email, name, role, password_hash from users where lower(email) = lower($1) limit 1", [
-    email.trim(),
-  ]);
+  }>(
+    "select id, email, name, role, password_hash from users where lower(email) = lower($1) limit 1",
+    [email.trim()],
+  );
   return rows[0] ?? null;
+}
+
+export async function countUsers() {
+  const rows = await sql<{ count: string }>(
+    "select count(*)::text as count from users",
+  );
+  return Number(rows[0]?.count ?? 0);
 }

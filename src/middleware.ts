@@ -4,11 +4,10 @@ import { jwtVerify } from "jose";
 
 const COOKIE = "chilimate_session";
 
-function secretKey() {
+function secretKey(): Uint8Array | null {
   const raw =
-    process.env.AUTH_SECRET?.trim() ||
-    process.env.CURSOR_APP_ID?.trim() ||
-    "chilimate-local-dev-secret-change-me";
+    process.env.AUTH_SECRET?.trim() || process.env.CURSOR_APP_ID?.trim() || "";
+  if (!raw) return null;
   return new TextEncoder().encode(raw);
 }
 
@@ -16,16 +15,18 @@ export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const isPublic =
     pathname === "/login" ||
-    pathname.startsWith("/api/auth/login") ||
+    pathname === "/setup" ||
+    pathname.startsWith("/api/auth/") ||
     pathname.startsWith("/_next") ||
     pathname === "/hero-ometepe.jpg" ||
     pathname === "/favicon.ico";
 
+  const key = secretKey();
   const token = request.cookies.get(COOKIE)?.value;
   let valid = false;
-  if (token) {
+  if (token && key) {
     try {
-      await jwtVerify(token, secretKey());
+      await jwtVerify(token, key);
       valid = true;
     } catch {
       valid = false;
@@ -41,7 +42,7 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  if (pathname === "/login" && valid) {
+  if ((pathname === "/login" || pathname === "/setup") && valid) {
     const url = request.nextUrl.clone();
     url.pathname = "/";
     return NextResponse.redirect(url);
