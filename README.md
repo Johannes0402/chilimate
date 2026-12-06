@@ -31,7 +31,7 @@ Open [http://127.0.0.1:3457](http://127.0.0.1:3457).
 5. **Wachtwoord vergeten** vraagt een reset aan; een admin keurt goed onder Beheer
 6. Na **5 mislukte logins** geldt een tijdelijke vergrendeling (~30 min); een admin kan eerder vrijgeven
 
-Bij een lege database vult de app anonieme demodata (Unit 1…, geen persoonsgegevens in de broncode). Bestaande niet-demo data blijft staan.
+De broncode bevat geen persoons- of investeerderdata; vul cijfers in via Beheer. Bestaande database-inhoud blijft onaangeroerd.
 
 ## Productie
 
