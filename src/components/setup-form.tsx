@@ -7,7 +7,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-export function SetupForm({ bootstrapReady }: { bootstrapReady: boolean }) {
+export function SetupForm({
+  bootstrapReady,
+  setupCodeLength,
+}: {
+  bootstrapReady: boolean;
+  setupCodeLength: number;
+}) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
 
@@ -15,12 +21,13 @@ export function SetupForm({ bootstrapReady }: { bootstrapReady: boolean }) {
     e.preventDefault();
     setLoading(true);
     const form = new FormData(e.currentTarget);
+    const raw = form.get("bootstrapSecret");
     try {
       const res = await fetch("/api/auth/setup", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          bootstrapSecret: form.get("bootstrapSecret"),
+          bootstrapSecret: typeof raw === "string" ? raw : "",
         }),
       });
       const data = await res.json();
@@ -54,18 +61,22 @@ export function SetupForm({ bootstrapReady }: { bootstrapReady: boolean }) {
       <p className="rounded-lg bg-secondary/70 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
         Dit activeert admin{" "}
         <span className="font-medium text-foreground">johannes0402@proton.me</span>{" "}
-        met het wachtwoord uit Secrets. Geen open registratie — later voeg je
-        gebruikers alleen toe onder Beheer.
+        met het wachtwoord uit{" "}
+        <code className="text-foreground">ADMIN_BOOTSTRAP_PASSWORD</code>. In het
+        veld hieronder hoort alleen{" "}
+        <code className="text-foreground">SETUP_BOOTSTRAP_SECRET</code>
+        {setupCodeLength > 0 ? ` (${setupCodeLength} tekens)` : ""}.
       </p>
       <div className="space-y-2">
-        <Label htmlFor="bootstrapSecret">Setup-code</Label>
+        <Label htmlFor="bootstrapSecret">Setup-code (SETUP_BOOTSTRAP_SECRET)</Label>
         <Input
           id="bootstrapSecret"
           name="bootstrapSecret"
           type="password"
           autoComplete="off"
+          spellCheck={false}
           required
-          placeholder="Zelfde waarde als SETUP_BOOTSTRAP_SECRET"
+          placeholder="Niet het admin-wachtwoord"
         />
       </div>
       <Button type="submit" className="w-full" disabled={loading}>

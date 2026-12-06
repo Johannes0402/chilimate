@@ -4,6 +4,7 @@ import {
   countUsers,
   createSessionToken,
   hashPassword,
+  normalizeSecret,
   resolveAdminBootstrapPassword,
   resolveAuthSecret,
   resolveSetupBootstrapSecret,
@@ -48,7 +49,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const limited = consumeRateLimit("setup:global", 8, 60 * 60 * 1000);
+    const limited = consumeRateLimit("setup:global", 30, 60 * 60 * 1000);
     if (!limited.ok) {
       return NextResponse.json(
         { error: `Te veel pogingen. Probeer over ${limited.retryAfterSec}s.` },
@@ -63,11 +64,16 @@ export async function POST(request: Request) {
       );
     }
 
-    const body = (await request.json()) as { bootstrapSecret?: string };
-    const provided = body.bootstrapSecret?.trim() ?? "";
+    const body = (await request.json()) as { bootstrapSecret?: unknown };
+    const provided = normalizeSecret(
+      typeof body.bootstrapSecret === "string" ? body.bootstrapSecret : "",
+    );
     if (!provided || !secretsEqual(provided, expected)) {
       return NextResponse.json(
-        { error: "Ongeldige setup-code." },
+        {
+          error: `Ongeldige setup-code. Gebruik exact de waarde van SETUP_BOOTSTRAP_SECRET (niet het admin-wachtwoord). Verwachte lengte: ${expected.length} tekens.`,
+          expectedLength: expected.length,
+        },
         { status: 403 },
       );
     }

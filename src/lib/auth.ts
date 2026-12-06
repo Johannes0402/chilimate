@@ -6,18 +6,27 @@ import type { Role, SessionUser } from "./types";
 
 const COOKIE = "chilimate_session";
 
+/** Trim BOM/quotes/whitespace so Secrets paste matches typed setup-code. */
+export function normalizeSecret(raw: string): string {
+  return raw
+    .replace(/^\uFEFF/, "")
+    .trim()
+    .replace(/^["']+|["']+$/g, "")
+    .trim();
+}
+
 export function resolveAuthSecret(): string | null {
-  const raw = process.env.AUTH_SECRET?.trim() || "";
+  const raw = normalizeSecret(process.env.AUTH_SECRET ?? "");
   return raw.length > 0 ? raw : null;
 }
 
 export function resolveSetupBootstrapSecret(): string | null {
-  const raw = process.env.SETUP_BOOTSTRAP_SECRET?.trim() || "";
+  const raw = normalizeSecret(process.env.SETUP_BOOTSTRAP_SECRET ?? "");
   return raw.length > 0 ? raw : null;
 }
 
 export function resolveAdminBootstrapPassword(): string | null {
-  const raw = process.env.ADMIN_BOOTSTRAP_PASSWORD?.trim() || "";
+  const raw = normalizeSecret(process.env.ADMIN_BOOTSTRAP_PASSWORD ?? "");
   return raw.length >= 10 ? raw : null;
 }
 

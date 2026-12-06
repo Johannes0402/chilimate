@@ -8,22 +8,20 @@ import {
 import { ensureSeeded } from "@/lib/seed";
 
 export async function GET() {
+  const setupSecret = resolveSetupBootstrapSecret();
   const bootstrapConfigured =
-    Boolean(resolveSetupBootstrapSecret()) &&
-    Boolean(resolveAdminBootstrapPassword());
+    Boolean(setupSecret) && Boolean(resolveAdminBootstrapPassword());
+  const payload = {
+    needsSetup: true as boolean,
+    authConfigured: Boolean(resolveAuthSecret()),
+    bootstrapConfigured,
+    setupCodeLength: setupSecret?.length ?? 0,
+  };
   try {
     await ensureSeeded();
-    const users = await countUsers();
-    return NextResponse.json({
-      needsSetup: users === 0,
-      authConfigured: Boolean(resolveAuthSecret()),
-      bootstrapConfigured,
-    });
+    payload.needsSetup = (await countUsers()) === 0;
+    return NextResponse.json(payload);
   } catch {
-    return NextResponse.json({
-      needsSetup: true,
-      authConfigured: Boolean(resolveAuthSecret()),
-      bootstrapConfigured,
-    });
+    return NextResponse.json(payload);
   }
 }

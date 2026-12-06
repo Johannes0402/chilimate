@@ -5,7 +5,7 @@ import { jwtVerify } from "jose";
 const COOKIE = "chilimate_session";
 
 function secretKey(): Uint8Array | null {
-  const raw = process.env.AUTH_SECRET?.trim() || "";
+  const raw = (process.env.AUTH_SECRET ?? "").trim();
   if (!raw) return null;
   return new TextEncoder().encode(raw);
 }
