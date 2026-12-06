@@ -29,7 +29,7 @@ Open [http://127.0.0.1:3457](http://127.0.0.1:3457).
 3. De eerste admin komt uit `ADMIN_BOOTSTRAP_EMAIL` + `ADMIN_BOOTSTRAP_PASSWORD`
 4. Log daarna in; nieuwe accounts alleen via **Beheer** (geen open registratie)
 5. **Wachtwoord vergeten** vraagt een reset aan; een admin keurt goed onder Beheer
-6. Na **5 mislukte logins** geldt een tijdelijke vergrendeling (~30 min); een admin kan eerder vrijgeven
+6. Te veel mislukte logins op één e-mailadres geven een korte cooldown; een admin kan resetten
 
 De broncode bevat geen persoons- of investeerderdata; vul cijfers in via Beheer. Bestaande database-inhoud blijft onaangeroerd.
 

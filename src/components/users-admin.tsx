@@ -175,7 +175,7 @@ export function UsersAdmin({
           </TableHeader>
           <TableBody>
             {users.map((u) => {
-              const locked = Boolean(u.locked_at) || u.failed_login_count >= 5;
+              const locked = Boolean(u.locked_at) || u.failed_login_count > 0;
               return (
                 <TableRow key={u.id}>
                   <TableCell className="font-medium">{u.name}</TableCell>
@@ -185,7 +185,7 @@ export function UsersAdmin({
                     {!u.active
                       ? "Uitgeschakeld"
                       : locked
-                        ? `Tijdelijk vergrendeld (${u.failed_login_count}/5)`
+                        ? "Login-cooldown (admin kan resetten)"
                         : "Actief"}
                   </TableCell>
                   <TableCell>

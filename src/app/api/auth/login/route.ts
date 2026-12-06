@@ -1,11 +1,9 @@
 import { NextResponse } from "next/server";
 import {
-  accountLockActive,
-  clearExpiredLockIfNeeded,
+  clearEmailLoginThrottle,
   clearFailedLogins,
   emailLoginThrottleBlocked,
   recordEmailLoginFailure,
-  recordFailedLogin,
 } from "@/lib/account-security";
 import {
   AuthError,
@@ -18,11 +16,9 @@ import {
 } from "@/lib/auth";
 
 const GENERIC_FAIL =
-  "Inloggen mislukt. Controleer e-mail en wachtwoord, of vraag een admin om vrijgave.";
-const LOCKED_FAIL =
-  "Dit account is tijdelijk vergrendeld na te veel pogingen. Probeer later opnieuw of vraag een admin.";
+  "Inloggen mislukt. Controleer e-mail en wachtwoord, of vraag een admin om hulp.";
 const THROTTLE_FAIL =
-  "Te veel mislukte pogingen voor dit adres. Wacht even en probeer opnieuw.";
+  "Te veel mislukte pogingen voor dit adres. Wacht een kwartier en probeer opnieuw.";
 
 export async function POST(request: Request) {
   try {
@@ -52,45 +48,27 @@ export async function POST(request: Request) {
 
     if (await emailLoginThrottleBlocked(email)) {
       await recordEmailLoginFailure(email);
-      return NextResponse.json({ error: THROTTLE_FAIL, code: "throttled" }, { status: 429 });
+      return NextResponse.json(
+        { error: THROTTLE_FAIL, code: "throttled" },
+        { status: 429 },
+      );
     }
 
     const user = await findUserByEmail(email);
 
-    // Uniform responses for unknown/inactive (no account enumeration).
     if (!user || !user.active) {
       await recordEmailLoginFailure(email);
       return NextResponse.json({ error: GENERIC_FAIL, code: "invalid" }, { status: 401 });
     }
 
-    await clearExpiredLockIfNeeded(
-      user.id,
-      user.locked_at,
-      user.failed_login_count,
-    );
-    const fresh = await findUserByEmail(email);
-    if (
-      fresh &&
-      accountLockActive(fresh.locked_at, fresh.failed_login_count)
-    ) {
-      await recordEmailLoginFailure(email);
-      return NextResponse.json({ error: LOCKED_FAIL, code: "locked" }, { status: 423 });
-    }
-
     if (!(await verifyPassword(password, user.password_hash))) {
       await recordEmailLoginFailure(email);
-      await recordFailedLogin(user.id);
-      const after = await findUserByEmail(email);
-      if (
-        after &&
-        accountLockActive(after.locked_at, after.failed_login_count)
-      ) {
-        return NextResponse.json({ error: LOCKED_FAIL, code: "locked" }, { status: 423 });
-      }
       return NextResponse.json({ error: GENERIC_FAIL, code: "invalid" }, { status: 401 });
     }
 
     await clearFailedLogins(user.id);
+    await clearEmailLoginThrottle(email);
+
     const token = await createSessionToken({
       id: user.id,
       email: user.email,

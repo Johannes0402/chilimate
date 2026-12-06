@@ -2,12 +2,9 @@ import { createHash } from "node:crypto";
 import { sql } from "./db";
 import { newId } from "./ids";
 
-export const MAX_FAILED_LOGINS = 8;
-/** Short temporary lock; auto-clears so members cannot lock each other for long. */
-export const ACCOUNT_LOCKOUT_MS = 5 * 60 * 1000;
-/** Per-account ceiling (email hash) — never blocks other members' logins. */
-const MAX_EMAIL_FAILURES_PER_WINDOW = 12;
-const EMAIL_WINDOW_MS = 60 * 60 * 1000;
+/** Per-email cooldown only — no account lock that other people can trigger. */
+const MAX_EMAIL_FAILURES_PER_WINDOW = 10;
+const EMAIL_WINDOW_MS = 15 * 60 * 1000;
 
 function emailScope(email: string) {
   const hash = createHash("sha256")
@@ -92,32 +89,11 @@ export async function recordEmailLoginFailure(email: string) {
   );
 }
 
-export function accountLockActive(lockedAt: string | null, failedCount: number) {
-  if (!lockedAt && failedCount < MAX_FAILED_LOGINS) return false;
-  if (!lockedAt) return failedCount >= MAX_FAILED_LOGINS;
-  const age = Date.now() - new Date(lockedAt).getTime();
-  if (Number.isNaN(age)) return true;
-  return age < ACCOUNT_LOCKOUT_MS;
+export async function clearEmailLoginThrottle(email: string) {
+  await sql(`delete from login_throttle where scope = $1`, [emailScope(email)]);
 }
 
-export async function recordFailedLogin(userId: string) {
-  const rows = await sql<{
-    failed_login_count: number;
-    locked_at: string | null;
-  }>(
-    `update users
-     set failed_login_count = failed_login_count + 1,
-         locked_at = case
-           when failed_login_count + 1 >= $2 then coalesce(locked_at, now())
-           else locked_at
-         end
-     where id = $1
-     returning failed_login_count, locked_at`,
-    [userId, MAX_FAILED_LOGINS],
-  );
-  return rows[0] ?? null;
-}
-
+/** Clears legacy user lock columns. */
 export async function clearFailedLogins(userId: string) {
   await sql(
     `update users
@@ -127,20 +103,15 @@ export async function clearFailedLogins(userId: string) {
   );
 }
 
-/** Drop an expired temporary lock so the member can try again. */
-export async function clearExpiredLockIfNeeded(
-  userId: string,
-  lockedAt: string | null,
-  failedCount: number,
-) {
-  if (!lockedAt && failedCount < MAX_FAILED_LOGINS) return false;
-  if (accountLockActive(lockedAt, failedCount)) return false;
-  await clearFailedLogins(userId);
-  return true;
-}
-
 export async function unlockUser(userId: string) {
+  const rows = await sql<{ email: string }>(
+    `select email from users where id = $1 limit 1`,
+    [userId],
+  );
   await clearFailedLogins(userId);
+  if (rows[0]?.email) {
+    await clearEmailLoginThrottle(rows[0].email);
+  }
 }
 
 export async function cancelPendingPasswordResets(userId: string) {
