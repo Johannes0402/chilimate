@@ -3,6 +3,8 @@ import { LoginForm } from "@/components/login-form";
 import { countUsers } from "@/lib/auth";
 import { ensureSeeded } from "@/lib/seed";
 
+export const dynamic = "force-dynamic";
+
 export default async function LoginPage() {
   let needsSetup = true;
   let bootError = false;
@@ -55,8 +57,8 @@ export default async function LoginPage() {
                 Eerste setup
               </h2>
               <p className="mt-2 text-sm text-muted-foreground">
-                Er zijn nog geen accounts. Maak de eerste admin aan met setup-code
-                en een eigen wachtwoord.
+                Er zijn nog geen accounts. Activeer de eerste admin met de
+                setup-code (wachtwoord komt uit Secrets).
               </p>
               <Link
                 href="/setup"

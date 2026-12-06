@@ -8,6 +8,8 @@ import {
 } from "@/lib/auth";
 import { ensureSeeded } from "@/lib/seed";
 
+export const dynamic = "force-dynamic";
+
 export default async function SetupPage() {
   let bootError = false;
   let bootstrapReady = false;

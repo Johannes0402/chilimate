@@ -3,14 +3,17 @@ import { AppNav } from "@/components/app-nav";
 import { getSessionUser } from "@/lib/auth";
 import { ensureSeeded } from "@/lib/seed";
 
+export const dynamic = "force-dynamic";
+
 export default async function AppLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  await ensureSeeded();
+  // cookies() first so the route is dynamic before any DB work at build time
   const user = await getSessionUser();
   if (!user) redirect("/login");
+  await ensureSeeded();
 
   return (
     <div className="min-h-screen">
