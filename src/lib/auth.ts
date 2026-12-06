@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { compare, hash } from "bcryptjs";
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
@@ -5,6 +6,7 @@ import { sql } from "./db";
 import type { Role, SessionUser } from "./types";
 
 const COOKIE = "chilimate_session";
+const AUTH_KEY_PREFIX = "chilimate-auth-v1:";
 
 /** Trim BOM/quotes/whitespace so Secrets paste matches typed setup-code. */
 export function normalizeSecret(raw: string): string {
@@ -17,8 +19,12 @@ export function normalizeSecret(raw: string): string {
 
 export function resolveAuthSecret(): string | null {
   const raw = normalizeSecret(process.env.AUTH_SECRET ?? "");
-  // Require enough entropy for HS256 session tokens.
-  return raw.length >= 32 ? raw : null;
+  return raw.length > 0 ? raw : null;
+}
+
+/** Always derive a 32-byte HS256 key so short Secrets still work safely. */
+export function deriveAuthKey(secret: string): Uint8Array {
+  return createHash("sha256").update(`${AUTH_KEY_PREFIX}${secret}`).digest();
 }
 
 export function resolveSetupBootstrapSecret(): string | null {
@@ -39,7 +45,7 @@ function secretKey() {
       503,
     );
   }
-  return new TextEncoder().encode(raw);
+  return deriveAuthKey(raw);
 }
 
 export async function hashPassword(password: string) {

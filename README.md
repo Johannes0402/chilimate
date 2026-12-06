@@ -15,7 +15,7 @@ Webportaal voor de Chilimate / New Earth community op Ometepe: gedeeld overzicht
 
 ```bash
 npm install
-export AUTH_SECRET="minstens-32-tekens-lange-geheime-sleutel"
+export AUTH_SECRET="jouw-lokale-geheime-sleutel"
 export SETUP_BOOTSTRAP_SECRET="jouw-eenmalige-setup-code"
 export ADMIN_BOOTSTRAP_PASSWORD="wachtwoord-voor-johannes-min-10-tekens"
 env -u DATABASE_URL npm run dev
@@ -36,7 +36,7 @@ Bij een lege (of oude demo-)database importeert de app eenmalig kerncijfers uit 
 
 Zet in Secrets:
 
-- `AUTH_SECRET` — sessie-ondertekening (verplicht, **minimaal 32 tekens**)
+- `AUTH_SECRET` — sessie-ondertekening (verplicht; wordt gehashed tot een 32-byte sleutel)
 - `SETUP_BOOTSTRAP_SECRET` — eenmalige setup-code (verplicht tot de eerste admin bestaat)
 - `ADMIN_BOOTSTRAP_PASSWORD` — wachtwoord voor `johannes0402@proton.me` (min. 10 tekens)
 

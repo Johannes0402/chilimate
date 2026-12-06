@@ -4,10 +4,14 @@ import { jwtVerify } from "jose";
 
 const COOKIE = "chilimate_session";
 
-function secretKey(): Uint8Array | null {
+async function secretKey(): Promise<Uint8Array | null> {
   const raw = (process.env.AUTH_SECRET ?? "").trim();
-  if (raw.length < 32) return null;
-  return new TextEncoder().encode(raw);
+  if (!raw) return null;
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(`chilimate-auth-v1:${raw}`),
+  );
+  return new Uint8Array(digest);
 }
 
 function canonicalOrigin(raw: string) {
@@ -149,7 +153,7 @@ export async function middleware(request: NextRequest) {
     );
   }
 
-  const key = secretKey();
+  const key = await secretKey();
   const token = request.cookies.get(COOKIE)?.value;
   let valid = false;
   if (token && key) {
