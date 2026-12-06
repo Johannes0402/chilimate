@@ -71,8 +71,8 @@ export async function POST(request: Request) {
     if (!provided || !secretsEqual(provided, expected)) {
       return NextResponse.json(
         {
-          error: `Ongeldige setup-code. Gebruik exact de waarde van SETUP_BOOTSTRAP_SECRET (niet het admin-wachtwoord). Verwachte lengte: ${expected.length} tekens.`,
-          expectedLength: expected.length,
+          error:
+            "Ongeldige setup-code. Gebruik exact SETUP_BOOTSTRAP_SECRET (niet het admin-wachtwoord).",
         },
         { status: 403 },
       );

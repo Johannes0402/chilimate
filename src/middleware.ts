@@ -10,6 +10,31 @@ function secretKey(): Uint8Array | null {
   return new TextEncoder().encode(raw);
 }
 
+function sameOriginMutation(request: NextRequest) {
+  if (!["POST", "PUT", "PATCH", "DELETE"].includes(request.method)) {
+    return true;
+  }
+  // Auth bootstrap must work from the login/setup pages themselves.
+  if (request.nextUrl.pathname.startsWith("/api/auth/")) return true;
+
+  const origin = request.headers.get("origin");
+  if (!origin) {
+    // Same-site navigations / some clients omit Origin; require a matching Referer.
+    const referer = request.headers.get("referer");
+    if (!referer) return false;
+    try {
+      return new URL(referer).origin === request.nextUrl.origin;
+    } catch {
+      return false;
+    }
+  }
+  try {
+    return new URL(origin).origin === request.nextUrl.origin;
+  } catch {
+    return false;
+  }
+}
+
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const isPublic =
@@ -20,6 +45,13 @@ export async function middleware(request: NextRequest) {
     pathname.startsWith("/_next") ||
     pathname === "/hero-ometepe.jpg" ||
     pathname === "/favicon.ico";
+
+  if (pathname.startsWith("/api/") && !sameOriginMutation(request)) {
+    return NextResponse.json(
+      { error: "Ongeldige herkomst van het verzoek." },
+      { status: 403 },
+    );
+  }
 
   const key = secretKey();
   const token = request.cookies.get(COOKIE)?.value;

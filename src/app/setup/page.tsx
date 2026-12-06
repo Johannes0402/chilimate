@@ -13,14 +13,12 @@ export const dynamic = "force-dynamic";
 export default async function SetupPage() {
   let bootError = false;
   let bootstrapReady = false;
-  let setupCodeLength = 0;
   try {
     await ensureSeeded();
     if ((await countUsers()) > 0) redirect("/login");
-    const setupSecret = resolveSetupBootstrapSecret();
-    setupCodeLength = setupSecret?.length ?? 0;
     bootstrapReady =
-      Boolean(setupSecret) && Boolean(resolveAdminBootstrapPassword());
+      Boolean(resolveSetupBootstrapSecret()) &&
+      Boolean(resolveAdminBootstrapPassword());
   } catch {
     bootError = true;
   }
@@ -56,10 +54,7 @@ export default async function SetupPage() {
                 johannes0402@proton.me komt uit Secrets
                 (ADMIN_BOOTSTRAP_PASSWORD). Daarna is deze pagina dicht.
               </p>
-              <SetupForm
-                bootstrapReady={bootstrapReady}
-                setupCodeLength={setupCodeLength}
-              />
+              <SetupForm bootstrapReady={bootstrapReady} />
             </>
           )}
         </div>

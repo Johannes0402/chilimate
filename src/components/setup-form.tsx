@@ -7,13 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-export function SetupForm({
-  bootstrapReady,
-  setupCodeLength,
-}: {
-  bootstrapReady: boolean;
-  setupCodeLength: number;
-}) {
+export function SetupForm({ bootstrapReady }: { bootstrapReady: boolean }) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
 
@@ -62,10 +56,9 @@ export function SetupForm({
         Dit activeert admin{" "}
         <span className="font-medium text-foreground">johannes0402@proton.me</span>{" "}
         met het wachtwoord uit{" "}
-        <code className="text-foreground">ADMIN_BOOTSTRAP_PASSWORD</code>. In het
-        veld hieronder hoort alleen{" "}
-        <code className="text-foreground">SETUP_BOOTSTRAP_SECRET</code>
-        {setupCodeLength > 0 ? ` (${setupCodeLength} tekens)` : ""}.
+        <code className="text-foreground">ADMIN_BOOTSTRAP_PASSWORD</code>. Hieronder
+        hoort alleen{" "}
+        <code className="text-foreground">SETUP_BOOTSTRAP_SECRET</code>.
       </p>
       <div className="space-y-2">
         <Label htmlFor="bootstrapSecret">Setup-code (SETUP_BOOTSTRAP_SECRET)</Label>

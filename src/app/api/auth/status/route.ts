@@ -8,14 +8,13 @@ import {
 import { ensureSeeded } from "@/lib/seed";
 
 export async function GET() {
-  const setupSecret = resolveSetupBootstrapSecret();
   const bootstrapConfigured =
-    Boolean(setupSecret) && Boolean(resolveAdminBootstrapPassword());
+    Boolean(resolveSetupBootstrapSecret()) &&
+    Boolean(resolveAdminBootstrapPassword());
   const payload = {
     needsSetup: true as boolean,
     authConfigured: Boolean(resolveAuthSecret()),
     bootstrapConfigured,
-    setupCodeLength: setupSecret?.length ?? 0,
   };
   try {
     await ensureSeeded();

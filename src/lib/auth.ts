@@ -49,11 +49,35 @@ export async function verifyPassword(password: string, passwordHash: string) {
   return compare(password, passwordHash);
 }
 
+function sessionEpochKey(userId: string) {
+  return `session_epoch:${userId}`;
+}
+
+async function currentSessionEpoch(userId: string) {
+  const rows = await sql<{ value: string }>(
+    "select value from settings where key = $1 limit 1",
+    [sessionEpochKey(userId)],
+  );
+  return Number(rows[0]?.value ?? "0") || 0;
+}
+
+export async function bumpSessionEpoch(userId: string) {
+  const next = (await currentSessionEpoch(userId)) + 1;
+  await sql(
+    `insert into settings (key, value) values ($1, $2)
+     on conflict (key) do update set value = excluded.value`,
+    [sessionEpochKey(userId), String(next)],
+  );
+  return next;
+}
+
 export async function createSessionToken(user: SessionUser) {
+  const epoch = await currentSessionEpoch(user.id);
   return new SignJWT({
     email: user.email,
     name: user.name,
     role: user.role,
+    epoch,
   })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(user.id)
@@ -85,6 +109,10 @@ export async function getSessionUser(): Promise<SessionUser | null> {
   try {
     const { payload } = await jwtVerify(token, secretKey());
     if (!payload.sub || typeof payload.email !== "string") return null;
+    const tokenEpoch =
+      typeof payload.epoch === "number" ? payload.epoch : Number(payload.epoch);
+    const epoch = await currentSessionEpoch(payload.sub);
+    if (Number.isFinite(tokenEpoch) && tokenEpoch !== epoch) return null;
     return {
       id: payload.sub,
       email: payload.email,
