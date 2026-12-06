@@ -1,6 +1,6 @@
 "use client";
 
-import { apiFetch } from "@/lib/api-fetch";
+import { apiFetch, readApiJson } from "@/lib/api-fetch";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -15,8 +15,9 @@ export function BudgetForm() {
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const formEl = e.currentTarget;
+    const form = new FormData(formEl);
     setLoading(true);
-    const form = new FormData(e.currentTarget);
     try {
       const res = await apiFetch("/api/budget", {
         method: "POST",
@@ -27,19 +28,20 @@ export function BudgetForm() {
           planned_usd: Number(form.get("planned_usd")),
         }),
       });
-      const data = await res.json();
+      const data = await readApiJson<{ error?: string }>(res);
       if (!res.ok) {
         toast.error(data.error || "Mislukt");
         return;
       }
       toast.success("Begrotingspost toegevoegd");
-      e.currentTarget.reset();
-      router.refresh();
+      formEl.reset();
     } catch {
       toast.error("Netwerkfout");
+      return;
     } finally {
       setLoading(false);
     }
+    router.refresh();
   }
 
   return (

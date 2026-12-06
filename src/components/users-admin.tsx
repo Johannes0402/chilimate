@@ -1,6 +1,6 @@
 "use client";
 
-import { apiFetch } from "@/lib/api-fetch";
+import { apiFetch, readApiJson } from "@/lib/api-fetch";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -38,18 +38,19 @@ export function UsersAdmin({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
-      const data = await res.json();
+      const data = await readApiJson<{ error?: string }>(res);
       if (!res.ok) {
         toast.error(data.error || "Mislukt");
         return;
       }
       toast.success("Bijgewerkt");
-      router.refresh();
     } catch {
       toast.error("Netwerkfout");
+      return;
     } finally {
       setBusy(null);
     }
+    router.refresh();
   }
 
   async function removeUser(id: string) {
@@ -57,18 +58,19 @@ export function UsersAdmin({
     setBusy(id);
     try {
       const res = await apiFetch(`/api/users/${id}`, { method: "DELETE" });
-      const data = await res.json();
+      const data = await readApiJson<{ error?: string }>(res);
       if (!res.ok) {
         toast.error(data.error || "Mislukt");
         return;
       }
       toast.success("Verwijderd");
-      router.refresh();
     } catch {
       toast.error("Netwerkfout");
+      return;
     } finally {
       setBusy(null);
     }
+    router.refresh();
   }
 
   async function handleReset(
@@ -83,7 +85,7 @@ export function UsersAdmin({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action, password }),
       });
-      const data = await res.json();
+      const data = await readApiJson<{ error?: string }>(res);
       if (!res.ok) {
         toast.error(data.error || "Mislukt");
         return;
@@ -94,12 +96,13 @@ export function UsersAdmin({
         delete next[id];
         return next;
       });
-      router.refresh();
     } catch {
       toast.error("Netwerkfout");
+      return;
     } finally {
       setBusy(null);
     }
+    router.refresh();
   }
 
   return (

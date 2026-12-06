@@ -1,6 +1,6 @@
 "use client";
 
-import { apiFetch } from "@/lib/api-fetch";
+import { apiFetch, readApiJson } from "@/lib/api-fetch";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -51,8 +51,9 @@ export function KasboekClient({
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const formEl = e.currentTarget;
+    const form = new FormData(formEl);
     setLoading(true);
-    const form = new FormData(e.currentTarget);
     try {
       const res = await apiFetch("/api/transactions", {
         method: "POST",
@@ -69,7 +70,7 @@ export function KasboekClient({
           as_approved: user.role === "admin" && asApproved,
         }),
       });
-      const data = await res.json();
+      const data = await readApiJson<{ error?: string }>(res);
       if (!res.ok) {
         toast.error(data.error || "Mislukt");
         return;
@@ -79,13 +80,14 @@ export function KasboekClient({
           ? "Direct goedgekeurd geboekt"
           : "Ingediend — wacht op admin-goedkeuring",
       );
-      e.currentTarget.reset();
-      router.refresh();
+      formEl.reset();
     } catch {
       toast.error("Netwerkfout");
+      return;
     } finally {
       setLoading(false);
     }
+    router.refresh();
   }
 
   async function review(id: string, status: "approved" | "rejected") {
@@ -95,16 +97,17 @@ export function KasboekClient({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status }),
       });
-      const data = await res.json();
+      const data = await readApiJson<{ error?: string }>(res);
       if (!res.ok) {
         toast.error(data.error || "Mislukt");
         return;
       }
       toast.success(status === "approved" ? "Goedgekeurd" : "Afgewezen");
-      router.refresh();
     } catch {
       toast.error("Netwerkfout");
+      return;
     }
+    router.refresh();
   }
 
   return (

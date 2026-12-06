@@ -1,6 +1,6 @@
 "use client";
 
-import { apiFetch } from "@/lib/api-fetch";
+import { apiFetch, readApiJson } from "@/lib/api-fetch";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { formatDate } from "@/lib/format";
@@ -16,15 +16,16 @@ export function ActionItemsList({ items }: { items: ActionItem[] }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ done: !done }),
       });
+      const data = await readApiJson<{ error?: string }>(res);
       if (!res.ok) {
-        const data = await res.json();
         toast.error(data.error || "Mislukt");
         return;
       }
-      router.refresh();
     } catch {
       toast.error("Netwerkfout");
+      return;
     }
+    router.refresh();
   }
 
   if (items.length === 0) {

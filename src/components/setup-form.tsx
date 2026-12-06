@@ -1,6 +1,6 @@
 "use client";
 
-import { apiFetch } from "@/lib/api-fetch";
+import { apiFetch, readApiJson } from "@/lib/api-fetch";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -25,19 +25,20 @@ export function SetupForm({ bootstrapReady }: { bootstrapReady: boolean }) {
           bootstrapSecret: typeof raw === "string" ? raw : "",
         }),
       });
-      const data = await res.json();
+      const data = await readApiJson<{ error?: string }>(res);
       if (!res.ok) {
         toast.error(data.error || "Setup mislukt");
         return;
       }
       toast.success("Admin-account aangemaakt");
       router.push("/");
-      router.refresh();
     } catch {
       toast.error("Netwerkfout");
+      return;
     } finally {
       setLoading(false);
     }
+    router.refresh();
   }
 
   if (!bootstrapReady) {

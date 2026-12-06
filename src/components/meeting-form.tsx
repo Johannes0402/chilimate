@@ -1,6 +1,6 @@
 "use client";
 
-import { apiFetch } from "@/lib/api-fetch";
+import { apiFetch, readApiJson } from "@/lib/api-fetch";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -36,19 +36,20 @@ export function MeetingForm() {
           actions: actionLines,
         }),
       });
-      const data = await res.json();
+      const data = await readApiJson<{ error?: string; id?: string }>(res);
       if (!res.ok) {
         toast.error(data.error || "Mislukt");
         return;
       }
       toast.success("Verslag opgeslagen");
-      router.push(`/vergaderingen/${data.id}`);
-      router.refresh();
+      if (data.id) router.push(`/vergaderingen/${data.id}`);
     } catch {
       toast.error("Netwerkfout");
+      return;
     } finally {
       setLoading(false);
     }
+    router.refresh();
   }
 
   return (
