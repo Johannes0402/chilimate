@@ -1,0 +1,219 @@
+import Link from "next/link";
+import { HeroBanner } from "@/components/hero-banner";
+import { Hint } from "@/components/hint";
+import { StatCard } from "@/components/stat-card";
+import { DueStatusBadge } from "@/components/due-status-badge";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { getSessionUser } from "@/lib/auth";
+import { money, formatDate, num } from "@/lib/format";
+import {
+  communityDueStatus,
+  dashboardStats,
+  getCommunityDueSettings,
+  getCommunityName,
+  listMeetings,
+  listTransactions,
+  spendingByCategory,
+} from "@/lib/queries";
+
+export default async function DashboardPage() {
+  const user = await getSessionUser();
+  const [stats, communityName, categories, pending, meetings, dueSettings] =
+    await Promise.all([
+      dashboardStats(),
+      getCommunityName(),
+      spendingByCategory(),
+      listTransactions("pending"),
+      listMeetings(),
+      getCommunityDueSettings(),
+    ]);
+  const dues = await communityDueStatus(dueSettings.startYear);
+  const dueOpen = dues.filter((d) => d.status !== "betaald").length;
+  const duePaid = dues.filter((d) => d.status === "betaald").length;
+
+  return (
+    <div>
+      <HeroBanner
+        communityName={communityName}
+        userName={user?.name ?? "investeerder"}
+      />
+
+      <div className="mb-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard
+          label="Kasstand"
+          value={money(stats.kasBalance)}
+          tone="lake"
+          hint="Goedgekeurde kas-inkomsten min kas-uitgaven. Voorgeschoten bedragen tellen hier niet in tot ze via de kas zijn verrekend."
+        />
+        <StatCard
+          label="Totale inleg"
+          value={money(stats.totalContributed)}
+          tone="good"
+          hint="Som van alle kapitaalinleg door investeerders (los van de jaarbijdrage vanaf 2027)."
+        />
+        <StatCard
+          label="Nog openstaande inleg"
+          value={money(stats.openInleg)}
+          tone={stats.openInleg > 0 ? "warn" : "good"}
+          hint="Verschil tussen target-inleg per unit en wat al is gestort."
+        />
+        <StatCard
+          label="Wacht op goedkeuring"
+          value={String(stats.pendingCount)}
+          tone={stats.pendingCount > 0 ? "warn" : "default"}
+          hint="Transacties die een lid heeft ingediend. Admins keuren ze goed of af in het kasboek."
+        />
+      </div>
+
+      <section className="mb-8 rounded-2xl border border-border/80 bg-card/90 p-5 shadow-sm">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="font-heading text-xl font-semibold">
+              Community-jaarbijdrage {dueSettings.startYear}
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Vanaf 1 januari {dueSettings.startYear}:{" "}
+              {money(dueSettings.annualDueUsd)} per investeerder per jaar
+              (of {money(dueSettings.annualDueUsd / 12)} / maand).
+            </p>
+            <Hint>
+              Dit is apart van de eenmalige/kapitaalinleg. Groen = volledig
+              bij, oranje = deels, rood/due = nog niets of restopen.
+            </Hint>
+          </div>
+          <Button asChild variant="outline">
+            <Link href="/community-bijdrage">Bekijk status</Link>
+          </Button>
+        </div>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Badge className="bg-[var(--canopy)] text-white">{duePaid} betaald</Badge>
+          <Badge variant="outline" className="border-[#b42318]/40 text-[#b42318]">
+            {dueOpen} nog due / deels
+          </Badge>
+        </div>
+        <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {dues.slice(0, 6).map((d) => (
+            <div
+              key={d.investor_id}
+              className="flex items-center justify-between rounded-xl border border-border/70 bg-background/60 px-3 py-2"
+            >
+              <div>
+                <p className="text-sm font-medium">{d.display_name}</p>
+                <p className="text-xs text-muted-foreground">
+                  {money(d.paid_usd)} / {money(d.annual_due)}
+                </p>
+              </div>
+              <DueStatusBadge status={d.status} />
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <section className="rounded-2xl border border-border/80 bg-card/90 p-5 shadow-sm">
+          <h2 className="font-heading text-xl font-semibold">Uitgaven per categorie</h2>
+          <Hint>Gebaseerd op goedgekeurde uitgaande transacties (USD).</Hint>
+          <div className="mt-4 space-y-3">
+            {categories.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Nog geen uitgaven.</p>
+            ) : (
+              categories.slice(0, 8).map((c) => {
+                const pct =
+                  stats.totalSpent > 0
+                    ? (num(c.total) / stats.totalSpent) * 100
+                    : 0;
+                return (
+                  <div key={c.category}>
+                    <div className="mb-1 flex justify-between text-sm">
+                      <span>{c.category}</span>
+                      <span className="font-medium">{money(c.total)}</span>
+                    </div>
+                    <div className="h-2 overflow-hidden rounded-full bg-secondary">
+                      <div
+                        className="h-full rounded-full bg-[var(--canopy)]"
+                        style={{ width: `${Math.min(100, pct)}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </section>
+
+        <section className="rounded-2xl border border-border/80 bg-card/90 p-5 shadow-sm">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-heading text-xl font-semibold">Te keuren</h2>
+            <Button asChild size="sm" variant="outline">
+              <Link href="/kasboek">Kasboek</Link>
+            </Button>
+          </div>
+          <Hint>
+            Leden boeken hier hun uitgaven of voorschotten. Pas na admin-goedkeuring
+            tellen ze mee in kas en totalen.
+          </Hint>
+          {pending.length === 0 ? (
+            <p className="mt-4 text-sm text-muted-foreground">
+              Geen openstaande goedkeuringen — netjes.
+            </p>
+          ) : (
+            <Table className="mt-4">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Datum</TableHead>
+                  <TableHead>Wat</TableHead>
+                  <TableHead className="text-right">Bedrag</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {pending.slice(0, 6).map((t) => (
+                  <TableRow key={t.id}>
+                    <TableCell>{formatDate(t.transaction_date)}</TableCell>
+                    <TableCell>
+                      <p className="font-medium">{t.category}</p>
+                      <p className="text-xs text-muted-foreground">{t.description || t.paid_by_name}</p>
+                    </TableCell>
+                    <TableCell className="text-right">{money(t.amount_usd)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </section>
+      </div>
+
+      <section className="mt-6 rounded-2xl border border-border/80 bg-card/90 p-5 shadow-sm">
+        <div className="flex items-center justify-between">
+          <h2 className="font-heading text-xl font-semibold">Recente vergaderingen</h2>
+          <Button asChild variant="outline" size="sm">
+            <Link href="/vergaderingen">Alles</Link>
+          </Button>
+        </div>
+        <div className="mt-4 grid gap-3 md:grid-cols-2">
+          {meetings.slice(0, 4).map((m) => (
+            <Link
+              key={m.id}
+              href={`/vergaderingen/${m.id}`}
+              className="rounded-xl border border-border/70 bg-background/50 p-4 transition hover:border-[var(--canopy)]/40"
+            >
+              <p className="text-xs text-muted-foreground">{formatDate(m.meeting_date)}</p>
+              <p className="mt-1 font-medium">{m.title}</p>
+              <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
+                {m.attendees || "Geen aanwezigen genoteerd"}
+              </p>
+            </Link>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}

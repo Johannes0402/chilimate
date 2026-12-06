@@ -1,0 +1,93 @@
+import { NextResponse } from "next/server";
+import { AuthError, requireUser } from "@/lib/auth";
+import { sql } from "@/lib/db";
+import { toUsd } from "@/lib/format";
+import { ensureSeeded } from "@/lib/seed";
+import { getFxRate } from "@/lib/queries";
+
+export async function GET(request: Request) {
+  try {
+    await ensureSeeded();
+    await requireUser();
+    const status = new URL(request.url).searchParams.get("status") ?? undefined;
+    const rows = status
+      ? await sql(
+          `select * from transactions where status = $1 order by transaction_date desc, created_at desc`,
+          [status],
+        )
+      : await sql(
+          `select * from transactions order by transaction_date desc, created_at desc`,
+        );
+    return NextResponse.json(rows);
+  } catch (error) {
+    if (error instanceof AuthError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
+    return NextResponse.json({ error: "Kon kasboek niet laden." }, { status: 500 });
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    await ensureSeeded();
+    const user = await requireUser();
+    const body = (await request.json()) as {
+      amount?: number;
+      currency?: "USD" | "EUR";
+      category?: string;
+      description?: string;
+      funding?: "kas" | "voorgeschoten";
+      direction?: "in" | "uit";
+      paid_by_name?: string;
+      transaction_date?: string;
+      as_approved?: boolean;
+    };
+
+    const amount = Number(body.amount);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      return NextResponse.json({ error: "Bedrag moet groter dan 0 zijn." }, { status: 400 });
+    }
+    const currency = body.currency === "EUR" ? "EUR" : "USD";
+    const category = body.category?.trim();
+    if (!category) {
+      return NextResponse.json({ error: "Kies een categorie." }, { status: 400 });
+    }
+    const funding = body.funding === "voorgeschoten" ? "voorgeschoten" : "kas";
+    const direction = body.direction === "in" ? "in" : "uit";
+    const fx = await getFxRate();
+    const amountUsd = toUsd(amount, currency, fx);
+    const date = body.transaction_date || new Date().toISOString().slice(0, 10);
+    const approveNow = Boolean(body.as_approved) && user.role === "admin";
+
+    const rows = await sql(
+      `insert into transactions
+        (amount, currency, fx_rate, amount_usd, category, description, funding, direction, status, paid_by_name, transaction_date, created_by, approved_by, approved_at)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+       returning *`,
+      [
+        amount,
+        currency,
+        fx,
+        amountUsd,
+        category,
+        body.description?.trim() ?? "",
+        funding,
+        direction,
+        approveNow ? "approved" : "pending",
+        body.paid_by_name?.trim() || user.name,
+        date,
+        user.id,
+        approveNow ? user.id : null,
+        approveNow ? new Date().toISOString() : null,
+      ],
+    );
+
+    return NextResponse.json(rows[0], { status: 201 });
+  } catch (error) {
+    if (error instanceof AuthError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
+    console.error(error);
+    return NextResponse.json({ error: "Transactie opslaan mislukt." }, { status: 500 });
+  }
+}

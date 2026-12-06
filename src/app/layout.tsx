@@ -1,0 +1,35 @@
+import type { Metadata } from "next";
+import { Fraunces, Source_Sans_3 } from "next/font/google";
+import { Toaster } from "@/components/ui/sonner";
+import "./globals.css";
+
+const sans = Source_Sans_3({
+  variable: "--font-sans",
+  subsets: ["latin"],
+});
+
+const heading = Fraunces({
+  variable: "--font-heading",
+  subsets: ["latin"],
+});
+
+export const metadata: Metadata = {
+  title: "Chilimate · investeerdersportaal",
+  description:
+    "Transparant overzicht van inleg, kas, begroting en vergaderingen voor de Chilimate community op Ometepe.",
+};
+
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  return (
+    <html lang="nl">
+      <body className={`${sans.variable} ${heading.variable} font-sans antialiased`}>
+        {children}
+        <Toaster richColors position="top-center" />
+      </body>
+    </html>
+  );
+}

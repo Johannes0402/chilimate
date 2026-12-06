@@ -1,0 +1,113 @@
+export type Role = "admin" | "member";
+
+export type SessionUser = {
+  id: string;
+  email: string;
+  name: string;
+  role: Role;
+};
+
+export type Investor = {
+  id: string;
+  display_name: string;
+  target_usd: string;
+  notes: string;
+  active: boolean;
+  sort_order: number;
+  created_at: string;
+  contributed_usd?: string;
+};
+
+export type Contribution = {
+  id: string;
+  investor_id: string;
+  amount: string;
+  currency: "USD" | "EUR";
+  amount_usd: string;
+  contributed_on: string;
+  note: string;
+  created_at: string;
+};
+
+export type TxStatus = "pending" | "approved" | "rejected";
+export type TxFunding = "kas" | "voorgeschoten";
+export type TxDirection = "in" | "uit";
+
+export type LedgerTransaction = {
+  id: string;
+  amount: string;
+  currency: "USD" | "EUR";
+  fx_rate: string;
+  amount_usd: string;
+  category: string;
+  description: string;
+  funding: TxFunding;
+  direction: TxDirection;
+  status: TxStatus;
+  paid_by_name: string;
+  transaction_date: string;
+  created_by: string | null;
+  approved_by: string | null;
+  approved_at: string | null;
+  created_at: string;
+};
+
+export type BudgetItem = {
+  id: string;
+  year: number;
+  label: string;
+  planned_usd: string;
+  sort_order: number;
+};
+
+export type Meeting = {
+  id: string;
+  meeting_date: string;
+  title: string;
+  attendees: string;
+  body: string;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type ActionItem = {
+  id: string;
+  meeting_id: string;
+  title: string;
+  owner: string;
+  due_date: string | null;
+  done: boolean;
+  created_at: string;
+};
+
+export type AppUser = {
+  id: string;
+  email: string;
+  name: string;
+  role: Role;
+  created_at: string;
+};
+
+export type CommunityDuePayment = {
+  id: string;
+  investor_id: string;
+  year: number;
+  amount_usd: string;
+  paid_on: string;
+  period_label: string;
+  note: string;
+  created_at: string;
+};
+
+export type DueStatus = {
+  investor_id: string;
+  display_name: string;
+  year: number;
+  annual_due: number;
+  monthly_due: number;
+  paid_usd: number;
+  remaining_usd: number;
+  months_covered: number;
+  status: "betaald" | "deels" | "due";
+};

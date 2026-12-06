@@ -1,0 +1,114 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { toast } from "sonner";
+import { Hint } from "@/components/hint";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+
+export function ContributionForm({
+  investors,
+}: {
+  investors: Array<{ id: string; display_name: string }>;
+}) {
+  const router = useRouter();
+  const [loading, setLoading] = useState(false);
+  const [investorId, setInvestorId] = useState(investors[0]?.id ?? "");
+  const [currency, setCurrency] = useState<"USD" | "EUR">("USD");
+
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setLoading(true);
+    const form = new FormData(e.currentTarget);
+    try {
+      const res = await fetch("/api/contributions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          investor_id: investorId,
+          amount: Number(form.get("amount")),
+          currency,
+          contributed_on: form.get("contributed_on"),
+          note: form.get("note"),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error || "Mislukt");
+        return;
+      }
+      toast.success("Inleg geboekt");
+      e.currentTarget.reset();
+      router.refresh();
+    } catch {
+      toast.error("Netwerkfout");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <form onSubmit={onSubmit} className="rounded-2xl border bg-card/90 p-5 shadow-sm space-y-3">
+      <h2 className="font-heading text-lg font-semibold">Inleg boeken</h2>
+      <Hint>Kapitaalinleg (land/bouw), niet de jaarlijkse community-bijdrage.</Hint>
+      <div className="space-y-2">
+        <Label>Investeerder</Label>
+        <Select value={investorId} onValueChange={setInvestorId}>
+          <SelectTrigger>
+            <SelectValue placeholder="Kies…" />
+          </SelectTrigger>
+          <SelectContent>
+            {investors.map((i) => (
+              <SelectItem key={i.id} value={i.id}>
+                {i.display_name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-2">
+          <Label htmlFor="amount">Bedrag</Label>
+          <Input id="amount" name="amount" type="number" step="0.01" required />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="currency">Valuta</Label>
+          <Select value={currency} onValueChange={(v) => setCurrency(v as "USD" | "EUR")}>
+            <SelectTrigger id="currency">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="USD">USD</SelectItem>
+              <SelectItem value="EUR">EUR</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor="contributed_on">Datum</Label>
+        <Input
+          id="contributed_on"
+          name="contributed_on"
+          type="date"
+          defaultValue={new Date().toISOString().slice(0, 10)}
+        />
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor="note">Notitie</Label>
+        <Input id="note" name="note" placeholder="Extra inleg / 1e storting" />
+      </div>
+      <Button type="submit" disabled={loading || !investorId}>
+        {loading ? "Bezig…" : "Boeken"}
+      </Button>
+    </form>
+  );
+}

@@ -1,0 +1,91 @@
+import { PageIntro, Hint } from "@/components/hint";
+import { ContributionForm } from "@/components/contribution-form";
+import { InvestorForm } from "@/components/investor-form";
+import { Badge } from "@/components/ui/badge";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { getSessionUser } from "@/lib/auth";
+import { money, num } from "@/lib/format";
+import { listInvestors } from "@/lib/queries";
+
+export default async function InvestorsPage() {
+  const user = await getSessionUser();
+  const investors = await listInvestors();
+
+  return (
+    <div>
+      <PageIntro
+        title="Investeerders"
+        description="Kapitaalinleg per unit: target versus wat er al gestort is."
+        hint="Negatief ‘nog in te leggen’ betekent dat iemand al boven target zit. De jaarbijdrage vanaf 2027 staat onder Jaarbijdrage."
+      />
+
+      <div className="rounded-2xl border bg-card/90 p-5 shadow-sm">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Unit</TableHead>
+              <TableHead>Target</TableHead>
+              <TableHead>Ingelegd</TableHead>
+              <TableHead>Saldo</TableHead>
+              <TableHead>Status</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {investors.map((inv) => {
+              const paid = num(inv.contributed_usd);
+              const target = num(inv.target_usd);
+              const gap = target - paid;
+              return (
+                <TableRow key={inv.id}>
+                  <TableCell>
+                    <p className="font-medium">{inv.display_name}</p>
+                    {inv.notes ? (
+                      <p className="mt-1 max-w-xs text-xs text-muted-foreground">{inv.notes}</p>
+                    ) : null}
+                  </TableCell>
+                  <TableCell>{money(target)}</TableCell>
+                  <TableCell>{money(paid)}</TableCell>
+                  <TableCell className={gap > 0 ? "text-[#b42318]" : "text-[var(--canopy)]"}>
+                    {money(gap)}
+                  </TableCell>
+                  <TableCell>
+                    {gap <= 0 ? (
+                      <Badge className="bg-[var(--canopy)] text-white">Compleet</Badge>
+                    ) : (
+                      <Badge variant="outline" className="border-[#c9844c] text-[#8a5a28]">
+                        Open
+                      </Badge>
+                    )}
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      </div>
+
+      {user?.role === "admin" ? (
+        <div className="mt-8 grid gap-6 lg:grid-cols-2">
+          <InvestorForm />
+          <ContributionForm
+            investors={investors.map((i) => ({
+              id: i.id,
+              display_name: i.display_name,
+            }))}
+          />
+        </div>
+      ) : (
+        <div className="mt-6">
+          <Hint>Alleen admins kunnen inleg of nieuwe units toevoegen.</Hint>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,105 @@
+import { compare, hash } from "bcryptjs";
+import { SignJWT, jwtVerify } from "jose";
+import { cookies } from "next/headers";
+import { sql } from "./db";
+import type { Role, SessionUser } from "./types";
+
+const COOKIE = "chilimate_session";
+
+function secretKey() {
+  const raw =
+    process.env.AUTH_SECRET?.trim() ||
+    process.env.CURSOR_APP_ID?.trim() ||
+    "chilimate-local-dev-secret-change-me";
+  return new TextEncoder().encode(raw);
+}
+
+export async function hashPassword(password: string) {
+  return hash(password, 10);
+}
+
+export async function verifyPassword(password: string, passwordHash: string) {
+  return compare(password, passwordHash);
+}
+
+export async function createSessionToken(user: SessionUser) {
+  return new SignJWT({
+    email: user.email,
+    name: user.name,
+    role: user.role,
+  })
+    .setProtectedHeader({ alg: "HS256" })
+    .setSubject(user.id)
+    .setIssuedAt()
+    .setExpirationTime("30d")
+    .sign(secretKey());
+}
+
+export async function setSessionCookie(token: string) {
+  const jar = await cookies();
+  jar.set(COOKIE, token, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: 60 * 60 * 24 * 30,
+  });
+}
+
+export async function clearSessionCookie() {
+  const jar = await cookies();
+  jar.delete(COOKIE);
+}
+
+export async function getSessionUser(): Promise<SessionUser | null> {
+  const jar = await cookies();
+  const token = jar.get(COOKIE)?.value;
+  if (!token) return null;
+  try {
+    const { payload } = await jwtVerify(token, secretKey());
+    if (!payload.sub || typeof payload.email !== "string") return null;
+    return {
+      id: payload.sub,
+      email: payload.email,
+      name: typeof payload.name === "string" ? payload.name : "",
+      role: payload.role === "admin" ? "admin" : "member",
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function requireUser(): Promise<SessionUser> {
+  const user = await getSessionUser();
+  if (!user) throw new AuthError("Je moet inloggen.", 401);
+  return user;
+}
+
+export async function requireAdmin(): Promise<SessionUser> {
+  const user = await requireUser();
+  if (user.role !== "admin") {
+    throw new AuthError("Alleen admins mogen dit.", 403);
+  }
+  return user;
+}
+
+export class AuthError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
+export async function findUserByEmail(email: string) {
+  const rows = await sql<{
+    id: string;
+    email: string;
+    name: string;
+    role: Role;
+    password_hash: string;
+  }>("select id, email, name, role, password_hash from users where lower(email) = lower($1) limit 1", [
+    email.trim(),
+  ]);
+  return rows[0] ?? null;
+}
