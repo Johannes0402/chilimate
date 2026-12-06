@@ -17,6 +17,7 @@ export async function middleware(request: NextRequest) {
     pathname === "/login" ||
     pathname === "/setup" ||
     pathname.startsWith("/api/auth/") ||
+    pathname.startsWith("/api/health") ||
     pathname.startsWith("/_next") ||
     pathname === "/hero-ometepe.jpg" ||
     pathname === "/favicon.ico";

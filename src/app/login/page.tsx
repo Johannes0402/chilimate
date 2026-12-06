@@ -4,8 +4,17 @@ import { countUsers } from "@/lib/auth";
 import { ensureSeeded } from "@/lib/seed";
 
 export default async function LoginPage() {
-  await ensureSeeded();
-  const needsSetup = (await countUsers()) === 0;
+  let needsSetup = true;
+  let bootError: string | null = null;
+  try {
+    await ensureSeeded();
+    needsSetup = (await countUsers()) === 0;
+  } catch (error) {
+    bootError =
+      error instanceof Error
+        ? error.message
+        : "Database of setup is tijdelijk niet bereikbaar.";
+  }
 
   return (
     <div className="relative min-h-screen overflow-hidden">
@@ -33,7 +42,20 @@ export default async function LoginPage() {
         </div>
 
         <div className="w-full max-w-md animate-fade-up-delay rounded-2xl border border-white/15 bg-[rgba(255,253,248,0.94)] p-6 shadow-2xl backdrop-blur md:p-8">
-          {needsSetup ? (
+          {bootError ? (
+            <>
+              <h2 className="font-heading text-2xl font-semibold text-foreground">
+                Even geduld
+              </h2>
+              <p className="mt-2 text-sm text-muted-foreground">
+                De database start nog of gaf een fout. Vernieuw over een paar
+                seconden. Als het blijft: zeg het in de chat.
+              </p>
+              <p className="mt-3 rounded-lg bg-secondary/70 px-3 py-2 text-xs text-muted-foreground">
+                {bootError}
+              </p>
+            </>
+          ) : needsSetup ? (
             <>
               <h2 className="font-heading text-2xl font-semibold text-foreground">
                 Eerste setup

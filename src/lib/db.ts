@@ -20,13 +20,32 @@ function plainRows<T>(rows: unknown[]): T[] {
   return JSON.parse(JSON.stringify(rows)) as T[];
 }
 
+async function getPool() {
+  if (!pool) {
+    pool = new pg.Pool({
+      connectionString: databaseUrl,
+      max: 5,
+      ssl:
+        databaseUrl.includes("localhost") || databaseUrl.includes("127.0.0.1")
+          ? undefined
+          : { rejectUnauthorized: false },
+    });
+    try {
+      await pool.query('create extension if not exists "pgcrypto"');
+    } catch {
+      // Extension may already exist or be managed by the host.
+    }
+  }
+  return pool;
+}
+
 export async function sql<T = Record<string, unknown>>(
   text: string,
   params: unknown[] = [],
 ): Promise<T[]> {
   if (databaseUrl !== "") {
-    pool ??= new pg.Pool({ connectionString: databaseUrl, max: 5 });
-    return (await pool.query(text, params)).rows as T[];
+    const client = await getPool();
+    return (await client.query(text, params)).rows as T[];
   }
   globalForDb.__chilimatePglite ??= startLocal().catch((error: unknown) => {
     globalForDb.__chilimatePglite = undefined;
