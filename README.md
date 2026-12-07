@@ -33,17 +33,15 @@ Open [http://127.0.0.1:3457](http://127.0.0.1:3457).
 
 De broncode bevat geen persoons- of investeerderdata; vul cijfers in via Beheer. Bestaande database-inhoud blijft onaangeroerd.
 
-## Productie
+## Productie (git → Vercel)
 
-Zet in Secrets:
+Deploy via GitHub/`main` naar Vercel (`chilimate.com` / `www.chilimate.com`). Zet in Vercel Environment Variables:
 
-- `AUTH_SECRET` — sessie-ondertekening (verplicht; wordt gehashed tot een 32-byte sleutel)
-- `SETUP_BOOTSTRAP_SECRET` — eenmalige setup-code (verplicht tot de eerste admin bestaat)
-- `ADMIN_BOOTSTRAP_EMAIL` — e-mail van de eerste admin (gebruik `johannes0402@proton.me`)
-- `ADMIN_BOOTSTRAP_PASSWORD` — wachtwoord voor die admin (min. 10 tekens)
-- `ADMIN_BOOTSTRAP_NAME` — optioneel weergavenaam (standaard `Admin`)
-- `DATA_MIGRATE_SECRET` — optioneel, alleen tijdens one-shot data-overdracht; daarna verwijderen (na import wordt migratie vergrendeld)
-- `APP_ORIGIN` — optioneel exacte publieke origin als die afwijkt van `https://chilimate.apps.grok.bot`
+- `DATABASE_URL` — Postgres (bijv. Supabase)
+- `AUTH_SECRET` — sessie-ondertekening (lang en willekeurig)
+- `SETUP_BOOTSTRAP_SECRET` — alleen nodig tot de eerste admin bestaat
+- `ADMIN_BOOTSTRAP_EMAIL` / `ADMIN_BOOTSTRAP_PASSWORD` / `ADMIN_BOOTSTRAP_NAME` — eerste admin bij setup
+- `APP_ORIGIN` — `https://www.chilimate.com` (of `https://chilimate.com`)
 
 ```bash
 npm run build

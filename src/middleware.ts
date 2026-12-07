@@ -3,9 +3,8 @@ import type { NextRequest } from "next/server";
 import { jwtVerify } from "jose";
 
 const COOKIE = "chilimate_session";
-/** Known production origins — never a sibling *.apps.grok.bot wildcard. */
+/** Known production origins (Vercel custom domains). */
 const PRODUCTION_ORIGINS = [
-  "https://chilimate.apps.grok.bot",
   "https://chilimate.com",
   "https://www.chilimate.com",
 ] as const;
@@ -49,7 +48,6 @@ function isExactAppHost(hostname: string) {
   return (
     host === "localhost" ||
     host.endsWith(".localhost") ||
-    host === "chilimate.apps.grok.bot" ||
     host === "chilimate.com" ||
     host === "www.chilimate.com"
   );
