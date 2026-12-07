@@ -5,7 +5,7 @@ import { ensureSeeded } from "@/lib/seed";
 
 /**
  * Same as /api/admin/data-export, but under /api/auth/* so middleware
- * always treats it as public (needed on hosts where edge Secrets are missing).
+ * always treats it as public (migrate-export-v2) (needed on hosts where edge Secrets are missing).
  */
 export async function GET(request: Request) {
   try {
