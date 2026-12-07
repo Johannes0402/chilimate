@@ -89,32 +89,38 @@ function originAllowed(request: NextRequest, raw: string) {
   }
 }
 
-function isJsonContentType(request: NextRequest) {
+function isAllowedMutationContentType(request: NextRequest) {
   const ct = (request.headers.get("content-type") ?? "").toLowerCase();
-  return ct.startsWith("application/json");
+  return (
+    ct.startsWith("application/json") || ct.startsWith("multipart/form-data")
+  );
 }
 
 /**
- * CSRF: mutations must be JSON and come from this app's exact origin.
- * Rejects same-site sibling hosts and classic form posts.
+ * CSRF: mutations must be JSON/multipart and come from this app's exact origin.
+ * Rejects same-site sibling hosts and classic cross-site form posts.
+ * Sec-Fetch-Site: allow same-origin or none; refuse any other value when present.
  */
 function sameOriginMutation(request: NextRequest) {
   if (!["POST", "PUT", "PATCH", "DELETE"].includes(request.method)) {
     return true;
   }
 
-  if (!isJsonContentType(request)) return false;
+  if (!isAllowedMutationContentType(request)) return false;
 
   const site = request.headers.get("sec-fetch-site");
-  if (site === "cross-site" || site === "same-site") return false;
-
   const origin = request.headers.get("origin");
-  if (origin) return originAllowed(request, origin);
 
-  // Some same-origin navigations omit Origin; require Sec-Fetch-Site: same-origin.
-  if (site === "same-origin") return true;
-
-  return false;
+  if (site === "same-origin" || site === "none") {
+    if (origin && origin !== "null") return originAllowed(request, origin);
+    return true;
+  }
+  if (site != null && site !== "") {
+    return false;
+  }
+  // Header missing: require a real Origin from this app.
+  if (!origin || origin === "null") return false;
+  return originAllowed(request, origin);
 }
 
 function buildCsp(nonce: string) {

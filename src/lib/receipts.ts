@@ -1,4 +1,4 @@
-export const RECEIPT_MAX_BYTES = 5 * 1024 * 1024;
+export const RECEIPT_MAX_BYTES = 4 * 1024 * 1024;
 export const RECEIPT_MIME_TYPES = [
   "application/pdf",
   "image/jpeg",
@@ -14,6 +14,41 @@ export function isAllowedReceiptMime(mime: string): mime is ReceiptMime {
   return (RECEIPT_MIME_TYPES as readonly string[]).includes(mime);
 }
 
+export function mimeFromFilename(name: string) {
+  const lower = name.toLowerCase();
+  if (lower.endsWith(".pdf")) return "application/pdf";
+  if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
+  if (lower.endsWith(".png")) return "image/png";
+  if (lower.endsWith(".webp")) return "image/webp";
+  if (lower.endsWith(".heic")) return "image/heic";
+  if (lower.endsWith(".heif")) return "image/heif";
+  return "";
+}
+
+function finalizeReceipt(filename: string, mime: string, buffer: Buffer) {
+  const cleanName = filename.replace(/[\\/]/g, "_").trim().slice(0, 180) || "bewijs";
+  const resolvedMime = (mime || mimeFromFilename(cleanName)).toLowerCase();
+
+  if (!cleanName || !resolvedMime || !buffer.length) {
+    return { error: "Factuur of bon (PDF/foto) is verplicht." as const };
+  }
+  if (!isAllowedReceiptMime(resolvedMime)) {
+    return {
+      error: "Alleen PDF of foto (JPG, PNG, WEBP) is toegestaan." as const,
+    };
+  }
+  if (buffer.length > RECEIPT_MAX_BYTES) {
+    return { error: "Bijlage mag maximaal 4 MB zijn." as const };
+  }
+
+  return {
+    filename: cleanName,
+    mime: resolvedMime,
+    buffer,
+    size: buffer.length,
+  };
+}
+
 export function parseReceiptPayload(input: {
   filename?: unknown;
   mime?: unknown;
@@ -25,13 +60,8 @@ export function parseReceiptPayload(input: {
   const raw =
     typeof input.data_base64 === "string" ? input.data_base64.trim() : "";
 
-  if (!filename || !mime || !raw) {
+  if (!filename || !raw) {
     return { error: "Factuur of bon (PDF/foto) is verplicht." as const };
-  }
-  if (!isAllowedReceiptMime(mime)) {
-    return {
-      error: "Alleen PDF of foto (JPG, PNG, WEBP) is toegestaan." as const,
-    };
   }
 
   const base64 = raw.includes(",") ? raw.split(",").pop()!.trim() : raw;
@@ -46,17 +76,16 @@ export function parseReceiptPayload(input: {
     return { error: "Ongeldige bijlage." as const };
   }
 
-  if (!buffer.length) {
+  return finalizeReceipt(filename, mime, buffer);
+}
+
+export async function parseReceiptFile(file: File) {
+  if (!(file instanceof File) || file.size <= 0) {
     return { error: "Factuur of bon (PDF/foto) is verplicht." as const };
   }
-  if (buffer.length > RECEIPT_MAX_BYTES) {
-    return { error: "Bijlage mag maximaal 5 MB zijn." as const };
+  if (file.size > RECEIPT_MAX_BYTES) {
+    return { error: "Bijlage mag maximaal 4 MB zijn." as const };
   }
-
-  return {
-    filename: filename.replace(/[\\/]/g, "_") || "bewijs",
-    mime,
-    buffer,
-    size: buffer.length,
-  };
+  const buffer = Buffer.from(await file.arrayBuffer());
+  return finalizeReceipt(file.name || "bewijs", file.type || "", buffer);
 }

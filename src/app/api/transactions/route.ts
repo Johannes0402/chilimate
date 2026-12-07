@@ -4,7 +4,7 @@ import { sql } from "@/lib/db";
 import { parseCurrency, toUsd, usdMultiplier } from "@/lib/format";
 import { newId } from "@/lib/ids";
 import { jsonSafe } from "@/lib/json";
-import { parseReceiptPayload } from "@/lib/receipts";
+import { parseReceiptFile, parseReceiptPayload } from "@/lib/receipts";
 import { ensureSeeded } from "@/lib/seed";
 import { getFxRates, listTransactions } from "@/lib/queries";
 
@@ -23,26 +23,53 @@ export async function GET(request: Request) {
   }
 }
 
+type TxBody = {
+  amount?: number;
+  currency?: "USD" | "EUR" | "NIO";
+  category?: string;
+  description?: string;
+  funding?: "kas" | "voorgeschoten";
+  direction?: "in" | "uit";
+  paid_by_name?: string;
+  transaction_date?: string;
+  as_approved?: boolean;
+  receipt?: {
+    filename?: string;
+    mime?: string;
+    data_base64?: string;
+  };
+  receiptFile?: File | null;
+};
+
+async function readTransactionBody(request: Request): Promise<TxBody> {
+  const ct = (request.headers.get("content-type") ?? "").toLowerCase();
+  if (ct.includes("multipart/form-data")) {
+    const form = await request.formData();
+    const receipt = form.get("receipt");
+    return {
+      amount: Number(form.get("amount")),
+      currency: String(form.get("currency") || "USD") as TxBody["currency"],
+      category: String(form.get("category") || ""),
+      description: String(form.get("description") || ""),
+      funding: String(form.get("funding") || "kas") as TxBody["funding"],
+      direction: String(form.get("direction") || "uit") as TxBody["direction"],
+      paid_by_name: String(form.get("paid_by_name") || ""),
+      transaction_date: String(form.get("transaction_date") || ""),
+      as_approved:
+        form.get("as_approved") === "true" || form.get("as_approved") === "1",
+      receiptFile: receipt instanceof File ? receipt : null,
+    };
+  }
+
+  const body = (await request.json()) as TxBody;
+  return body;
+}
+
 export async function POST(request: Request) {
   try {
     await ensureSeeded();
     const user = await requireUser();
-    const body = (await request.json()) as {
-      amount?: number;
-      currency?: "USD" | "EUR" | "NIO";
-      category?: string;
-      description?: string;
-      funding?: "kas" | "voorgeschoten";
-      direction?: "in" | "uit";
-      paid_by_name?: string;
-      transaction_date?: string;
-      as_approved?: boolean;
-      receipt?: {
-        filename?: string;
-        mime?: string;
-        data_base64?: string;
-      };
-    };
+    const body = await readTransactionBody(request);
 
     const amount = Number(body.amount);
     if (!Number.isFinite(amount) || amount <= 0) {
@@ -54,13 +81,17 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Kies een categorie." }, { status: 400 });
     }
 
-    const receipt = parseReceiptPayload(body.receipt ?? {});
+    const receipt =
+      body.receiptFile instanceof File
+        ? await parseReceiptFile(body.receiptFile)
+        : parseReceiptPayload(body.receipt ?? {});
     if ("error" in receipt) {
       return NextResponse.json({ error: receipt.error }, { status: 400 });
     }
 
     const funding = body.funding === "voorgeschoten" ? "voorgeschoten" : "kas";
     const direction = body.direction === "in" ? "in" : "uit";
+    // Prefer cached/live rates but don't hang the booking on the FX feed.
     const rates = await getFxRates({ fresh: true });
     const fx = usdMultiplier(currency, rates);
     const amountUsd = toUsd(amount, currency, rates);

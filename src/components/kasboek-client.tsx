@@ -45,27 +45,6 @@ function hasReceipt(t: LedgerTransaction) {
   return Boolean(t.receipt_name);
 }
 
-async function fileToDataUrl(file: File) {
-  return new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result ?? ""));
-    reader.onerror = () => reject(new Error("Bestand lezen mislukt"));
-    reader.readAsDataURL(file);
-  });
-}
-
-function mimeFromFile(file: File) {
-  if (file.type) return file.type.toLowerCase();
-  const name = file.name.toLowerCase();
-  if (name.endsWith(".pdf")) return "application/pdf";
-  if (name.endsWith(".jpg") || name.endsWith(".jpeg")) return "image/jpeg";
-  if (name.endsWith(".png")) return "image/png";
-  if (name.endsWith(".webp")) return "image/webp";
-  if (name.endsWith(".heic")) return "image/heic";
-  if (name.endsWith(".heif")) return "image/heif";
-  return "application/octet-stream";
-}
-
 export function KasboekClient({
   user,
   transactions,
@@ -107,39 +86,32 @@ export function KasboekClient({
       return;
     }
     if (file.size > RECEIPT_MAX_BYTES) {
-      toast.error("Bijlage mag maximaal 5 MB zijn.");
+      toast.error("Bijlage mag maximaal 4 MB zijn.");
       return;
     }
+
+    const payload = new FormData();
+    payload.set("amount", String(form.get("amount") ?? ""));
+    payload.set("currency", currency);
+    payload.set("category", category);
+    payload.set("description", String(form.get("description") ?? ""));
+    payload.set("funding", funding);
+    payload.set("direction", direction);
+    payload.set("paid_by_name", String(form.get("paid_by_name") ?? ""));
+    payload.set(
+      "transaction_date",
+      String(form.get("transaction_date") ?? ""),
+    );
+    payload.set(
+      "as_approved",
+      user.role === "admin" && asApproved ? "true" : "false",
+    );
+    payload.set("receipt", file, file.name);
 
     setLoading(true);
-    let dataUrl = "";
-    try {
-      dataUrl = await fileToDataUrl(file);
-    } catch {
-      setLoading(false);
-      toast.error("Bestand kon niet worden gelezen.");
-      return;
-    }
-
     const result = await apiRequest<{ error?: string }>("/api/transactions", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        amount: Number(form.get("amount")),
-        currency,
-        category,
-        description: form.get("description"),
-        funding,
-        direction,
-        paid_by_name: form.get("paid_by_name"),
-        transaction_date: form.get("transaction_date"),
-        as_approved: user.role === "admin" && asApproved,
-        receipt: {
-          filename: file.name,
-          mime: mimeFromFile(file),
-          data_base64: dataUrl,
-        },
-      }),
+      body: payload,
     });
     setLoading(false);
 
@@ -319,7 +291,7 @@ export function KasboekClient({
             onChange={(e) => setReceiptName(e.target.files?.[0]?.name ?? "")}
           />
           <p className="text-xs text-muted-foreground">
-            PDF of foto, max. 5 MB
+            PDF of foto, max. 4 MB
             {receiptName ? ` · gekozen: ${receiptName}` : ""}
           </p>
         </div>

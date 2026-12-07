@@ -3,7 +3,7 @@ import type { FxRates } from "@/lib/format";
 
 const LIVE_URL = "https://open.er-api.com/v6/latest/USD";
 const CACHE_MS = 15 * 60 * 1000;
-const FETCH_TIMEOUT_MS = 8_000;
+const FETCH_TIMEOUT_MS = 3_000;
 
 type Cached = {
   rates: FxRates;
