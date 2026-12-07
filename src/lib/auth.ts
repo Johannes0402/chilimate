@@ -180,8 +180,9 @@ export async function requireAdmin(): Promise<SessionUser> {
 }
 
 /**
- * Admin session, or one-shot migration via SETUP_BOOTSTRAP_SECRET Bearer token.
- * Used only for data export/import while moving off Grok hosting.
+ * Admin session, or one-shot migration via SETUP_BOOTSTRAP_SECRET.
+ * Accepts `x-chilimate-setup` (preferred; Authorization is often stripped by
+ * proxies) or `Authorization: Bearer …`.
  */
 export async function requireAdminOrBootstrapSecret(
   request: Request,
@@ -189,7 +190,9 @@ export async function requireAdminOrBootstrapSecret(
   const expected = resolveSetupBootstrapSecret();
   const auth = request.headers.get("authorization") ?? "";
   const match = /^Bearer\s+(.+)$/i.exec(auth);
-  const provided = normalizeSecret(match?.[1] ?? "");
+  const provided = normalizeSecret(
+    request.headers.get("x-chilimate-setup") ?? match?.[1] ?? "",
+  );
   if (expected && provided && secretsEqual(provided, expected)) {
     return { kind: "bootstrap" };
   }
