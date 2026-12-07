@@ -1,20 +1,15 @@
 import { NextResponse } from "next/server";
+import { AuthError, normalizeSecret } from "@/lib/auth";
 import {
-  AuthError,
-  normalizeSecret,
-  requireAdminOrBootstrapSecret,
-} from "@/lib/auth";
+  requireDataMigrateSecret,
+} from "@/lib/data-migrate-auth";
 import { exportDataDump } from "@/lib/migrate-data";
 import { BodyTooLargeError, readJsonLimited } from "@/lib/request-meta";
 import { ensureSeeded } from "@/lib/seed";
 
-/**
- * Same as /api/admin/data-export, under /api/auth/* (migrate-export-v3).
- * Prefer POST with { bootstrapSecret } — some hosts strip custom headers.
- */
 async function runExport(request: Request, bodySecret?: string) {
   await ensureSeeded();
-  await requireAdminOrBootstrapSecret(request, bodySecret);
+  await requireDataMigrateSecret(request, bodySecret);
   const dump = await exportDataDump();
   return NextResponse.json(dump, {
     headers: {
@@ -23,6 +18,7 @@ async function runExport(request: Request, bodySecret?: string) {
   });
 }
 
+/** Header/Bearer only — no body, no query secrets. */
 export async function GET(request: Request) {
   try {
     return await runExport(request);
@@ -35,16 +31,21 @@ export async function GET(request: Request) {
   }
 }
 
+/** Small JSON body may carry migrateSecret when hosts strip custom headers. */
 export async function POST(request: Request) {
   try {
     let bodySecret = "";
     try {
-      const body = await readJsonLimited<{ bootstrapSecret?: unknown }>(
-        request,
-        8_192,
-      );
+      const body = await readJsonLimited<{
+        migrateSecret?: unknown;
+        bootstrapSecret?: unknown;
+      }>(request, 4_096);
       bodySecret = normalizeSecret(
-        typeof body.bootstrapSecret === "string" ? body.bootstrapSecret : "",
+        typeof body.migrateSecret === "string"
+          ? body.migrateSecret
+          : typeof body.bootstrapSecret === "string"
+            ? body.bootstrapSecret
+            : "",
       );
     } catch (error) {
       if (error instanceof BodyTooLargeError) {

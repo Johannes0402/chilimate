@@ -1,16 +1,9 @@
-import { createHash, timingSafeEqual } from "node:crypto";
+import { createHash } from "node:crypto";
 import { compare, hash } from "bcryptjs";
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import { sql } from "./db";
 import type { Role, SessionUser } from "./types";
-
-function secretsEqual(a: string, b: string) {
-  const left = Buffer.from(a);
-  const right = Buffer.from(b);
-  if (left.length !== right.length) return false;
-  return timingSafeEqual(left, right);
-}
 
 const COOKIE = "chilimate_session";
 const AUTH_KEY_PREFIX = "chilimate-auth-v1:";
@@ -177,37 +170,6 @@ export async function requireAdmin(): Promise<SessionUser> {
     throw new AuthError("Alleen admins mogen dit.", 403);
   }
   return user;
-}
-
-/**
- * Admin session, or one-shot migration via SETUP_BOOTSTRAP_SECRET.
- * Accepts (in order): JSON body.bootstrapSecret, x-chilimate-setup,
- * Authorization Bearer, or ?setup= query (some hosts strip custom headers).
- */
-export async function requireAdminOrBootstrapSecret(
-  request: Request,
-  bodySecret?: string,
-): Promise<SessionUser | { kind: "bootstrap" }> {
-  const expected = resolveSetupBootstrapSecret();
-  const auth = request.headers.get("authorization") ?? "";
-  const match = /^Bearer\s+(.+)$/i.exec(auth);
-  let querySecret = "";
-  try {
-    querySecret = new URL(request.url).searchParams.get("setup") ?? "";
-  } catch {
-    // ignore
-  }
-  const provided = normalizeSecret(
-    bodySecret ||
-      request.headers.get("x-chilimate-setup") ||
-      match?.[1] ||
-      querySecret ||
-      "",
-  );
-  if (expected && provided && secretsEqual(provided, expected)) {
-    return { kind: "bootstrap" };
-  }
-  return requireAdmin();
 }
 
 export class AuthError extends Error {

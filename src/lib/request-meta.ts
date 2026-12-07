@@ -7,13 +7,10 @@ function looksLikeIp(value: string) {
 
 /**
  * Client IP behind a trusted reverse proxy.
- * Prefer X-Real-IP (typically overwritten by the proxy), else the *rightmost*
- * X-Forwarded-For hop (appended by the proxy — leftmost is caller-controlled).
+ * Use only the *rightmost* X-Forwarded-For hop (appended by the proxy).
+ * Do not trust X-Real-IP: clients can set it when the edge does not overwrite it.
  */
 export function clientIp(request: Request): string {
-  const real = request.headers.get("x-real-ip")?.trim();
-  if (real && looksLikeIp(real)) return real.slice(0, 64);
-
   const forwarded = request.headers.get("x-forwarded-for");
   if (forwarded) {
     const parts = forwarded

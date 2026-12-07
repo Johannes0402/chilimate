@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
-import { AuthError, requireAdminOrBootstrapSecret } from "@/lib/auth";
+import { AuthError, requireAdmin } from "@/lib/auth";
 import { exportDataDump } from "@/lib/migrate-data";
 import { ensureSeeded } from "@/lib/seed";
 
-export async function GET(request: Request) {
+export async function GET() {
   try {
     await ensureSeeded();
-    await requireAdminOrBootstrapSecret(request);
+    await requireAdmin();
     const dump = await exportDataDump();
     return NextResponse.json(dump, {
       headers: {

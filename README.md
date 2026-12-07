@@ -39,9 +39,10 @@ Zet in Secrets:
 
 - `AUTH_SECRET` — sessie-ondertekening (verplicht; wordt gehashed tot een 32-byte sleutel)
 - `SETUP_BOOTSTRAP_SECRET` — eenmalige setup-code (verplicht tot de eerste admin bestaat)
-- `ADMIN_BOOTSTRAP_EMAIL` — e-mail van de eerste admin
+- `ADMIN_BOOTSTRAP_EMAIL` — e-mail van de eerste admin (gebruik `johannes0402@proton.me`)
 - `ADMIN_BOOTSTRAP_PASSWORD` — wachtwoord voor die admin (min. 10 tekens)
 - `ADMIN_BOOTSTRAP_NAME` — optioneel weergavenaam (standaard `Admin`)
+- `DATA_MIGRATE_SECRET` — optioneel, alleen tijdens one-shot data-overdracht; daarna verwijderen (na import wordt migratie vergrendeld)
 - `APP_ORIGIN` — optioneel exacte publieke origin als die afwijkt van `https://chilimate.apps.grok.bot`
 
 ```bash

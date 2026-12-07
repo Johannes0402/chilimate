@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { AuthError, requireAdminOrBootstrapSecret } from "@/lib/auth";
+import { AuthError, requireAdmin } from "@/lib/auth";
 import {
   DATA_DUMP_VERSION,
   importDataDump,
@@ -11,11 +11,10 @@ import { ensureSeeded } from "@/lib/seed";
 export async function POST(request: Request) {
   try {
     await ensureSeeded();
-    await requireAdminOrBootstrapSecret(request);
+    await requireAdmin();
 
     let body: DataDump;
     try {
-      // Receipts can make the dump large; 25 MB hard cap.
       body = await readJsonLimited<DataDump>(request, 25 * 1024 * 1024);
     } catch (error) {
       if (error instanceof BodyTooLargeError) {
@@ -40,8 +39,7 @@ export async function POST(request: Request) {
     console.error("data-import failed", error);
     return NextResponse.json(
       {
-        error:
-          error instanceof Error ? error.message : "Import mislukt.",
+        error: error instanceof Error ? error.message : "Import mislukt.",
       },
       { status: 500 },
     );

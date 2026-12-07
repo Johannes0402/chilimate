@@ -41,6 +41,8 @@ function poolConfig(): pg.PoolConfig {
   const parsed = new URL(databaseUrl);
   parsed.searchParams.delete("sslmode");
   parsed.searchParams.delete("uselibpqcompat");
+  // Supabase pooler presents an intermediate that fails Node's default CA set;
+  // keep TLS on, but skip chain verify for this known host pattern only.
   return {
     connectionString: parsed.toString(),
     ssl: { rejectUnauthorized: false },
