@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { Fraunces, Source_Sans_3 } from "next/font/google";
-import { headers } from "next/headers";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
 
@@ -25,13 +24,9 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     <html lang="nl">
-      <body
-        className={`${sans.variable} ${heading.variable} font-sans antialiased`}
-        data-nonce={nonce}
-      >
+      <body className={`${sans.variable} ${heading.variable} font-sans antialiased`}>
         {children}
         <Toaster richColors position="top-center" />
       </body>

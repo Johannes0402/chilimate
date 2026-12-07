@@ -62,7 +62,6 @@ export function KasboekClient({
   const [category, setCategory] = useState<string>(CATEGORIES[0]);
   const [direction, setDirection] = useState<"in" | "uit">("uit");
   const [funding, setFunding] = useState<"kas" | "voorgeschoten">("kas");
-  const [asApproved, setAsApproved] = useState(false);
   const [receiptName, setReceiptName] = useState<string>("");
 
   const rows = useMemo(() => {
@@ -110,10 +109,6 @@ export function KasboekClient({
       "transaction_date",
       String(form.get("transaction_date") ?? ""),
     );
-    payload.set(
-      "as_approved",
-      user.role === "admin" && asApproved ? "true" : "false",
-    );
     payload.set("receipt", receipt, receipt.name);
 
     const result = await apiRequest<{ error?: string }>("/api/transactions", {
@@ -131,11 +126,7 @@ export function KasboekClient({
       return;
     }
 
-    toast.success(
-      user.role === "admin" && asApproved
-        ? "Direct goedgekeurd geboekt"
-        : "Ingediend — wacht op admin-goedkeuring",
-    );
+    toast.success("Ingediend — een andere admin moet goedkeuren");
     formEl.reset();
     setReceiptName("");
     setAmountDraft("");
@@ -168,6 +159,7 @@ export function KasboekClient({
         <Hint>
           Iedereen mag indienen. Voeg altijd een factuur of bon toe (PDF of foto).
           iPhone-foto’s (HEIC) worden automatisch omgezet en verkleind naar JPG.
+          Goedkeuren kan alleen door een andere admin — niet door de boeker zelf.
           EUR en Córdobas (NIO) worden bij indienen omgerekend met de live
           marktkoers naar USD voor de boekhouding.
           Zonder admin-vinkje blijft de regel op “te keuren” tot een admin hem goedkeurt.
@@ -303,17 +295,6 @@ export function KasboekClient({
             {receiptName ? ` · gekozen: ${receiptName}` : ""}
           </p>
         </div>
-        {user.role === "admin" ? (
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              className="size-4 rounded border"
-              checked={asApproved}
-              onChange={(e) => setAsApproved(e.target.checked)}
-            />
-            Direct goedkeuren (admin)
-          </label>
-        ) : null}
         <Button type="submit" disabled={loading}>
           {loading ? "Bezig…" : "Indienen"}
         </Button>
@@ -402,7 +383,7 @@ export function KasboekClient({
                   </TableCell>
                   {user.role === "admin" ? (
                     <TableCell className="text-right">
-                      {t.status === "pending" ? (
+                      {t.status === "pending" && t.created_by !== user.id ? (
                         <div className="flex justify-end gap-2">
                           <Button size="sm" onClick={() => review(t.id, "approved")}>
                             Goed
@@ -415,6 +396,10 @@ export function KasboekClient({
                             Af
                           </Button>
                         </div>
+                      ) : t.status === "pending" && t.created_by === user.id ? (
+                        <p className="text-xs text-muted-foreground">
+                          Wacht op andere admin
+                        </p>
                       ) : null}
                     </TableCell>
                   ) : null}

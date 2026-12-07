@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import {
-  clearEmailLoginThrottle,
   clearFailedLogins,
-  emailLoginThrottleBlocked,
-  recordEmailLoginFailure,
+  clearLoginThrottle,
+  loginThrottleBlocked,
+  recordLoginFailure,
 } from "@/lib/account-security";
 import {
   AuthError,
@@ -14,11 +14,19 @@ import {
   setSessionCookie,
   verifyPassword,
 } from "@/lib/auth";
+import { consumeRateLimit } from "@/lib/rate-limit";
+import { clientIp, contentLengthTooLarge } from "@/lib/request-meta";
 
 const GENERIC_FAIL =
   "Inloggen mislukt. Controleer e-mail en wachtwoord, of vraag een admin om hulp.";
 const THROTTLE_FAIL =
-  "Te veel mislukte pogingen voor dit adres. Wacht een kwartier en probeer opnieuw.";
+  "Te veel mislukte pogingen. Wacht een kwartier en probeer opnieuw.";
+
+/** Fixed bcrypt hash so unknown emails take the same time as real checks. */
+const TIMING_PAD_HASH =
+  "$2b$10$NF9d2XGJJFCzMys.uxAw6O0Ylp/U5i803ugSz8N1NSr8dPKKslWu6";
+
+const MAX_LOGIN_BODY_BYTES = 8_192;
 
 export async function POST(request: Request) {
   try {
@@ -29,6 +37,10 @@ export async function POST(request: Request) {
       );
     }
 
+    if (contentLengthTooLarge(request, MAX_LOGIN_BODY_BYTES)) {
+      return NextResponse.json({ error: "Verzoek te groot." }, { status: 413 });
+    }
+
     if ((await countUsers()) === 0) {
       return NextResponse.json(
         { error: "Eerst setup afronden.", needsSetup: true },
@@ -36,18 +48,27 @@ export async function POST(request: Request) {
       );
     }
 
+    const ip = clientIp(request);
+    const memLimit = consumeRateLimit(`login:ip:${ip}`, 60, 15 * 60 * 1000);
+    if (!memLimit.ok) {
+      return NextResponse.json(
+        { error: THROTTLE_FAIL, code: "throttled" },
+        { status: 429 },
+      );
+    }
+
     const body = (await request.json()) as { email?: string; password?: string };
     const email = body.email?.trim().toLowerCase() ?? "";
     const password = body.password ?? "";
-    if (!email || !password) {
+    if (!email || !password || email.length > 254 || password.length > 200) {
       return NextResponse.json(
         { error: "Vul e-mail en wachtwoord in." },
         { status: 400 },
       );
     }
 
-    if (await emailLoginThrottleBlocked(email)) {
-      await recordEmailLoginFailure(email);
+    if (await loginThrottleBlocked(email, ip)) {
+      await recordLoginFailure(email, ip);
       return NextResponse.json(
         { error: THROTTLE_FAIL, code: "throttled" },
         { status: 429 },
@@ -55,19 +76,16 @@ export async function POST(request: Request) {
     }
 
     const user = await findUserByEmail(email);
+    const hash = user?.active ? user.password_hash : TIMING_PAD_HASH;
+    const passwordOk = await verifyPassword(password, hash);
 
-    if (!user || !user.active) {
-      await recordEmailLoginFailure(email);
-      return NextResponse.json({ error: GENERIC_FAIL, code: "invalid" }, { status: 401 });
-    }
-
-    if (!(await verifyPassword(password, user.password_hash))) {
-      await recordEmailLoginFailure(email);
+    if (!user || !user.active || !passwordOk) {
+      await recordLoginFailure(email, ip);
       return NextResponse.json({ error: GENERIC_FAIL, code: "invalid" }, { status: 401 });
     }
 
     await clearFailedLogins(user.id);
-    await clearEmailLoginThrottle(email);
+    await clearLoginThrottle(email, ip);
 
     const token = await createSessionToken({
       id: user.id,

@@ -6,14 +6,12 @@ export async function GET() {
   const authConfigured = Boolean(resolveAuthSecret());
   const probe = await probeDatabase();
   const status = probe.database === "ok" && authConfigured ? 200 : 503;
+  // Intentionally no stage/code — those leak internals to anonymous callers.
   return NextResponse.json(
     {
       ok: status === 200,
       authConfigured,
       database: probe.database,
-      ...(probe.database === "error"
-        ? { stage: probe.stage, code: probe.code }
-        : {}),
     },
     { status },
   );

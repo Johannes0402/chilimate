@@ -17,7 +17,7 @@ export default async function KasboekPage() {
       <PageIntro
         title="Kasboek"
         description="Alles wat in of uit gaat: uit de community-kas of voorgeschoten door iemand."
-        hint="Filter op ‘Te keuren’ om openstaande bonnetjes te zien. Pas goedgekeurde regels tellen mee op het dashboard."
+        hint="Filter op ‘Te keuren’ voor openstaande bonnen. Goedkeuren doet altijd een andere admin dan de boeker. Alleen goedgekeurde regels tellen mee op het dashboard."
       />
       <KasboekClient user={user} transactions={transactions} fxRates={fxRates} />
     </div>

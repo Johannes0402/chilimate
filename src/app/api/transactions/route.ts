@@ -1,12 +1,17 @@
 import { NextResponse } from "next/server";
+import { transactionCreateAllowed } from "@/lib/account-security";
 import { AuthError, requireUser } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { parseCurrency, toUsd, usdMultiplier } from "@/lib/format";
 import { newId } from "@/lib/ids";
 import { jsonSafe } from "@/lib/json";
-import { parseReceiptFile, parseReceiptPayload } from "@/lib/receipts";
+import { RECEIPT_MAX_BYTES, parseReceiptFile, parseReceiptPayload } from "@/lib/receipts";
+import { contentLengthTooLarge } from "@/lib/request-meta";
 import { ensureSeeded } from "@/lib/seed";
 import { getFxRates, listTransactions } from "@/lib/queries";
+
+/** Multipart overhead + receipt; reject earlier when Content-Length is known. */
+const MAX_TX_BODY_BYTES = RECEIPT_MAX_BYTES + 256 * 1024;
 
 export async function GET(request: Request) {
   try {
@@ -32,7 +37,6 @@ type TxBody = {
   direction?: "in" | "uit";
   paid_by_name?: string;
   transaction_date?: string;
-  as_approved?: boolean;
   receipt?: {
     filename?: string;
     mime?: string;
@@ -55,8 +59,6 @@ async function readTransactionBody(request: Request): Promise<TxBody> {
       direction: String(form.get("direction") || "uit") as TxBody["direction"],
       paid_by_name: String(form.get("paid_by_name") || ""),
       transaction_date: String(form.get("transaction_date") || ""),
-      as_approved:
-        form.get("as_approved") === "true" || form.get("as_approved") === "1",
       receiptFile: receipt instanceof File ? receipt : null,
     };
   }
@@ -69,6 +71,21 @@ export async function POST(request: Request) {
   try {
     await ensureSeeded();
     const user = await requireUser();
+
+    if (contentLengthTooLarge(request, MAX_TX_BODY_BYTES)) {
+      return NextResponse.json(
+        { error: "Bijlage of verzoek is te groot (max. ca. 4 MB)." },
+        { status: 413 },
+      );
+    }
+
+    if (!(await transactionCreateAllowed(user.id))) {
+      return NextResponse.json(
+        { error: "Te veel boekingen in korte tijd. Probeer later opnieuw." },
+        { status: 429 },
+      );
+    }
+
     const body = await readTransactionBody(request);
 
     const amount = Number(body.amount);
@@ -91,18 +108,17 @@ export async function POST(request: Request) {
 
     const funding = body.funding === "voorgeschoten" ? "voorgeschoten" : "kas";
     const direction = body.direction === "in" ? "in" : "uit";
-    // Prefer cached/live rates but don't hang the booking on the FX feed.
     const rates = await getFxRates({ fresh: true });
     const fx = usdMultiplier(currency, rates);
     const amountUsd = toUsd(amount, currency, rates);
     const date = body.transaction_date || new Date().toISOString().slice(0, 10);
-    const approveNow = Boolean(body.as_approved) && user.role === "admin";
     const id = newId();
 
+    // Always pending — another admin must approve (never the booker via as_approved).
     const rows = await sql(
       `insert into transactions
         (id, amount, currency, fx_rate, amount_usd, category, description, funding, direction, status, paid_by_name, transaction_date, created_by, approved_by, approved_at, receipt_name, receipt_mime)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,'pending',$10,$11,$12,null,null,$13,$14)
        returning id, amount, currency, fx_rate, amount_usd, category, description, funding, direction, status, paid_by_name, transaction_date, created_by, approved_by, approved_at, created_at, receipt_name, receipt_mime`,
       [
         id,
@@ -114,12 +130,9 @@ export async function POST(request: Request) {
         body.description?.trim() ?? "",
         funding,
         direction,
-        approveNow ? "approved" : "pending",
         body.paid_by_name?.trim() || user.name,
         date,
         user.id,
-        approveNow ? user.id : null,
-        approveNow ? new Date().toISOString() : null,
         receipt.filename,
         receipt.mime,
       ],

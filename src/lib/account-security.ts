@@ -2,16 +2,26 @@ import { createHash } from "node:crypto";
 import { sql } from "./db";
 import { newId } from "./ids";
 
-/** Per-email cooldown only — no account lock that other people can trigger. */
-const MAX_EMAIL_FAILURES_PER_WINDOW = 10;
-const EMAIL_WINDOW_MS = 15 * 60 * 1000;
+/**
+ * Throttle scopes:
+ * - IP+email: prevents one attacker from locking a member for everyone
+ * - IP alone: limits credential stuffing / DB write amplification
+ */
+const MAX_EMAIL_IP_FAILURES = 10;
+const EMAIL_IP_WINDOW_MS = 15 * 60 * 1000;
+const MAX_IP_FAILURES = 40;
+const IP_WINDOW_MS = 15 * 60 * 1000;
 
-function emailScope(email: string) {
-  const hash = createHash("sha256")
-    .update(email.trim().toLowerCase())
-    .digest("hex")
-    .slice(0, 32);
-  return `login:email:${hash}`;
+function hashPart(value: string) {
+  return createHash("sha256").update(value.trim().toLowerCase()).digest("hex").slice(0, 32);
+}
+
+function emailIpScope(email: string, ip: string) {
+  return `login:emailip:${hashPart(email)}:${hashPart(ip)}`;
+}
+
+function ipScope(ip: string) {
+  return `login:ip:${hashPart(ip)}`;
 }
 
 async function bumpThrottle(scope: string, max: number, windowMs: number) {
@@ -62,8 +72,7 @@ async function bumpThrottle(scope: string, max: number, windowMs: number) {
   return { fail_count: next, locked };
 }
 
-export async function emailLoginThrottleBlocked(email: string) {
-  const scope = emailScope(email);
+async function scopeBlocked(scope: string, max: number, windowMs: number) {
   const rows = await sql<{
     fail_count: number;
     window_started_at: string;
@@ -74,23 +83,43 @@ export async function emailLoginThrottleBlocked(email: string) {
   const row = rows[0];
   if (!row) return false;
   const started = new Date(row.window_started_at).getTime();
-  if (Date.now() - started > EMAIL_WINDOW_MS) return false;
-  return (
-    Boolean(row.locked_at) ||
-    Number(row.fail_count) >= MAX_EMAIL_FAILURES_PER_WINDOW
+  if (Date.now() - started > windowMs) return false;
+  return Boolean(row.locked_at) || Number(row.fail_count) >= max;
+}
+
+export async function loginThrottleBlocked(email: string, ip: string) {
+  if (await scopeBlocked(ipScope(ip), MAX_IP_FAILURES, IP_WINDOW_MS)) return true;
+  return scopeBlocked(
+    emailIpScope(email, ip),
+    MAX_EMAIL_IP_FAILURES,
+    EMAIL_IP_WINDOW_MS,
   );
 }
 
-export async function recordEmailLoginFailure(email: string) {
+export async function recordLoginFailure(email: string, ip: string) {
+  await bumpThrottle(ipScope(ip), MAX_IP_FAILURES, IP_WINDOW_MS);
   return bumpThrottle(
-    emailScope(email),
-    MAX_EMAIL_FAILURES_PER_WINDOW,
-    EMAIL_WINDOW_MS,
+    emailIpScope(email, ip),
+    MAX_EMAIL_IP_FAILURES,
+    EMAIL_IP_WINDOW_MS,
   );
 }
 
+export async function clearLoginThrottle(email: string, ip: string) {
+  await sql(`delete from login_throttle where scope = $1`, [
+    emailIpScope(email, ip),
+  ]);
+}
+
+/** @deprecated kept for unlockUser paths that clear any leftover email-only scopes */
 export async function clearEmailLoginThrottle(email: string) {
-  await sql(`delete from login_throttle where scope = $1`, [emailScope(email)]);
+  const prefix = `login:email:${hashPart(email)}`;
+  const emailIpPrefix = `login:emailip:${hashPart(email)}:`;
+  await sql(
+    `delete from login_throttle
+     where scope = $1 or scope like $2`,
+    [prefix, `${emailIpPrefix}%`],
+  );
 }
 
 /** Clears legacy user lock columns. */
@@ -151,4 +180,16 @@ export async function requestPasswordReset(email: string) {
     [newId(), user.id, user.email],
   );
   return { created: true as const };
+}
+
+/** Per signed-in user create quota for kasboek bookings. */
+export async function transactionCreateAllowed(userId: string) {
+  const scope = `tx:create:${userId}`;
+  const max = 30;
+  const windowMs = 60 * 60 * 1000;
+  if (await scopeBlocked(scope, max, windowMs)) {
+    return false;
+  }
+  await bumpThrottle(scope, max, windowMs);
+  return true;
 }

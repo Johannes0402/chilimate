@@ -15,6 +15,7 @@ import {
 import { sql } from "@/lib/db";
 import { newId } from "@/lib/ids";
 import { consumeRateLimit } from "@/lib/rate-limit";
+import { contentLengthTooLarge } from "@/lib/request-meta";
 
 function secretsEqual(a: string, b: string) {
   const left = Buffer.from(a);
@@ -44,6 +45,10 @@ export async function POST(request: Request) {
         },
         { status: 503 },
       );
+    }
+
+    if (contentLengthTooLarge(request, 8_192)) {
+      return NextResponse.json({ error: "Verzoek te groot." }, { status: 413 });
     }
 
     const limited = consumeRateLimit("setup:global", 5, 60 * 60 * 1000);
