@@ -4,6 +4,7 @@ import { sql } from "@/lib/db";
 import { toUsd } from "@/lib/format";
 import { newId } from "@/lib/ids";
 import { jsonSafe } from "@/lib/json";
+import { parseReceiptPayload } from "@/lib/receipts";
 import { ensureSeeded } from "@/lib/seed";
 import { getFxRate, listTransactions } from "@/lib/queries";
 
@@ -36,6 +37,11 @@ export async function POST(request: Request) {
       paid_by_name?: string;
       transaction_date?: string;
       as_approved?: boolean;
+      receipt?: {
+        filename?: string;
+        mime?: string;
+        data_base64?: string;
+      };
     };
 
     const amount = Number(body.amount);
@@ -47,20 +53,27 @@ export async function POST(request: Request) {
     if (!category) {
       return NextResponse.json({ error: "Kies een categorie." }, { status: 400 });
     }
+
+    const receipt = parseReceiptPayload(body.receipt ?? {});
+    if ("error" in receipt) {
+      return NextResponse.json({ error: receipt.error }, { status: 400 });
+    }
+
     const funding = body.funding === "voorgeschoten" ? "voorgeschoten" : "kas";
     const direction = body.direction === "in" ? "in" : "uit";
     const fx = await getFxRate();
     const amountUsd = toUsd(amount, currency, fx);
     const date = body.transaction_date || new Date().toISOString().slice(0, 10);
     const approveNow = Boolean(body.as_approved) && user.role === "admin";
+    const id = newId();
 
     const rows = await sql(
       `insert into transactions
-        (id, amount, currency, fx_rate, amount_usd, category, description, funding, direction, status, paid_by_name, transaction_date, created_by, approved_by, approved_at)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
-       returning *`,
+        (id, amount, currency, fx_rate, amount_usd, category, description, funding, direction, status, paid_by_name, transaction_date, created_by, approved_by, approved_at, receipt_name, receipt_mime)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
+       returning id, amount, currency, fx_rate, amount_usd, category, description, funding, direction, status, paid_by_name, transaction_date, created_by, approved_by, approved_at, created_at, receipt_name, receipt_mime`,
       [
-        newId(),
+        id,
         amount,
         currency,
         fx,
@@ -75,7 +88,15 @@ export async function POST(request: Request) {
         user.id,
         approveNow ? user.id : null,
         approveNow ? new Date().toISOString() : null,
+        receipt.filename,
+        receipt.mime,
       ],
+    );
+
+    await sql(
+      `insert into transaction_receipts (transaction_id, filename, mime_type, data, size_bytes)
+       values ($1, $2, $3, $4, $5)`,
+      [id, receipt.filename, receipt.mime, receipt.buffer, receipt.size],
     );
 
     return NextResponse.json(jsonSafe(rows[0] ?? { ok: true }), { status: 201 });

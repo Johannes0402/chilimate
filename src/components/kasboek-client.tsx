@@ -26,7 +26,36 @@ import {
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { CATEGORIES, formatDate, money } from "@/lib/format";
+import { RECEIPT_MAX_BYTES } from "@/lib/receipts";
 import type { LedgerTransaction, SessionUser } from "@/lib/types";
+
+function hasReceipt(t: LedgerTransaction) {
+  if (t.has_receipt === true || t.has_receipt === "t" || t.has_receipt === "true") {
+    return true;
+  }
+  return Boolean(t.receipt_name);
+}
+
+async function fileToDataUrl(file: File) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result ?? ""));
+    reader.onerror = () => reject(new Error("Bestand lezen mislukt"));
+    reader.readAsDataURL(file);
+  });
+}
+
+function mimeFromFile(file: File) {
+  if (file.type) return file.type.toLowerCase();
+  const name = file.name.toLowerCase();
+  if (name.endsWith(".pdf")) return "application/pdf";
+  if (name.endsWith(".jpg") || name.endsWith(".jpeg")) return "image/jpeg";
+  if (name.endsWith(".png")) return "image/png";
+  if (name.endsWith(".webp")) return "image/webp";
+  if (name.endsWith(".heic")) return "image/heic";
+  if (name.endsWith(".heif")) return "image/heif";
+  return "application/octet-stream";
+}
 
 export function KasboekClient({
   user,
@@ -43,6 +72,7 @@ export function KasboekClient({
   const [direction, setDirection] = useState<"in" | "uit">("uit");
   const [funding, setFunding] = useState<"kas" | "voorgeschoten">("kas");
   const [asApproved, setAsApproved] = useState(false);
+  const [receiptName, setReceiptName] = useState<string>("");
 
   const rows = useMemo(() => {
     if (filter === "all") return transactions;
@@ -53,7 +83,26 @@ export function KasboekClient({
     e.preventDefault();
     const formEl = e.currentTarget;
     const form = new FormData(formEl);
+    const file = form.get("receipt");
+    if (!(file instanceof File) || file.size === 0) {
+      toast.error("Factuur of bon (PDF/foto) is verplicht.");
+      return;
+    }
+    if (file.size > RECEIPT_MAX_BYTES) {
+      toast.error("Bijlage mag maximaal 5 MB zijn.");
+      return;
+    }
+
     setLoading(true);
+    let dataUrl = "";
+    try {
+      dataUrl = await fileToDataUrl(file);
+    } catch {
+      setLoading(false);
+      toast.error("Bestand kon niet worden gelezen.");
+      return;
+    }
+
     const result = await apiRequest<{ error?: string }>("/api/transactions", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -67,6 +116,11 @@ export function KasboekClient({
         paid_by_name: form.get("paid_by_name"),
         transaction_date: form.get("transaction_date"),
         as_approved: user.role === "admin" && asApproved,
+        receipt: {
+          filename: file.name,
+          mime: mimeFromFile(file),
+          data_base64: dataUrl,
+        },
       }),
     });
     setLoading(false);
@@ -86,6 +140,7 @@ export function KasboekClient({
         : "Ingediend — wacht op admin-goedkeuring",
     );
     formEl.reset();
+    setReceiptName("");
     router.refresh();
   }
 
@@ -112,8 +167,8 @@ export function KasboekClient({
       <form onSubmit={submit} className="space-y-3 rounded-2xl border bg-card/90 p-5 shadow-sm">
         <h2 className="font-heading text-lg font-semibold">Transactie invoeren</h2>
         <Hint>
-          Iedereen mag indienen. Zonder admin-vinkje blijft de regel op “te keuren”
-          tot een admin hem goedkeurt — dan pas telt hij mee in kas/totalen.
+          Iedereen mag indienen. Voeg altijd een factuur of bon toe (PDF of foto).
+          Zonder admin-vinkje blijft de regel op “te keuren” tot een admin hem goedkeurt.
         </Hint>
         <div className="grid gap-3 md:grid-cols-3">
           <div className="space-y-2">
@@ -194,6 +249,21 @@ export function KasboekClient({
             <Textarea name="description" rows={2} placeholder="Kort wat / waarom" />
           </div>
         </div>
+        <div className="space-y-2">
+          <Label htmlFor="receipt">Factuur / bon (verplicht)</Label>
+          <Input
+            id="receipt"
+            name="receipt"
+            type="file"
+            accept="application/pdf,image/jpeg,image/png,image/webp,image/heic,image/heif,.pdf,.jpg,.jpeg,.png,.webp"
+            required
+            onChange={(e) => setReceiptName(e.target.files?.[0]?.name ?? "")}
+          />
+          <p className="text-xs text-muted-foreground">
+            PDF of foto, max. 5 MB
+            {receiptName ? ` · gekozen: ${receiptName}` : ""}
+          </p>
+        </div>
         {user.role === "admin" ? (
           <label className="flex items-center gap-2 text-sm">
             <input
@@ -254,6 +324,18 @@ export function KasboekClient({
                     <p className="text-xs text-muted-foreground">
                       {t.description || "—"} · {t.funding} · {t.paid_by_name}
                     </p>
+                    {hasReceipt(t) ? (
+                      <a
+                        href={`/api/transactions/${t.id}/receipt`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="mt-1 inline-block text-xs font-medium text-[var(--canopy)] underline-offset-2 hover:underline"
+                      >
+                        Bewijs: {t.receipt_name || "bijlage openen"}
+                      </a>
+                    ) : (
+                      <p className="mt-1 text-xs text-muted-foreground">Geen bijlage</p>
+                    )}
                   </TableCell>
                   <TableCell>
                     <div className="space-y-1">

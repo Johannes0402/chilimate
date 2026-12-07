@@ -60,8 +60,14 @@ export async function listContributions(investorId?: string) {
 export async function listTransactions(status?: string) {
   await readyDb();
   const select = `
-    select t.*,
-           approver.name as approved_by_name
+    select t.id, t.amount, t.currency, t.fx_rate, t.amount_usd, t.category,
+           t.description, t.funding, t.direction, t.status, t.paid_by_name,
+           t.transaction_date, t.created_by, t.approved_by, t.approved_at,
+           t.created_at, t.receipt_name, t.receipt_mime,
+           approver.name as approved_by_name,
+           exists(
+             select 1 from transaction_receipts r where r.transaction_id = t.id
+           ) as has_receipt
     from transactions t
     left join users approver on approver.id = t.approved_by`;
   if (status) {

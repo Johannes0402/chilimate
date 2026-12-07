@@ -50,6 +50,9 @@ export type LedgerTransaction = {
   approved_by: string | null;
   approved_at: string | null;
   created_at: string;
+  receipt_name?: string;
+  receipt_mime?: string;
+  has_receipt?: boolean | string;
   /** Display name of the admin who approved/rejected (joined). */
   approved_by_name?: string | null;
 };
