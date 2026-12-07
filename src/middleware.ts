@@ -10,12 +10,35 @@ const PRODUCTION_ORIGINS = [
   "https://www.chilimate.com",
 ] as const;
 
+const MIGRATE_API_PATHS = new Set([
+  "/api/admin/data-export",
+  "/api/admin/data-import",
+]);
+
 function normalizeSecret(raw: string) {
   return raw
     .replace(/^\uFEFF/, "")
     .trim()
     .replace(/^["']+|["']+$/g, "")
     .trim();
+}
+
+function hasBootstrapMigrateSecret(request: NextRequest) {
+  if (!MIGRATE_API_PATHS.has(request.nextUrl.pathname)) return false;
+  const expected = normalizeSecret(process.env.SETUP_BOOTSTRAP_SECRET ?? "");
+  if (!expected) return false;
+  const auth = request.headers.get("authorization") ?? "";
+  const bearer = /^Bearer\s+(.+)$/i.exec(auth)?.[1] ?? "";
+  const provided = normalizeSecret(
+    request.headers.get("x-chilimate-setup") ?? bearer,
+  );
+  if (!provided || provided.length !== expected.length) return false;
+  // Constant-time-ish compare without node:crypto in edge middleware.
+  let diff = 0;
+  for (let i = 0; i < expected.length; i++) {
+    diff |= expected.charCodeAt(i) ^ provided.charCodeAt(i);
+  }
+  return diff === 0;
 }
 
 async function secretKey(): Promise<Uint8Array | null> {
@@ -180,7 +203,8 @@ export async function middleware(request: NextRequest) {
     }
   }
 
-  if (!isPublic && !valid) {
+  const bootstrapMigrate = hasBootstrapMigrateSecret(request);
+  if (!isPublic && !valid && !bootstrapMigrate) {
     if (pathname.startsWith("/api/")) {
       return NextResponse.json({ error: "Niet ingelogd." }, { status: 401 });
     }
