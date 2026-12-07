@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import { AuthError, requireUser } from "@/lib/auth";
 import { sql } from "@/lib/db";
-import { toUsd } from "@/lib/format";
+import { parseCurrency, toUsd, usdMultiplier } from "@/lib/format";
 import { newId } from "@/lib/ids";
 import { jsonSafe } from "@/lib/json";
 import { parseReceiptPayload } from "@/lib/receipts";
 import { ensureSeeded } from "@/lib/seed";
-import { getFxRate, listTransactions } from "@/lib/queries";
+import { getFxRates, listTransactions } from "@/lib/queries";
 
 export async function GET(request: Request) {
   try {
@@ -29,7 +29,7 @@ export async function POST(request: Request) {
     const user = await requireUser();
     const body = (await request.json()) as {
       amount?: number;
-      currency?: "USD" | "EUR";
+      currency?: "USD" | "EUR" | "NIO";
       category?: string;
       description?: string;
       funding?: "kas" | "voorgeschoten";
@@ -48,7 +48,7 @@ export async function POST(request: Request) {
     if (!Number.isFinite(amount) || amount <= 0) {
       return NextResponse.json({ error: "Bedrag moet groter dan 0 zijn." }, { status: 400 });
     }
-    const currency = body.currency === "EUR" ? "EUR" : "USD";
+    const currency = parseCurrency(body.currency);
     const category = body.category?.trim();
     if (!category) {
       return NextResponse.json({ error: "Kies een categorie." }, { status: 400 });
@@ -61,8 +61,9 @@ export async function POST(request: Request) {
 
     const funding = body.funding === "voorgeschoten" ? "voorgeschoten" : "kas";
     const direction = body.direction === "in" ? "in" : "uit";
-    const fx = await getFxRate();
-    const amountUsd = toUsd(amount, currency, fx);
+    const rates = await getFxRates();
+    const fx = usdMultiplier(currency, rates);
+    const amountUsd = toUsd(amount, currency, rates);
     const date = body.transaction_date || new Date().toISOString().slice(0, 10);
     const approveNow = Boolean(body.as_approved) && user.role === "admin";
     const id = newId();

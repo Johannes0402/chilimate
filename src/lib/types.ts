@@ -22,7 +22,7 @@ export type Contribution = {
   id: string;
   investor_id: string;
   amount: string;
-  currency: "USD" | "EUR";
+  currency: "USD" | "EUR" | "NIO";
   amount_usd: string;
   contributed_on: string;
   note: string;
@@ -36,7 +36,7 @@ export type TxDirection = "in" | "uit";
 export type LedgerTransaction = {
   id: string;
   amount: string;
-  currency: "USD" | "EUR";
+  currency: "USD" | "EUR" | "NIO";
   fx_rate: string;
   amount_usd: string;
   category: string;

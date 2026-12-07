@@ -25,7 +25,16 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
-import { CATEGORIES, formatDate, money } from "@/lib/format";
+import {
+  APP_CURRENCIES,
+  CATEGORIES,
+  currencyLabel,
+  formatDate,
+  money,
+  toUsd,
+  type AppCurrency,
+  type FxRates,
+} from "@/lib/format";
 import { RECEIPT_MAX_BYTES } from "@/lib/receipts";
 import type { LedgerTransaction, SessionUser } from "@/lib/types";
 
@@ -60,14 +69,17 @@ function mimeFromFile(file: File) {
 export function KasboekClient({
   user,
   transactions,
+  fxRates,
 }: {
   user: SessionUser;
   transactions: LedgerTransaction[];
+  fxRates: FxRates;
 }) {
   const router = useRouter();
   const [filter, setFilter] = useState<"all" | "pending" | "approved">("all");
   const [loading, setLoading] = useState(false);
-  const [currency, setCurrency] = useState<"USD" | "EUR">("USD");
+  const [currency, setCurrency] = useState<AppCurrency>("USD");
+  const [amountDraft, setAmountDraft] = useState("");
   const [category, setCategory] = useState<string>(CATEGORIES[0]);
   const [direction, setDirection] = useState<"in" | "uit">("uit");
   const [funding, setFunding] = useState<"kas" | "voorgeschoten">("kas");
@@ -78,6 +90,12 @@ export function KasboekClient({
     if (filter === "all") return transactions;
     return transactions.filter((t) => t.status === filter);
   }, [filter, transactions]);
+
+  const usdPreview = useMemo(() => {
+    const amount = Number(amountDraft);
+    if (!Number.isFinite(amount) || amount <= 0 || currency === "USD") return null;
+    return toUsd(amount, currency, fxRates);
+  }, [amountDraft, currency, fxRates]);
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -141,6 +159,8 @@ export function KasboekClient({
     );
     formEl.reset();
     setReceiptName("");
+    setAmountDraft("");
+    setCurrency("USD");
     router.refresh();
   }
 
@@ -168,24 +188,53 @@ export function KasboekClient({
         <h2 className="font-heading text-lg font-semibold">Transactie invoeren</h2>
         <Hint>
           Iedereen mag indienen. Voeg altijd een factuur of bon toe (PDF of foto).
+          Córdobas (NIO) worden bij indienen direct omgerekend naar USD voor de boekhouding.
           Zonder admin-vinkje blijft de regel op “te keuren” tot een admin hem goedkeurt.
         </Hint>
         <div className="grid gap-3 md:grid-cols-3">
           <div className="space-y-2">
             <Label>Bedrag</Label>
-            <Input name="amount" type="number" step="0.01" min="0" required />
+            <Input
+              name="amount"
+              type="number"
+              step="0.01"
+              min="0"
+              required
+              value={amountDraft}
+              onChange={(e) => setAmountDraft(e.target.value)}
+            />
           </div>
           <div className="space-y-2">
             <Label>Valuta</Label>
-            <Select value={currency} onValueChange={(v) => setCurrency(v as "USD" | "EUR")}>
+            <Select
+              value={currency}
+              onValueChange={(v) => setCurrency(v as AppCurrency)}
+            >
               <SelectTrigger>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="USD">USD</SelectItem>
-                <SelectItem value="EUR">EUR</SelectItem>
+                {APP_CURRENCIES.map((c) => (
+                  <SelectItem key={c} value={c}>
+                    {currencyLabel(c)}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
+            {currency === "NIO" ? (
+              <p className="text-xs text-muted-foreground">
+                Koers: C$ {fxRates.nioPerUsd.toLocaleString("nl-NL", { maximumFractionDigits: 4 })} = $1
+              </p>
+            ) : currency === "EUR" ? (
+              <p className="text-xs text-muted-foreground">
+                Koers: €1 = ${fxRates.eurUsd.toLocaleString("nl-NL", { maximumFractionDigits: 4 })}
+              </p>
+            ) : null}
+            {usdPreview != null ? (
+              <p className="text-xs font-medium text-[var(--canopy)]">
+                Wordt geboekt als {money(usdPreview, "USD")}
+              </p>
+            ) : null}
           </div>
           <div className="space-y-2">
             <Label>Datum</Label>
@@ -323,6 +372,9 @@ export function KasboekClient({
                     </p>
                     <p className="text-xs text-muted-foreground">
                       {t.description || "—"} · {t.funding} · {t.paid_by_name}
+                      {t.currency !== "USD"
+                        ? ` · bon ${money(t.amount, t.currency)}`
+                        : ""}
                     </p>
                     {hasReceipt(t) ? (
                       <a

@@ -15,6 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { APP_CURRENCIES, currencyLabel, type AppCurrency } from "@/lib/format";
 
 export function ContributionForm({
   investors,
@@ -24,7 +25,7 @@ export function ContributionForm({
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [investorId, setInvestorId] = useState(investors[0]?.id ?? "");
-  const [currency, setCurrency] = useState<"USD" | "EUR">("USD");
+  const [currency, setCurrency] = useState<AppCurrency>("USD");
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -83,13 +84,19 @@ export function ContributionForm({
         </div>
         <div className="space-y-2">
           <Label htmlFor="currency">Valuta</Label>
-          <Select value={currency} onValueChange={(v) => setCurrency(v as "USD" | "EUR")}>
+          <Select
+            value={currency}
+            onValueChange={(v) => setCurrency(v as AppCurrency)}
+          >
             <SelectTrigger id="currency">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="USD">USD</SelectItem>
-              <SelectItem value="EUR">EUR</SelectItem>
+              {APP_CURRENCIES.map((c) => (
+                <SelectItem key={c} value={c}>
+                  {currencyLabel(c)}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </div>

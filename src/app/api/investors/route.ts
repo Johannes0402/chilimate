@@ -3,9 +3,9 @@ import { AuthError, requireAdmin, requireUser } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { listInvestors } from "@/lib/queries";
 import { ensureSeeded } from "@/lib/seed";
-import { toUsd } from "@/lib/format";
+import { parseCurrency, toUsd } from "@/lib/format";
 import { newId } from "@/lib/ids";
-import { getFxRate } from "@/lib/queries";
+import { getFxRates } from "@/lib/queries";
 
 export async function GET() {
   try {
@@ -28,7 +28,7 @@ export async function POST(request: Request) {
       target_usd?: number;
       notes?: string;
       contribution_amount?: number;
-      contribution_currency?: "USD" | "EUR";
+      contribution_currency?: "USD" | "EUR" | "NIO";
       contribution_note?: string;
     };
     const name = body.display_name?.trim();
@@ -45,8 +45,8 @@ export async function POST(request: Request) {
     );
     const investor = rows[0] as { id: string };
     if (body.contribution_amount && body.contribution_amount > 0) {
-      const currency = body.contribution_currency === "EUR" ? "EUR" : "USD";
-      const fx = await getFxRate();
+      const currency = parseCurrency(body.contribution_currency);
+      const rates = await getFxRates();
       await sql(
         `insert into contributions (id, investor_id, amount, currency, amount_usd, contributed_on, note)
          values ($1,$2,$3,$4,$5, current_date, $6)`,
@@ -55,7 +55,7 @@ export async function POST(request: Request) {
           investor.id,
           body.contribution_amount,
           currency,
-          toUsd(body.contribution_amount, currency, fx),
+          toUsd(body.contribution_amount, currency, rates),
           body.contribution_note?.trim() ?? "Inleg",
         ],
       );
