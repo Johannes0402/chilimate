@@ -9,17 +9,27 @@ if (url === "" || files.length === 0) {
   console.log("migrate: nothing to do");
   process.exit(0);
 }
+
+function pgClientConfig(rawUrl) {
+  const isSupabase = /supabase\.(co|com)|pooler\.supabase/i.test(rawUrl);
+  if (!isSupabase) {
+    return { connectionString: rawUrl, connectionTimeoutMillis: 20_000 };
+  }
+  // Node/pg maps sslmode=require to verify-full; strip it and set SSL explicitly.
+  const parsed = new URL(rawUrl);
+  parsed.searchParams.delete("sslmode");
+  parsed.searchParams.delete("uselibpqcompat");
+  return {
+    connectionString: parsed.toString(),
+    ssl: { rejectUnauthorized: false },
+    connectionTimeoutMillis: 20_000,
+  };
+}
+
 const connectionString = process.env.DATABASE_URL_UNPOOLED?.trim() || url;
-const ssl = /supabase\.(co|com)|pooler\.supabase/i.test(connectionString)
-  ? { rejectUnauthorized: false }
-  : undefined;
 let lastError;
 for (let attempt = 1; attempt <= 5; attempt++) {
-  const client = new pg.Client({
-    connectionString,
-    ssl,
-    connectionTimeoutMillis: 20_000,
-  });
+  const client = new pg.Client(pgClientConfig(connectionString));
   try {
     await client.connect();
     await client.query("set lock_timeout = '60s'");
@@ -72,5 +82,10 @@ for (let attempt = 1; attempt <= 5; attempt++) {
   }
 }
 if (lastError) {
-  throw lastError;
+  // Schema is also applied at runtime via ensureMigrations(); don't brick deploys.
+  console.warn(
+    "migrate: giving up after retries; runtime ensureMigrations will retry.",
+    lastError?.message || lastError,
+  );
+  process.exit(0);
 }

@@ -24,21 +24,26 @@ function plainRows<T>(rows: unknown[]): T[] {
 }
 
 /**
- * Prefer connection-string SSL (sslmode=...). For hosted poolers that present
- * an intermediate/self-signed chain (common with Supabase pooler), relax
- * certificate verification without disabling TLS.
+ * Node/pg maps sslmode=require to verify-full. Supabase pooler often presents
+ * a chain that fails that check, so strip sslmode and set TLS explicitly.
  */
-function sslOption(connectionString: string): pg.PoolConfig["ssl"] | undefined {
-  if (/supabase\.(co|com)|pooler\.supabase/i.test(connectionString)) {
-    return { rejectUnauthorized: false };
-  }
-  return undefined;
-}
-
 function poolConfig(): pg.PoolConfig {
+  const isSupabase = /supabase\.(co|com)|pooler\.supabase/i.test(databaseUrl);
+  if (!isSupabase) {
+    return {
+      connectionString: databaseUrl,
+      max: 5,
+      connectionTimeoutMillis: 20_000,
+      idleTimeoutMillis: 30_000,
+      keepAlive: true,
+    };
+  }
+  const parsed = new URL(databaseUrl);
+  parsed.searchParams.delete("sslmode");
+  parsed.searchParams.delete("uselibpqcompat");
   return {
-    connectionString: databaseUrl,
-    ssl: sslOption(databaseUrl),
+    connectionString: parsed.toString(),
+    ssl: { rejectUnauthorized: false },
     max: 5,
     connectionTimeoutMillis: 20_000,
     idleTimeoutMillis: 30_000,
