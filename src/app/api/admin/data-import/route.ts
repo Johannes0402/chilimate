@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { AuthError, requireAdmin } from "@/lib/auth";
+import { AuthError, requireAdminOrBootstrapSecret } from "@/lib/auth";
 import {
   DATA_DUMP_VERSION,
   importDataDump,
@@ -11,7 +11,7 @@ import { ensureSeeded } from "@/lib/seed";
 export async function POST(request: Request) {
   try {
     await ensureSeeded();
-    await requireAdmin();
+    await requireAdminOrBootstrapSecret(request);
 
     let body: DataDump;
     try {

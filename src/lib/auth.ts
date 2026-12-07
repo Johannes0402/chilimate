@@ -1,9 +1,16 @@
-import { createHash } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 import { compare, hash } from "bcryptjs";
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import { sql } from "./db";
 import type { Role, SessionUser } from "./types";
+
+function secretsEqual(a: string, b: string) {
+  const left = Buffer.from(a);
+  const right = Buffer.from(b);
+  if (left.length !== right.length) return false;
+  return timingSafeEqual(left, right);
+}
 
 const COOKIE = "chilimate_session";
 const AUTH_KEY_PREFIX = "chilimate-auth-v1:";
@@ -170,6 +177,23 @@ export async function requireAdmin(): Promise<SessionUser> {
     throw new AuthError("Alleen admins mogen dit.", 403);
   }
   return user;
+}
+
+/**
+ * Admin session, or one-shot migration via SETUP_BOOTSTRAP_SECRET Bearer token.
+ * Used only for data export/import while moving off Grok hosting.
+ */
+export async function requireAdminOrBootstrapSecret(
+  request: Request,
+): Promise<SessionUser | { kind: "bootstrap" }> {
+  const expected = resolveSetupBootstrapSecret();
+  const auth = request.headers.get("authorization") ?? "";
+  const match = /^Bearer\s+(.+)$/i.exec(auth);
+  const provided = normalizeSecret(match?.[1] ?? "");
+  if (expected && provided && secretsEqual(provided, expected)) {
+    return { kind: "bootstrap" };
+  }
+  return requireAdmin();
 }
 
 export class AuthError extends Error {
