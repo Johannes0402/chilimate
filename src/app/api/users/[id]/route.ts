@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { jsonSafe } from "@/lib/json";
 import {
   cancelPendingPasswordResets,
   unlockUser,
@@ -94,7 +95,7 @@ export async function PATCH(request: Request, context: Ctx) {
        from users where id = $1`,
       [id],
     );
-    return NextResponse.json(rows[0]);
+    return NextResponse.json(jsonSafe(rows[0]));
   } catch (error) {
     if (error instanceof AuthError) {
       return NextResponse.json({ error: error.message }, { status: error.status });

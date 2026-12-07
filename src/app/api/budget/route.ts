@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { jsonSafe } from "@/lib/json";
 import { AuthError, requireAdmin, requireUser } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { newId } from "@/lib/ids";
@@ -38,7 +39,7 @@ export async function POST(request: Request) {
        returning *`,
       [newId(), year, label, planned],
     );
-    return NextResponse.json(rows[0], { status: 201 });
+    return NextResponse.json(jsonSafe(rows[0] ?? { ok: true }), { status: 201 });
   } catch (error) {
     if (error instanceof AuthError) {
       return NextResponse.json({ error: error.message }, { status: error.status });
