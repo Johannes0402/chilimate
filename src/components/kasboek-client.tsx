@@ -35,7 +35,7 @@ import {
   type AppCurrency,
   type FxRates,
 } from "@/lib/format";
-import { RECEIPT_MAX_BYTES } from "@/lib/receipts";
+import { prepareReceiptFile } from "@/lib/prepare-receipt";
 import type { LedgerTransaction, SessionUser } from "@/lib/types";
 
 function hasReceipt(t: LedgerTransaction) {
@@ -85,8 +85,16 @@ export function KasboekClient({
       toast.error("Factuur of bon (PDF/foto) is verplicht.");
       return;
     }
-    if (file.size > RECEIPT_MAX_BYTES) {
-      toast.error("Bijlage mag maximaal 4 MB zijn.");
+
+    setLoading(true);
+    let receipt: File;
+    try {
+      receipt = await prepareReceiptFile(file);
+    } catch (error) {
+      setLoading(false);
+      toast.error(
+        error instanceof Error ? error.message : "Bijlage verwerken mislukt.",
+      );
       return;
     }
 
@@ -106,9 +114,8 @@ export function KasboekClient({
       "as_approved",
       user.role === "admin" && asApproved ? "true" : "false",
     );
-    payload.set("receipt", file, file.name);
+    payload.set("receipt", receipt, receipt.name);
 
-    setLoading(true);
     const result = await apiRequest<{ error?: string }>("/api/transactions", {
       method: "POST",
       body: payload,
@@ -160,6 +167,7 @@ export function KasboekClient({
         <h2 className="font-heading text-lg font-semibold">Transactie invoeren</h2>
         <Hint>
           Iedereen mag indienen. Voeg altijd een factuur of bon toe (PDF of foto).
+          iPhone-foto’s (HEIC) worden automatisch omgezet en verkleind naar JPG.
           EUR en Córdobas (NIO) worden bij indienen omgerekend met de live
           marktkoers naar USD voor de boekhouding.
           Zonder admin-vinkje blijft de regel op “te keuren” tot een admin hem goedkeurt.
@@ -286,12 +294,12 @@ export function KasboekClient({
             id="receipt"
             name="receipt"
             type="file"
-            accept="application/pdf,image/jpeg,image/png,image/webp,image/heic,image/heif,.pdf,.jpg,.jpeg,.png,.webp"
+            accept="application/pdf,image/jpeg,image/png,image/webp,image/heic,image/heif,.pdf,.jpg,.jpeg,.png,.webp,.heic,.heif"
             required
             onChange={(e) => setReceiptName(e.target.files?.[0]?.name ?? "")}
           />
           <p className="text-xs text-muted-foreground">
-            PDF of foto, max. 4 MB
+            PDF of foto (ook HEIC). Foto’s worden verkleind naar JPG vóór upload.
             {receiptName ? ` · gekozen: ${receiptName}` : ""}
           </p>
         </div>
