@@ -181,17 +181,28 @@ export async function requireAdmin(): Promise<SessionUser> {
 
 /**
  * Admin session, or one-shot migration via SETUP_BOOTSTRAP_SECRET.
- * Accepts `x-chilimate-setup` (preferred; Authorization is often stripped by
- * proxies) or `Authorization: Bearer …`.
+ * Accepts (in order): JSON body.bootstrapSecret, x-chilimate-setup,
+ * Authorization Bearer, or ?setup= query (some hosts strip custom headers).
  */
 export async function requireAdminOrBootstrapSecret(
   request: Request,
+  bodySecret?: string,
 ): Promise<SessionUser | { kind: "bootstrap" }> {
   const expected = resolveSetupBootstrapSecret();
   const auth = request.headers.get("authorization") ?? "";
   const match = /^Bearer\s+(.+)$/i.exec(auth);
+  let querySecret = "";
+  try {
+    querySecret = new URL(request.url).searchParams.get("setup") ?? "";
+  } catch {
+    // ignore
+  }
   const provided = normalizeSecret(
-    request.headers.get("x-chilimate-setup") ?? match?.[1] ?? "",
+    bodySecret ||
+      request.headers.get("x-chilimate-setup") ||
+      match?.[1] ||
+      querySecret ||
+      "",
   );
   if (expected && provided && secretsEqual(provided, expected)) {
     return { kind: "bootstrap" };
