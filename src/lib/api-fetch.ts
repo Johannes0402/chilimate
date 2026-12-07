@@ -21,6 +21,52 @@ export function parseApiJson<T = { error?: string }>(text: string): T {
   }
 }
 
-export async function readApiJson<T = { error?: string }>(res: Response): Promise<T> {
+export async function readApiJson<T = { error?: string }>(
+  res: Response,
+): Promise<T> {
   return parseApiJson<T>(await res.text());
+}
+
+export type ApiResult<T> = {
+  ok: boolean;
+  status: number;
+  data: T;
+  networkError: boolean;
+};
+
+/**
+ * Fetch + parse that never throws for HTTP/JSON issues.
+ * `networkError` is only true when the request itself failed to complete.
+ */
+export async function apiRequest<T = { error?: string }>(
+  input: RequestInfo | URL,
+  init?: RequestInit,
+): Promise<ApiResult<T>> {
+  try {
+    const res = await apiFetch(input, init);
+    let text = "";
+    try {
+      text = await res.text();
+    } catch {
+      return {
+        ok: res.ok,
+        status: res.status,
+        data: {} as T,
+        networkError: false,
+      };
+    }
+    return {
+      ok: res.ok,
+      status: res.status,
+      data: parseApiJson<T>(text),
+      networkError: false,
+    };
+  } catch {
+    return {
+      ok: false,
+      status: 0,
+      data: { error: "Netwerkfout — controleer je verbinding." } as T,
+      networkError: true,
+    };
+  }
 }

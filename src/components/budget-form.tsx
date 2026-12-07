@@ -1,6 +1,6 @@
 "use client";
 
-import { apiFetch, readApiJson } from "@/lib/api-fetch";
+import { apiRequest } from "@/lib/api-fetch";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -18,29 +18,27 @@ export function BudgetForm() {
     const formEl = e.currentTarget;
     const form = new FormData(formEl);
     setLoading(true);
-    try {
-      const res = await apiFetch("/api/budget", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          year: Number(form.get("year")),
-          label: form.get("label"),
-          planned_usd: Number(form.get("planned_usd")),
-        }),
-      });
-      const data = await readApiJson<{ error?: string }>(res);
-      if (!res.ok) {
-        toast.error(data.error || "Mislukt");
-        return;
-      }
-      toast.success("Begrotingspost toegevoegd");
-      formEl.reset();
-    } catch {
-      toast.error("Netwerkfout");
+    const result = await apiRequest<{ error?: string }>("/api/budget", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        year: Number(form.get("year")),
+        label: form.get("label"),
+        planned_usd: Number(form.get("planned_usd")),
+      }),
+    });
+    setLoading(false);
+
+    if (result.networkError) {
+      toast.error("Netwerkfout — probeer opnieuw");
       return;
-    } finally {
-      setLoading(false);
     }
+    if (!result.ok) {
+      toast.error(result.data.error || "Mislukt");
+      return;
+    }
+    toast.success("Begrotingspost toegevoegd");
+    formEl.reset();
     router.refresh();
   }
 

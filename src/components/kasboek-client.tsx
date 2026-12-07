@@ -1,6 +1,6 @@
 "use client";
 
-import { apiFetch, readApiJson } from "@/lib/api-fetch";
+import { apiRequest } from "@/lib/api-fetch";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -54,59 +54,56 @@ export function KasboekClient({
     const formEl = e.currentTarget;
     const form = new FormData(formEl);
     setLoading(true);
-    try {
-      const res = await apiFetch("/api/transactions", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          amount: Number(form.get("amount")),
-          currency,
-          category,
-          description: form.get("description"),
-          funding,
-          direction,
-          paid_by_name: form.get("paid_by_name"),
-          transaction_date: form.get("transaction_date"),
-          as_approved: user.role === "admin" && asApproved,
-        }),
-      });
-      const data = await readApiJson<{ error?: string }>(res);
-      if (!res.ok) {
-        toast.error(data.error || "Mislukt");
-        return;
-      }
-      toast.success(
-        user.role === "admin" && asApproved
-          ? "Direct goedgekeurd geboekt"
-          : "Ingediend — wacht op admin-goedkeuring",
-      );
-      formEl.reset();
-    } catch {
-      toast.error("Netwerkfout");
+    const result = await apiRequest<{ error?: string }>("/api/transactions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        amount: Number(form.get("amount")),
+        currency,
+        category,
+        description: form.get("description"),
+        funding,
+        direction,
+        paid_by_name: form.get("paid_by_name"),
+        transaction_date: form.get("transaction_date"),
+        as_approved: user.role === "admin" && asApproved,
+      }),
+    });
+    setLoading(false);
+
+    if (result.networkError) {
+      toast.error("Netwerkfout — probeer opnieuw");
       return;
-    } finally {
-      setLoading(false);
     }
+    if (!result.ok) {
+      toast.error(result.data.error || "Mislukt");
+      return;
+    }
+
+    toast.success(
+      user.role === "admin" && asApproved
+        ? "Direct goedgekeurd geboekt"
+        : "Ingediend — wacht op admin-goedkeuring",
+    );
+    formEl.reset();
     router.refresh();
   }
 
   async function review(id: string, status: "approved" | "rejected") {
-    try {
-      const res = await apiFetch(`/api/transactions/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status }),
-      });
-      const data = await readApiJson<{ error?: string }>(res);
-      if (!res.ok) {
-        toast.error(data.error || "Mislukt");
-        return;
-      }
-      toast.success(status === "approved" ? "Goedgekeurd" : "Afgewezen");
-    } catch {
-      toast.error("Netwerkfout");
+    const result = await apiRequest<{ error?: string }>(`/api/transactions/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status }),
+    });
+    if (result.networkError) {
+      toast.error("Netwerkfout — probeer opnieuw");
       return;
     }
+    if (!result.ok) {
+      toast.error(result.data.error || "Mislukt");
+      return;
+    }
+    toast.success(status === "approved" ? "Goedgekeurd" : "Afgewezen");
     router.refresh();
   }
 

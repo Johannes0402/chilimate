@@ -3,6 +3,7 @@ import { AuthError, requireUser } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { toUsd } from "@/lib/format";
 import { newId } from "@/lib/ids";
+import { jsonSafe } from "@/lib/json";
 import { ensureSeeded } from "@/lib/seed";
 import { getFxRate, listTransactions } from "@/lib/queries";
 
@@ -77,7 +78,7 @@ export async function POST(request: Request) {
       ],
     );
 
-    return NextResponse.json(rows[0], { status: 201 });
+    return NextResponse.json(jsonSafe(rows[0] ?? { ok: true }), { status: 201 });
   } catch (error) {
     if (error instanceof AuthError) {
       return NextResponse.json({ error: error.message }, { status: error.status });

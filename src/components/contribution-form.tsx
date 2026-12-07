@@ -1,6 +1,6 @@
 "use client";
 
-import { apiFetch, readApiJson } from "@/lib/api-fetch";
+import { apiRequest } from "@/lib/api-fetch";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -31,31 +31,29 @@ export function ContributionForm({
     const formEl = e.currentTarget;
     const form = new FormData(formEl);
     setLoading(true);
-    try {
-      const res = await apiFetch("/api/contributions", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          investor_id: investorId,
-          amount: Number(form.get("amount")),
-          currency,
-          contributed_on: form.get("contributed_on"),
-          note: form.get("note"),
-        }),
-      });
-      const data = await readApiJson<{ error?: string }>(res);
-      if (!res.ok) {
-        toast.error(data.error || "Mislukt");
-        return;
-      }
-      toast.success("Inleg geboekt");
-      formEl.reset();
-    } catch {
-      toast.error("Netwerkfout");
+    const result = await apiRequest<{ error?: string }>("/api/contributions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        investor_id: investorId,
+        amount: Number(form.get("amount")),
+        currency,
+        contributed_on: form.get("contributed_on"),
+        note: form.get("note"),
+      }),
+    });
+    setLoading(false);
+
+    if (result.networkError) {
+      toast.error("Netwerkfout — probeer opnieuw");
       return;
-    } finally {
-      setLoading(false);
     }
+    if (!result.ok) {
+      toast.error(result.data.error || "Mislukt");
+      return;
+    }
+    toast.success("Inleg geboekt");
+    formEl.reset();
     router.refresh();
   }
 

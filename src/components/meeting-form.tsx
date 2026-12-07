@@ -1,6 +1,6 @@
 "use client";
 
-import { apiFetch, readApiJson } from "@/lib/api-fetch";
+import { apiRequest } from "@/lib/api-fetch";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -24,31 +24,29 @@ export function MeetingForm() {
       .filter(Boolean)
       .map((title) => ({ title }));
 
-    try {
-      const res = await apiFetch("/api/meetings", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          meeting_date: form.get("meeting_date"),
-          title: form.get("title"),
-          attendees: form.get("attendees"),
-          body: form.get("body"),
-          actions: actionLines,
-        }),
-      });
-      const data = await readApiJson<{ error?: string; id?: string }>(res);
-      if (!res.ok) {
-        toast.error(data.error || "Mislukt");
-        return;
-      }
-      toast.success("Verslag opgeslagen");
-      if (data.id) router.push(`/vergaderingen/${data.id}`);
-    } catch {
-      toast.error("Netwerkfout");
+    const result = await apiRequest<{ error?: string; id?: string }>("/api/meetings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        meeting_date: form.get("meeting_date"),
+        title: form.get("title"),
+        attendees: form.get("attendees"),
+        body: form.get("body"),
+        actions: actionLines,
+      }),
+    });
+    setLoading(false);
+
+    if (result.networkError) {
+      toast.error("Netwerkfout — probeer opnieuw");
       return;
-    } finally {
-      setLoading(false);
     }
+    if (!result.ok) {
+      toast.error(result.data.error || "Mislukt");
+      return;
+    }
+    toast.success("Verslag opgeslagen");
+    if (result.data.id) router.push(`/vergaderingen/${result.data.id}`);
     router.refresh();
   }
 

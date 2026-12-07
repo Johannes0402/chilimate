@@ -1,6 +1,6 @@
 "use client";
 
-import { apiFetch, readApiJson } from "@/lib/api-fetch";
+import { apiRequest } from "@/lib/api-fetch";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -17,27 +17,25 @@ export function SetupForm({ bootstrapReady }: { bootstrapReady: boolean }) {
     setLoading(true);
     const form = new FormData(e.currentTarget);
     const raw = form.get("bootstrapSecret");
-    try {
-      const res = await apiFetch("/api/auth/setup", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          bootstrapSecret: typeof raw === "string" ? raw : "",
-        }),
-      });
-      const data = await readApiJson<{ error?: string }>(res);
-      if (!res.ok) {
-        toast.error(data.error || "Setup mislukt");
-        return;
-      }
-      toast.success("Admin-account aangemaakt");
-      router.push("/");
-    } catch {
-      toast.error("Netwerkfout");
+    const result = await apiRequest<{ error?: string }>("/api/auth/setup", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        bootstrapSecret: typeof raw === "string" ? raw : "",
+      }),
+    });
+    setLoading(false);
+
+    if (result.networkError) {
+      toast.error("Netwerkfout — probeer opnieuw");
       return;
-    } finally {
-      setLoading(false);
     }
+    if (!result.ok) {
+      toast.error(result.data.error || "Setup mislukt");
+      return;
+    }
+    toast.success("Admin-account aangemaakt");
+    router.push("/");
     router.refresh();
   }
 

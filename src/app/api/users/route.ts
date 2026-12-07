@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { AuthError, hashPassword, requireAdmin } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { newId } from "@/lib/ids";
+import { jsonSafe } from "@/lib/json";
 import { listUsers } from "@/lib/queries";
 import { ensureSeeded } from "@/lib/seed";
 
@@ -44,10 +45,7 @@ export async function POST(request: Request) {
        returning id, email, name, role, active, failed_login_count, locked_at, created_at`,
       [newId(), email, name, role, passwordHash],
     );
-    // Dates from pg must be JSON-safe; an empty 201 also used to trip the client parser.
-    return NextResponse.json(JSON.parse(JSON.stringify(rows[0] ?? { ok: true })), {
-      status: 201,
-    });
+    return NextResponse.json(jsonSafe(rows[0] ?? { ok: true }), { status: 201 });
   } catch (error) {
     if (error instanceof AuthError) {
       return NextResponse.json({ error: error.message }, { status: error.status });

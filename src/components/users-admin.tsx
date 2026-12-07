@@ -1,6 +1,6 @@
 "use client";
 
-import { apiFetch, readApiJson } from "@/lib/api-fetch";
+import { apiRequest } from "@/lib/api-fetch";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -32,44 +32,40 @@ export function UsersAdmin({
 
   async function patchUser(id: string, body: Record<string, unknown>) {
     setBusy(id);
-    try {
-      const res = await apiFetch(`/api/users/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      const data = await readApiJson<{ error?: string }>(res);
-      if (!res.ok) {
-        toast.error(data.error || "Mislukt");
-        return;
-      }
-      toast.success("Bijgewerkt");
-    } catch {
-      toast.error("Netwerkfout");
+    const result = await apiRequest<{ error?: string }>(`/api/users/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    setBusy(null);
+    if (result.networkError) {
+      toast.error("Netwerkfout — probeer opnieuw");
       return;
-    } finally {
-      setBusy(null);
     }
+    if (!result.ok) {
+      toast.error(result.data.error || "Mislukt");
+      return;
+    }
+    toast.success("Bijgewerkt");
     router.refresh();
   }
 
   async function removeUser(id: string) {
     if (!confirm("Gebruiker permanent verwijderen?")) return;
     setBusy(id);
-    try {
-      const res = await apiFetch(`/api/users/${id}`, { method: "DELETE" });
-      const data = await readApiJson<{ error?: string }>(res);
-      if (!res.ok) {
-        toast.error(data.error || "Mislukt");
-        return;
-      }
-      toast.success("Verwijderd");
-    } catch {
-      toast.error("Netwerkfout");
+    const result = await apiRequest<{ error?: string }>(`/api/users/${id}`, {
+      method: "DELETE",
+    });
+    setBusy(null);
+    if (result.networkError) {
+      toast.error("Netwerkfout — probeer opnieuw");
       return;
-    } finally {
-      setBusy(null);
     }
+    if (!result.ok) {
+      toast.error(result.data.error || "Mislukt");
+      return;
+    }
+    toast.success("Verwijderd");
     router.refresh();
   }
 
@@ -79,29 +75,26 @@ export function UsersAdmin({
     password?: string,
   ) {
     setBusy(id);
-    try {
-      const res = await apiFetch(`/api/password-resets/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action, password }),
-      });
-      const data = await readApiJson<{ error?: string }>(res);
-      if (!res.ok) {
-        toast.error(data.error || "Mislukt");
-        return;
-      }
-      toast.success(action === "approve" ? "Reset goedgekeurd" : "Reset afgewezen");
-      setPasswords((prev) => {
-        const next = { ...prev };
-        delete next[id];
-        return next;
-      });
-    } catch {
-      toast.error("Netwerkfout");
+    const result = await apiRequest<{ error?: string }>(`/api/password-resets/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action, password }),
+    });
+    setBusy(null);
+    if (result.networkError) {
+      toast.error("Netwerkfout — probeer opnieuw");
       return;
-    } finally {
-      setBusy(null);
     }
+    if (!result.ok) {
+      toast.error(result.data.error || "Mislukt");
+      return;
+    }
+    toast.success(action === "approve" ? "Reset goedgekeurd" : "Reset afgewezen");
+    setPasswords((prev) => {
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
     router.refresh();
   }
 

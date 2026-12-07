@@ -1,6 +1,6 @@
 "use client";
 
-import { apiFetch, readApiJson } from "@/lib/api-fetch";
+import { apiRequest } from "@/lib/api-fetch";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -65,31 +65,29 @@ export function DuesManager({
     e.preventDefault();
     if (user.role !== "admin") return;
     setLoading(true);
-    try {
-      const res = await apiFetch("/api/dues", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          investor_id: investorId,
-          year,
-          mode,
-          amount_usd: mode === "custom" ? Number(amount) : undefined,
-          period_label: mode === "month" ? month : mode === "year" ? "jaar" : "custom",
-          paid_on: paidOn,
-        }),
-      });
-      const data = await readApiJson<{ error?: string }>(res);
-      if (!res.ok) {
-        toast.error(data.error || "Opslaan mislukt");
-        return;
-      }
-      toast.success("Bijdrage geregistreerd");
-    } catch {
-      toast.error("Netwerkfout");
+    const result = await apiRequest<{ error?: string }>("/api/dues", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        investor_id: investorId,
+        year,
+        mode,
+        amount_usd: mode === "custom" ? Number(amount) : undefined,
+        period_label: mode === "month" ? month : mode === "year" ? "jaar" : "custom",
+        paid_on: paidOn,
+      }),
+    });
+    setLoading(false);
+
+    if (result.networkError) {
+      toast.error("Netwerkfout — probeer opnieuw");
       return;
-    } finally {
-      setLoading(false);
     }
+    if (!result.ok) {
+      toast.error(result.data.error || "Opslaan mislukt");
+      return;
+    }
+    toast.success("Bijdrage geregistreerd");
     router.refresh();
   }
 

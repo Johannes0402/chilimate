@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { AuthError, requireAdmin } from "@/lib/auth";
 import { sql } from "@/lib/db";
+import { jsonSafe } from "@/lib/json";
 import { ensureSeeded } from "@/lib/seed";
 
 export async function PATCH(
@@ -28,7 +29,7 @@ export async function PATCH(
         { status: 404 },
       );
     }
-    return NextResponse.json(rows[0]);
+    return NextResponse.json(jsonSafe(rows[0]));
   } catch (error) {
     if (error instanceof AuthError) {
       return NextResponse.json({ error: error.message }, { status: error.status });

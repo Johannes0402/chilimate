@@ -1,6 +1,6 @@
 "use client";
 
-import { apiFetch, readApiJson } from "@/lib/api-fetch";
+import { apiRequest } from "@/lib/api-fetch";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -19,40 +19,39 @@ export function LoginForm() {
     setLoading(true);
     setError(null);
     const form = new FormData(e.currentTarget);
-    try {
-      const res = await apiFetch("/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: form.get("email"),
-          password: form.get("password"),
-        }),
-      });
-      const data = await readApiJson<{
-        error?: string;
-        needsSetup?: boolean;
-        user?: { name: string };
-      }>(res);
-      if (!res.ok) {
-        if (data.needsSetup) {
-          router.push("/setup");
-          return;
-        }
-        const message = data.error || "Inloggen mislukt";
-        setError(message);
-        toast.error(message);
-        return;
-      }
-      toast.success(`Welkom ${data.user?.name ?? ""}`.trim());
-      router.push("/");
-      router.refresh();
-    } catch {
+    const result = await apiRequest<{
+      error?: string;
+      needsSetup?: boolean;
+      user?: { name: string };
+    }>("/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: form.get("email"),
+        password: form.get("password"),
+      }),
+    });
+    setLoading(false);
+
+    if (result.networkError) {
       const message = "Netwerkfout — probeer opnieuw";
       setError(message);
       toast.error(message);
-    } finally {
-      setLoading(false);
+      return;
     }
+    if (!result.ok) {
+      if (result.data.needsSetup) {
+        router.push("/setup");
+        return;
+      }
+      const message = result.data.error || "Inloggen mislukt";
+      setError(message);
+      toast.error(message);
+      return;
+    }
+    toast.success(`Welkom ${result.data.user?.name ?? ""}`.trim());
+    router.push("/");
+    router.refresh();
   }
 
   async function onReset(e: React.FormEvent<HTMLFormElement>) {
@@ -60,31 +59,33 @@ export function LoginForm() {
     setLoading(true);
     setError(null);
     const form = new FormData(e.currentTarget);
-    try {
-      const res = await apiFetch("/api/auth/password-reset", {
+    const result = await apiRequest<{ error?: string; message?: string }>(
+      "/api/auth/password-reset",
+      {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: form.get("email") }),
-      });
-      const data = await readApiJson<{ error?: string; message?: string }>(res);
-      if (!res.ok) {
-        const message = data.error || "Aanvraag mislukt";
-        setError(message);
-        toast.error(message);
-        return;
-      }
-      toast.success(
-        data.message ||
-          "Aanvraag ontvangen. Een admin moet de reset goedkeuren.",
-      );
-      setMode("login");
-    } catch {
+      },
+    );
+    setLoading(false);
+
+    if (result.networkError) {
       const message = "Netwerkfout — probeer opnieuw";
       setError(message);
       toast.error(message);
-    } finally {
-      setLoading(false);
+      return;
     }
+    if (!result.ok) {
+      const message = result.data.error || "Aanvraag mislukt";
+      setError(message);
+      toast.error(message);
+      return;
+    }
+    toast.success(
+      result.data.message ||
+        "Aanvraag ontvangen. Een admin moet de reset goedkeuren.",
+    );
+    setMode("login");
   }
 
   if (mode === "reset") {
