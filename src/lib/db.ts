@@ -24,12 +24,21 @@ function plainRows<T>(rows: unknown[]): T[] {
 }
 
 /**
- * Let the connection string drive SSL (sslmode=...).
- * Do not force rejectUnauthorized:false — that can break platform Postgres.
+ * Prefer connection-string SSL (sslmode=...). For hosted poolers that present
+ * an intermediate/self-signed chain (common with Supabase pooler), relax
+ * certificate verification without disabling TLS.
  */
+function sslOption(connectionString: string): pg.PoolConfig["ssl"] | undefined {
+  if (/supabase\.(co|com)|pooler\.supabase/i.test(connectionString)) {
+    return { rejectUnauthorized: false };
+  }
+  return undefined;
+}
+
 function poolConfig(): pg.PoolConfig {
   return {
     connectionString: databaseUrl,
+    ssl: sslOption(databaseUrl),
     max: 5,
     connectionTimeoutMillis: 20_000,
     idleTimeoutMillis: 30_000,

@@ -10,10 +10,14 @@ if (url === "" || files.length === 0) {
   process.exit(0);
 }
 const connectionString = process.env.DATABASE_URL_UNPOOLED?.trim() || url;
+const ssl = /supabase\.(co|com)|pooler\.supabase/i.test(connectionString)
+  ? { rejectUnauthorized: false }
+  : undefined;
 let lastError;
 for (let attempt = 1; attempt <= 5; attempt++) {
   const client = new pg.Client({
     connectionString,
+    ssl,
     connectionTimeoutMillis: 20_000,
   });
   try {
