@@ -3,8 +3,12 @@ import type { NextRequest } from "next/server";
 import { jwtVerify } from "jose";
 
 const COOKIE = "chilimate_session";
-/** Exact production origin only — never a sibling *.apps.grok.bot wildcard. */
-const PRODUCTION_ORIGIN = "https://chilimate.apps.grok.bot";
+/** Known production origins — never a sibling *.apps.grok.bot wildcard. */
+const PRODUCTION_ORIGINS = [
+  "https://chilimate.apps.grok.bot",
+  "https://chilimate.com",
+  "https://www.chilimate.com",
+] as const;
 
 function normalizeSecret(raw: string) {
   return raw
@@ -45,7 +49,9 @@ function isExactAppHost(hostname: string) {
   return (
     host === "localhost" ||
     host.endsWith(".localhost") ||
-    host === "chilimate.apps.grok.bot"
+    host === "chilimate.apps.grok.bot" ||
+    host === "chilimate.com" ||
+    host === "www.chilimate.com"
   );
 }
 
@@ -56,7 +62,9 @@ function allowedOrigins(request: NextRequest): Set<string> {
   } catch {
     // ignore
   }
-  allowed.add(PRODUCTION_ORIGIN);
+  for (const origin of PRODUCTION_ORIGINS) {
+    allowed.add(origin);
+  }
   const fromEnv = (process.env.APP_ORIGIN ?? "").trim();
   if (fromEnv) {
     try {
