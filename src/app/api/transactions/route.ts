@@ -4,21 +4,14 @@ import { sql } from "@/lib/db";
 import { toUsd } from "@/lib/format";
 import { newId } from "@/lib/ids";
 import { ensureSeeded } from "@/lib/seed";
-import { getFxRate } from "@/lib/queries";
+import { getFxRate, listTransactions } from "@/lib/queries";
 
 export async function GET(request: Request) {
   try {
     await ensureSeeded();
     await requireUser();
     const status = new URL(request.url).searchParams.get("status") ?? undefined;
-    const rows = status
-      ? await sql(
-          `select * from transactions where status = $1 order by transaction_date desc, created_at desc`,
-          [status],
-        )
-      : await sql(
-          `select * from transactions order by transaction_date desc, created_at desc`,
-        );
+    const rows = await listTransactions(status || undefined);
     return NextResponse.json(rows);
   } catch (error) {
     if (error instanceof AuthError) {

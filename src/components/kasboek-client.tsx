@@ -256,13 +256,22 @@ export function KasboekClient({
                     </p>
                   </TableCell>
                   <TableCell>
-                    {t.status === "approved" ? (
-                      <Badge className="bg-[var(--canopy)] text-white">Goedgekeurd</Badge>
-                    ) : t.status === "pending" ? (
-                      <Badge className="bg-[#c9844c] text-white">Te keuren</Badge>
-                    ) : (
-                      <Badge variant="outline">Afgewezen</Badge>
-                    )}
+                    <div className="space-y-1">
+                      {t.status === "approved" ? (
+                        <Badge className="bg-[var(--canopy)] text-white">Goedgekeurd</Badge>
+                      ) : t.status === "pending" ? (
+                        <Badge className="bg-[#c9844c] text-white">Te keuren</Badge>
+                      ) : (
+                        <Badge variant="outline">Afgewezen</Badge>
+                      )}
+                      {t.status !== "pending" && t.approved_by_name ? (
+                        <p className="text-xs text-muted-foreground">
+                          {t.status === "approved" ? "Door" : "Afgewezen door"}{" "}
+                          {t.approved_by_name}
+                          {t.approved_at ? ` · ${formatDate(t.approved_at)}` : ""}
+                        </p>
+                      ) : null}
+                    </div>
                   </TableCell>
                   <TableCell className="text-right font-medium">
                     {money(t.amount_usd)}

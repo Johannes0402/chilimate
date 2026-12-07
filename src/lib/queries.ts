@@ -59,14 +59,22 @@ export async function listContributions(investorId?: string) {
 
 export async function listTransactions(status?: string) {
   await readyDb();
+  const select = `
+    select t.*,
+           approver.name as approved_by_name
+    from transactions t
+    left join users approver on approver.id = t.approved_by`;
   if (status) {
     return sql<LedgerTransaction>(
-      `select * from transactions where status = $1 order by transaction_date desc, created_at desc`,
+      `${select}
+       where t.status = $1
+       order by t.transaction_date desc, t.created_at desc`,
       [status],
     );
   }
   return sql<LedgerTransaction>(
-    `select * from transactions order by transaction_date desc, created_at desc`,
+    `${select}
+     order by t.transaction_date desc, t.created_at desc`,
   );
 }
 

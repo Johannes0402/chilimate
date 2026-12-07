@@ -50,6 +50,8 @@ export type LedgerTransaction = {
   approved_by: string | null;
   approved_at: string | null;
   created_at: string;
+  /** Display name of the admin who approved/rejected (joined). */
+  approved_by_name?: string | null;
 };
 
 export type BudgetItem = {
