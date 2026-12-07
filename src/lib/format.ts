@@ -33,6 +33,10 @@ export type FxRates = {
   eurUsd: number;
   /** Córdobas (NIO) per 1 USD */
   nioPerUsd: number;
+  /** live = fetched from market feed; fallback = last saved settings */
+  source?: "live" | "fallback";
+  /** When the live feed last updated (UTC string), if known */
+  asOf?: string;
 };
 
 /** Multiplier that turns 1 unit of `currency` into USD (stored on transaction.fx_rate). */

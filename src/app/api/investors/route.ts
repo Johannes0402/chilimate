@@ -46,7 +46,7 @@ export async function POST(request: Request) {
     const investor = rows[0] as { id: string };
     if (body.contribution_amount && body.contribution_amount > 0) {
       const currency = parseCurrency(body.contribution_currency);
-      const rates = await getFxRates();
+      const rates = await getFxRates({ fresh: true });
       await sql(
         `insert into contributions (id, investor_id, amount, currency, amount_usd, contributed_on, note)
          values ($1,$2,$3,$4,$5, current_date, $6)`,

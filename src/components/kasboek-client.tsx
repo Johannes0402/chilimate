@@ -188,7 +188,8 @@ export function KasboekClient({
         <h2 className="font-heading text-lg font-semibold">Transactie invoeren</h2>
         <Hint>
           Iedereen mag indienen. Voeg altijd een factuur of bon toe (PDF of foto).
-          Córdobas (NIO) worden bij indienen direct omgerekend naar USD voor de boekhouding.
+          EUR en Córdobas (NIO) worden bij indienen omgerekend met de live
+          marktkoers naar USD voor de boekhouding.
           Zonder admin-vinkje blijft de regel op “te keuren” tot een admin hem goedkeurt.
         </Hint>
         <div className="grid gap-3 md:grid-cols-3">
@@ -223,11 +224,20 @@ export function KasboekClient({
             </Select>
             {currency === "NIO" ? (
               <p className="text-xs text-muted-foreground">
-                Koers: C$ {fxRates.nioPerUsd.toLocaleString("nl-NL", { maximumFractionDigits: 4 })} = $1
+                Live koers: C${" "}
+                {fxRates.nioPerUsd.toLocaleString("nl-NL", {
+                  maximumFractionDigits: 4,
+                })}{" "}
+                = $1
+                {fxRates.source === "fallback" ? " (laatst opgeslagen)" : ""}
               </p>
             ) : currency === "EUR" ? (
               <p className="text-xs text-muted-foreground">
-                Koers: €1 = ${fxRates.eurUsd.toLocaleString("nl-NL", { maximumFractionDigits: 4 })}
+                Live koers: €1 = $
+                {fxRates.eurUsd.toLocaleString("nl-NL", {
+                  maximumFractionDigits: 4,
+                })}
+                {fxRates.source === "fallback" ? " (laatst opgeslagen)" : ""}
               </p>
             ) : null}
             {usdPreview != null ? (

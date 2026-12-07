@@ -23,7 +23,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Investeerder en bedrag zijn verplicht." }, { status: 400 });
     }
     const currency = parseCurrency(body.currency);
-    const rates = await getFxRates();
+    const rates = await getFxRates({ fresh: true });
     const rows = await sql(
       `insert into contributions (id, investor_id, amount, currency, amount_usd, contributed_on, note)
        values ($1,$2,$3,$4,$5,$6,$7) returning *`,

@@ -16,17 +16,10 @@ export async function readyDb() {
   await ensureSeeded();
 }
 
-export async function getFxRates() {
+export async function getFxRates(options?: { fresh?: boolean }) {
   await readyDb();
-  const rows = await sql<{ key: string; value: string }>(
-    `select key, value from settings
-     where key in ('fx_eur_usd', 'fx_nio_per_usd')`,
-  );
-  const map = Object.fromEntries(rows.map((r) => [r.key, r.value]));
-  return {
-    eurUsd: Number(map.fx_eur_usd ?? 1.1),
-    nioPerUsd: Number(map.fx_nio_per_usd ?? 36.6243),
-  };
+  const { resolveFxRates } = await import("./fx");
+  return resolveFxRates(options);
 }
 
 /** @deprecated Prefer getFxRates — kept for older EUR-only call sites. */

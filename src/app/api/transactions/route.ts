@@ -61,7 +61,7 @@ export async function POST(request: Request) {
 
     const funding = body.funding === "voorgeschoten" ? "voorgeschoten" : "kas";
     const direction = body.direction === "in" ? "in" : "uit";
-    const rates = await getFxRates();
+    const rates = await getFxRates({ fresh: true });
     const fx = usdMultiplier(currency, rates);
     const amountUsd = toUsd(amount, currency, rates);
     const date = body.transaction_date || new Date().toISOString().slice(0, 10);
