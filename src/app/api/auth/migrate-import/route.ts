@@ -17,10 +17,7 @@ import {
 } from "@/lib/request-meta";
 import { ensureSeeded } from "@/lib/seed";
 
-type ImportBody = DataDump & {
-  migrateSecret?: string;
-  bootstrapSecret?: string;
-};
+type ImportBody = DataDump & { migrateSecret?: string };
 
 export async function POST(request: Request) {
   try {
@@ -71,11 +68,7 @@ export async function POST(request: Request) {
     }
 
     const bodySecret = normalizeSecret(
-      typeof body.migrateSecret === "string"
-        ? body.migrateSecret
-        : typeof body.bootstrapSecret === "string"
-          ? body.bootstrapSecret
-          : "",
+      typeof body.migrateSecret === "string" ? body.migrateSecret : "",
     );
     await requireDataMigrateSecret(request, bodySecret);
 

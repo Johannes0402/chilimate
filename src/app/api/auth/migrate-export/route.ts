@@ -36,16 +36,12 @@ export async function POST(request: Request) {
   try {
     let bodySecret = "";
     try {
-      const body = await readJsonLimited<{
-        migrateSecret?: unknown;
-        bootstrapSecret?: unknown;
-      }>(request, 4_096);
+      const body = await readJsonLimited<{ migrateSecret?: unknown }>(
+        request,
+        4_096,
+      );
       bodySecret = normalizeSecret(
-        typeof body.migrateSecret === "string"
-          ? body.migrateSecret
-          : typeof body.bootstrapSecret === "string"
-            ? body.bootstrapSecret
-            : "",
+        typeof body.migrateSecret === "string" ? body.migrateSecret : "",
       );
     } catch (error) {
       if (error instanceof BodyTooLargeError) {

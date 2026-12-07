@@ -13,18 +13,10 @@ function secretsEqual(a: string, b: string) {
   return timingSafeEqual(left, right);
 }
 
-/**
- * Accept DATA_MIGRATE_SECRET and/or SETUP_BOOTSTRAP_SECRET (cutover fallback
- * when the dedicated migrate secret is not bound yet). Lock + remove secrets
- * after import.
- */
+/** Dedicated cutover secret only — never SETUP_BOOTSTRAP_SECRET. */
 export function resolveDataMigrateSecrets(): string[] {
-  const out: string[] = [];
-  for (const key of ["DATA_MIGRATE_SECRET", "SETUP_BOOTSTRAP_SECRET"] as const) {
-    const raw = normalizeSecret(process.env[key] ?? "");
-    if (raw.length >= 16 && !out.includes(raw)) out.push(raw);
-  }
-  return out;
+  const raw = normalizeSecret(process.env.DATA_MIGRATE_SECRET ?? "");
+  return raw.length >= 16 ? [raw] : [];
 }
 
 export async function isDataMigrateLocked(): Promise<boolean> {
@@ -59,9 +51,9 @@ export function headerHasMigrateSecret(request: Request): boolean {
 }
 
 /**
- * One-shot cutover auth: dedicated migrate secret (or setup secret fallback),
- * refuses after migrate lock. No query-string secrets.
- * Remove DATA_MIGRATE_SECRET / disable migrate after cutover.
+ * One-shot cutover auth: DATA_MIGRATE_SECRET only, refuses after migrate lock.
+ * No SETUP_BOOTSTRAP_SECRET and no query-string secrets.
+ * Remove DATA_MIGRATE_SECRET after cutover.
  */
 export async function requireDataMigrateSecret(
   request: Request,
