@@ -175,11 +175,15 @@ export async function middleware(request: NextRequest) {
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-nonce", nonce);
 
+  // data-export/import: auth happens in the route (admin session or setup
+  // secret). Keep them public in middleware so edge hosts that omit Secrets
+  // from middleware env still reach the Node handler.
   const isPublic =
     pathname === "/login" ||
     pathname === "/setup" ||
     pathname.startsWith("/api/auth/") ||
     pathname.startsWith("/api/health") ||
+    MIGRATE_API_PATHS.has(pathname) ||
     pathname.startsWith("/_next") ||
     pathname === "/hero-ometepe.jpg" ||
     pathname === "/favicon.ico";
