@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BootWait } from "@/components/boot-wait";
 import { LoginForm } from "@/components/login-form";
 import { countUsers } from "@/lib/auth";
 
@@ -40,15 +41,7 @@ export default async function LoginPage() {
 
         <div className="w-full max-w-md animate-fade-up-delay rounded-2xl border border-white/15 bg-[rgba(255,253,248,0.94)] p-6 shadow-2xl backdrop-blur md:p-8">
           {bootError ? (
-            <>
-              <h2 className="font-heading text-2xl font-semibold text-foreground">
-                Even geduld
-              </h2>
-              <p className="mt-2 text-sm text-muted-foreground">
-                De server start nog of is tijdelijk niet bereikbaar. Vernieuw over
-                een paar seconden.
-              </p>
-            </>
+            <BootWait />
           ) : needsSetup ? (
             <>
               <h2 className="font-heading text-2xl font-semibold text-foreground">
