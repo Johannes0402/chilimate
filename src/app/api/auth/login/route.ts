@@ -15,7 +15,11 @@ import {
   verifyPassword,
 } from "@/lib/auth";
 import { consumeRateLimit } from "@/lib/rate-limit";
-import { clientIp, contentLengthTooLarge } from "@/lib/request-meta";
+import {
+  BodyTooLargeError,
+  clientIp,
+  readJsonLimited,
+} from "@/lib/request-meta";
 
 const GENERIC_FAIL =
   "Inloggen mislukt. Controleer e-mail en wachtwoord, of vraag een admin om hulp.";
@@ -37,10 +41,6 @@ export async function POST(request: Request) {
       );
     }
 
-    if (contentLengthTooLarge(request, MAX_LOGIN_BODY_BYTES)) {
-      return NextResponse.json({ error: "Verzoek te groot." }, { status: 413 });
-    }
-
     if ((await countUsers()) === 0) {
       return NextResponse.json(
         { error: "Eerst setup afronden.", needsSetup: true },
@@ -57,7 +57,19 @@ export async function POST(request: Request) {
       );
     }
 
-    const body = (await request.json()) as { email?: string; password?: string };
+    let body: { email?: string; password?: string };
+    try {
+      body = await readJsonLimited(request, MAX_LOGIN_BODY_BYTES);
+    } catch (error) {
+      if (error instanceof BodyTooLargeError) {
+        return NextResponse.json({ error: "Verzoek te groot." }, { status: 413 });
+      }
+      return NextResponse.json(
+        { error: "Vul e-mail en wachtwoord in." },
+        { status: 400 },
+      );
+    }
+
     const email = body.email?.trim().toLowerCase() ?? "";
     const password = body.password ?? "";
     if (!email || !password || email.length > 254 || password.length > 200) {

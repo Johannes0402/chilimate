@@ -4,6 +4,7 @@ import { AuthError, requireAdmin, requireUser } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { newId } from "@/lib/ids";
 import { listBudgetItems } from "@/lib/queries";
+import { BodyTooLargeError, readJsonLimited } from "@/lib/request-meta";
 import { ensureSeeded } from "@/lib/seed";
 
 export async function GET() {
@@ -22,16 +23,23 @@ export async function POST(request: Request) {
   try {
     await ensureSeeded();
     await requireAdmin();
-    const body = (await request.json()) as {
-      year?: number;
-      label?: string;
-      planned_usd?: number;
-    };
+    let body: { year?: number; label?: string; planned_usd?: number };
+    try {
+      body = await readJsonLimited(request, 16_384);
+    } catch (error) {
+      if (error instanceof BodyTooLargeError) {
+        return NextResponse.json({ error: "Verzoek te groot." }, { status: 413 });
+      }
+      return NextResponse.json({ error: "Ongeldige invoer." }, { status: 400 });
+    }
     const year = Number(body.year);
-    const label = body.label?.trim();
+    const label = body.label?.trim().slice(0, 200);
     const planned = Number(body.planned_usd ?? 0);
-    if (!year || !label) {
+    if (!year || year < 2000 || year > 2100 || !label) {
       return NextResponse.json({ error: "Jaar en label zijn verplicht." }, { status: 400 });
+    }
+    if (!Number.isFinite(planned) || planned < 0 || planned > 1_000_000_000) {
+      return NextResponse.json({ error: "Ongeldig bedrag." }, { status: 400 });
     }
     const rows = await sql(
       `insert into budget_items (id, year, label, planned_usd, sort_order)

@@ -3,6 +3,7 @@ import { AuthError, requireAdmin, requireUser } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { newId } from "@/lib/ids";
 import { listMeetings } from "@/lib/queries";
+import { BodyTooLargeError, readJsonLimited } from "@/lib/request-meta";
 import { ensureSeeded } from "@/lib/seed";
 
 export async function GET() {
@@ -21,15 +22,24 @@ export async function POST(request: Request) {
   try {
     await ensureSeeded();
     const admin = await requireAdmin();
-    const body = (await request.json()) as {
+    let body: {
       meeting_date?: string;
       title?: string;
       attendees?: string;
       body?: string;
       actions?: Array<{ title: string; owner?: string; due_date?: string }>;
     };
-    const title = body.title?.trim();
-    if (!title || !body.meeting_date) {
+    try {
+      body = await readJsonLimited(request, 65_536);
+    } catch (error) {
+      if (error instanceof BodyTooLargeError) {
+        return NextResponse.json({ error: "Verzoek te groot." }, { status: 413 });
+      }
+      return NextResponse.json({ error: "Ongeldige invoer." }, { status: 400 });
+    }
+    const title = body.title?.trim().slice(0, 200);
+    const meetingDate = body.meeting_date?.trim().slice(0, 32);
+    if (!title || !meetingDate) {
       return NextResponse.json({ error: "Datum en titel zijn verplicht." }, { status: 400 });
     }
     const meetingId = newId();
@@ -38,14 +48,15 @@ export async function POST(request: Request) {
        values ($1,$2,$3,$4,$5,$6)`,
       [
         meetingId,
-        body.meeting_date,
+        meetingDate,
         title,
-        body.attendees?.trim() ?? "",
-        body.body?.trim() ?? "",
+        (body.attendees?.trim() ?? "").slice(0, 1000),
+        (body.body?.trim() ?? "").slice(0, 20_000),
         admin.id,
       ],
     );
-    for (const action of body.actions ?? []) {
+    const actions = (body.actions ?? []).slice(0, 50);
+    for (const action of actions) {
       if (!action.title?.trim()) continue;
       await sql(
         `insert into action_items (id, meeting_id, title, owner, due_date)
@@ -53,9 +64,9 @@ export async function POST(request: Request) {
         [
           newId(),
           meetingId,
-          action.title.trim(),
-          action.owner?.trim() ?? "",
-          action.due_date || null,
+          action.title.trim().slice(0, 300),
+          (action.owner?.trim() ?? "").slice(0, 120),
+          action.due_date?.slice(0, 32) || null,
         ],
       );
     }

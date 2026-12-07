@@ -6,11 +6,11 @@ import { parseCurrency, toUsd, usdMultiplier } from "@/lib/format";
 import { newId } from "@/lib/ids";
 import { jsonSafe } from "@/lib/json";
 import { RECEIPT_MAX_BYTES, parseReceiptFile, parseReceiptPayload } from "@/lib/receipts";
-import { contentLengthTooLarge } from "@/lib/request-meta";
+import { BodyTooLargeError, requestWithLimitedBody } from "@/lib/request-meta";
 import { ensureSeeded } from "@/lib/seed";
 import { getFxRates, listTransactions } from "@/lib/queries";
 
-/** Multipart overhead + receipt; reject earlier when Content-Length is known. */
+/** Multipart overhead + receipt; hard-capped even for chunked uploads. */
 const MAX_TX_BODY_BYTES = RECEIPT_MAX_BYTES + 256 * 1024;
 
 export async function GET(request: Request) {
@@ -46,38 +46,39 @@ type TxBody = {
 };
 
 async function readTransactionBody(request: Request): Promise<TxBody> {
-  const ct = (request.headers.get("content-type") ?? "").toLowerCase();
+  const limited = await requestWithLimitedBody(request, MAX_TX_BODY_BYTES);
+  const ct = (limited.headers.get("content-type") ?? "").toLowerCase();
   if (ct.includes("multipart/form-data")) {
-    const form = await request.formData();
+    const form = await limited.formData();
     const receipt = form.get("receipt");
     return {
       amount: Number(form.get("amount")),
       currency: String(form.get("currency") || "USD") as TxBody["currency"],
-      category: String(form.get("category") || ""),
-      description: String(form.get("description") || ""),
+      category: String(form.get("category") || "").slice(0, 80),
+      description: String(form.get("description") || "").slice(0, 2000),
       funding: String(form.get("funding") || "kas") as TxBody["funding"],
       direction: String(form.get("direction") || "uit") as TxBody["direction"],
-      paid_by_name: String(form.get("paid_by_name") || ""),
-      transaction_date: String(form.get("transaction_date") || ""),
+      paid_by_name: String(form.get("paid_by_name") || "").slice(0, 120),
+      transaction_date: String(form.get("transaction_date") || "").slice(0, 32),
       receiptFile: receipt instanceof File ? receipt : null,
     };
   }
 
-  const body = (await request.json()) as TxBody;
-  return body;
+  // Body already size-capped by requestWithLimitedBody.
+  const json = (await limited.json()) as TxBody;
+  return {
+    ...json,
+    category: json.category?.slice(0, 80),
+    description: json.description?.slice(0, 2000),
+    paid_by_name: json.paid_by_name?.slice(0, 120),
+    transaction_date: json.transaction_date?.slice(0, 32),
+  };
 }
 
 export async function POST(request: Request) {
   try {
     await ensureSeeded();
     const user = await requireUser();
-
-    if (contentLengthTooLarge(request, MAX_TX_BODY_BYTES)) {
-      return NextResponse.json(
-        { error: "Bijlage of verzoek is te groot (max. ca. 4 MB)." },
-        { status: 413 },
-      );
-    }
 
     if (!(await transactionCreateAllowed(user.id))) {
       return NextResponse.json(
@@ -86,7 +87,18 @@ export async function POST(request: Request) {
       );
     }
 
-    const body = await readTransactionBody(request);
+    let body: TxBody;
+    try {
+      body = await readTransactionBody(request);
+    } catch (error) {
+      if (error instanceof BodyTooLargeError) {
+        return NextResponse.json(
+          { error: "Bijlage of verzoek is te groot (max. ca. 4 MB)." },
+          { status: 413 },
+        );
+      }
+      return NextResponse.json({ error: "Ongeldige boeking." }, { status: 400 });
+    }
 
     const amount = Number(body.amount);
     if (!Number.isFinite(amount) || amount <= 0) {

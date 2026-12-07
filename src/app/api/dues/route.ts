@@ -8,6 +8,7 @@ import {
   getCommunityDueSettings,
   listCommunityDues,
 } from "@/lib/queries";
+import { BodyTooLargeError, readJsonLimited } from "@/lib/request-meta";
 import { ensureSeeded } from "@/lib/seed";
 
 export async function GET(request: Request) {
@@ -39,7 +40,7 @@ export async function POST(request: Request) {
   try {
     await ensureSeeded();
     const admin = await requireAdmin();
-    const body = (await request.json()) as {
+    let body: {
       investor_id?: string;
       year?: number;
       amount_usd?: number;
@@ -48,10 +49,19 @@ export async function POST(request: Request) {
       note?: string;
       mode?: "month" | "year" | "custom";
     };
+    try {
+      body = await readJsonLimited(request, 16_384);
+    } catch (error) {
+      if (error instanceof BodyTooLargeError) {
+        return NextResponse.json({ error: "Verzoek te groot." }, { status: 413 });
+      }
+      return NextResponse.json({ error: "Ongeldige invoer." }, { status: 400 });
+    }
 
     const { annualDueUsd, startYear } = await getCommunityDueSettings();
     const year = Number(body.year ?? startYear);
-    if (!body.investor_id || year < startYear) {
+    const investorId = body.investor_id?.trim() ?? "";
+    if (!investorId || investorId.length > 80 || year < startYear) {
       return NextResponse.json(
         { error: `Kies een investeerder en een jaar vanaf ${startYear}.` },
         { status: 400 },
@@ -59,16 +69,16 @@ export async function POST(request: Request) {
     }
 
     let amount = Number(body.amount_usd);
-    let period = body.period_label?.trim() || "custom";
+    let period = (body.period_label?.trim() || "custom").slice(0, 80);
     if (body.mode === "year") {
       amount = annualDueUsd;
       period = "jaar";
     } else if (body.mode === "month") {
       amount = annualDueUsd / 12;
-      period = body.period_label?.trim() || `maand`;
+      period = (body.period_label?.trim() || `maand`).slice(0, 80);
     }
 
-    if (!Number.isFinite(amount) || amount <= 0) {
+    if (!Number.isFinite(amount) || amount <= 0 || amount > 1_000_000_000) {
       return NextResponse.json({ error: "Bedrag moet groter dan 0 zijn." }, { status: 400 });
     }
 
@@ -79,12 +89,12 @@ export async function POST(request: Request) {
        returning *`,
       [
         newId(),
-        body.investor_id,
+        investorId,
         year,
         amount,
-        body.paid_on || new Date().toISOString().slice(0, 10),
+        (body.paid_on || new Date().toISOString().slice(0, 10)).slice(0, 32),
         period,
-        body.note?.trim() ?? "",
+        (body.note?.trim() ?? "").slice(0, 500),
         admin.id,
       ],
     );

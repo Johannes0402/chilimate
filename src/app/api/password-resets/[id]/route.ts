@@ -7,6 +7,7 @@ import {
   requireAdmin,
 } from "@/lib/auth";
 import { sql } from "@/lib/db";
+import { BodyTooLargeError, readJsonLimited } from "@/lib/request-meta";
 import { ensureSeeded } from "@/lib/seed";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -16,11 +17,19 @@ export async function PATCH(request: Request, context: Ctx) {
     await ensureSeeded();
     const admin = await requireAdmin();
     const { id } = await context.params;
-    const body = (await request.json()) as {
+    let body: {
       action?: "approve" | "reject";
       password?: string;
       note?: string;
     };
+    try {
+      body = await readJsonLimited(request, 16_384);
+    } catch (error) {
+      if (error instanceof BodyTooLargeError) {
+        return NextResponse.json({ error: "Verzoek te groot." }, { status: 413 });
+      }
+      return NextResponse.json({ error: "Ongeldige actie." }, { status: 400 });
+    }
 
     const rows = await sql<{
       id: string;
@@ -46,7 +55,7 @@ export async function PATCH(request: Request, context: Ctx) {
         `update password_reset_requests
          set status = 'rejected', note = $2, reviewed_by = $3, reviewed_at = now()
          where id = $1`,
-        [id, body.note?.trim() ?? "", admin.id],
+        [id, (body.note?.trim() ?? "").slice(0, 500), admin.id],
       );
       return NextResponse.json({ ok: true, status: "rejected" });
     }
@@ -56,7 +65,7 @@ export async function PATCH(request: Request, context: Ctx) {
     }
 
     const password = body.password ?? "";
-    if (password.length < 8) {
+    if (password.length < 8 || password.length > 200) {
       return NextResponse.json(
         { error: "Stel een nieuw wachtwoord in (min. 8 tekens)." },
         { status: 400 },
@@ -88,7 +97,11 @@ export async function PATCH(request: Request, context: Ctx) {
       `update password_reset_requests
        set status = 'approved', note = $2, reviewed_by = $3, reviewed_at = now()
        where id = $1`,
-      [id, body.note?.trim() ?? "Goedgekeurd door admin", admin.id],
+      [
+        id,
+        (body.note?.trim() ?? "Goedgekeurd door admin").slice(0, 500),
+        admin.id,
+      ],
     );
 
     return NextResponse.json({ ok: true, status: "approved" });

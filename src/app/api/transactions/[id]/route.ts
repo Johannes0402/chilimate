@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { AuthError, requireAdmin } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { jsonSafe } from "@/lib/json";
+import { BodyTooLargeError, readJsonLimited } from "@/lib/request-meta";
 import { ensureSeeded } from "@/lib/seed";
 
 export async function PATCH(
@@ -12,7 +13,15 @@ export async function PATCH(
     await ensureSeeded();
     const admin = await requireAdmin();
     const { id } = await context.params;
-    const body = (await request.json()) as { status?: "approved" | "rejected" };
+    let body: { status?: "approved" | "rejected" };
+    try {
+      body = await readJsonLimited(request, 4_096);
+    } catch (error) {
+      if (error instanceof BodyTooLargeError) {
+        return NextResponse.json({ error: "Verzoek te groot." }, { status: 413 });
+      }
+      return NextResponse.json({ error: "Ongeldige status." }, { status: 400 });
+    }
     if (body.status !== "approved" && body.status !== "rejected") {
       return NextResponse.json({ error: "Ongeldige status." }, { status: 400 });
     }

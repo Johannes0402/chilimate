@@ -2,7 +2,11 @@ import { NextResponse } from "next/server";
 import { requestPasswordReset } from "@/lib/account-security";
 import { resolveAuthSecret } from "@/lib/auth";
 import { consumeRateLimit } from "@/lib/rate-limit";
-import { clientIp, contentLengthTooLarge } from "@/lib/request-meta";
+import {
+  BodyTooLargeError,
+  clientIp,
+  readJsonLimited,
+} from "@/lib/request-meta";
 
 export async function POST(request: Request) {
   try {
@@ -11,10 +15,6 @@ export async function POST(request: Request) {
         { error: "Server is nog niet geconfigureerd." },
         { status: 503 },
       );
-    }
-
-    if (contentLengthTooLarge(request, 8_192)) {
-      return NextResponse.json({ error: "Verzoek te groot." }, { status: 413 });
     }
 
     const ip = clientIp(request);
@@ -26,7 +26,16 @@ export async function POST(request: Request) {
       );
     }
 
-    const body = (await request.json()) as { email?: string };
+    let body: { email?: string };
+    try {
+      body = await readJsonLimited(request, 8_192);
+    } catch (error) {
+      if (error instanceof BodyTooLargeError) {
+        return NextResponse.json({ error: "Verzoek te groot." }, { status: 413 });
+      }
+      return NextResponse.json({ error: "Vul je e-mail in." }, { status: 400 });
+    }
+
     const email = body.email?.trim().toLowerCase() ?? "";
     if (!email || email.length > 254) {
       return NextResponse.json({ error: "Vul je e-mail in." }, { status: 400 });

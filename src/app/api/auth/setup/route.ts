@@ -15,7 +15,7 @@ import {
 import { sql } from "@/lib/db";
 import { newId } from "@/lib/ids";
 import { consumeRateLimit } from "@/lib/rate-limit";
-import { contentLengthTooLarge } from "@/lib/request-meta";
+import { BodyTooLargeError, readJsonLimited } from "@/lib/request-meta";
 
 function secretsEqual(a: string, b: string) {
   const left = Buffer.from(a);
@@ -47,10 +47,6 @@ export async function POST(request: Request) {
       );
     }
 
-    if (contentLengthTooLarge(request, 8_192)) {
-      return NextResponse.json({ error: "Verzoek te groot." }, { status: 413 });
-    }
-
     const limited = consumeRateLimit("setup:global", 5, 60 * 60 * 1000);
     if (!limited.ok) {
       return NextResponse.json(
@@ -66,7 +62,15 @@ export async function POST(request: Request) {
       );
     }
 
-    const body = (await request.json()) as { bootstrapSecret?: unknown };
+    let body: { bootstrapSecret?: unknown };
+    try {
+      body = await readJsonLimited(request, 8_192);
+    } catch (error) {
+      if (error instanceof BodyTooLargeError) {
+        return NextResponse.json({ error: "Verzoek te groot." }, { status: 413 });
+      }
+      return NextResponse.json({ error: "Ongeldige setup-aanvraag." }, { status: 400 });
+    }
     const provided = normalizeSecret(
       typeof body.bootstrapSecret === "string" ? body.bootstrapSecret : "",
     );

@@ -11,6 +11,7 @@ import {
   requireAdmin,
 } from "@/lib/auth";
 import { sql } from "@/lib/db";
+import { BodyTooLargeError, readJsonLimited } from "@/lib/request-meta";
 import { ensureSeeded } from "@/lib/seed";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -20,13 +21,21 @@ export async function PATCH(request: Request, context: Ctx) {
     await ensureSeeded();
     const admin = await requireAdmin();
     const { id } = await context.params;
-    const body = (await request.json()) as {
+    let body: {
       role?: "admin" | "member";
       active?: boolean;
       unlock?: boolean;
       password?: string;
       name?: string;
     };
+    try {
+      body = await readJsonLimited(request, 16_384);
+    } catch (error) {
+      if (error instanceof BodyTooLargeError) {
+        return NextResponse.json({ error: "Verzoek te groot." }, { status: 413 });
+      }
+      return NextResponse.json({ error: "Ongeldige invoer." }, { status: 400 });
+    }
 
     const existing = await sql<{
       id: string;
@@ -70,12 +79,12 @@ export async function PATCH(request: Request, context: Ctx) {
     if (typeof body.name === "string" && body.name.trim()) {
       await sql(`update users set name = $2 where id = $1`, [
         id,
-        body.name.trim(),
+        body.name.trim().slice(0, 120),
       ]);
     }
 
     if (typeof body.password === "string" && body.password.length > 0) {
-      if (body.password.length < 8) {
+      if (body.password.length < 8 || body.password.length > 200) {
         return NextResponse.json(
           { error: "Wachtwoord minstens 8 tekens." },
           { status: 400 },
