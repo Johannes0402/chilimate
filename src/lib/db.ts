@@ -1,8 +1,10 @@
 import { readdir, readFile } from "node:fs/promises";
+import path from "node:path";
 import pg from "pg";
 
 const databaseUrl = process.env.DATABASE_URL?.trim() ?? "";
 let pool: pg.Pool | undefined;
+let migratePromise: Promise<void> | undefined;
 
 type LocalDb = {
   query: (
@@ -14,26 +16,24 @@ type LocalDb = {
 
 const globalForDb = globalThis as unknown as {
   __chilimatePglite?: Promise<LocalDb>;
+  __chilimateMigrated?: boolean;
 };
 
 function plainRows<T>(rows: unknown[]): T[] {
   return JSON.parse(JSON.stringify(rows)) as T[];
 }
 
+/**
+ * Let the connection string drive SSL (sslmode=...).
+ * Do not force rejectUnauthorized:false — that can break platform Postgres.
+ */
 function poolConfig(): pg.PoolConfig {
-  const sslDisabled = /sslmode=disable/i.test(databaseUrl);
-  const wantsSsl =
-    !sslDisabled &&
-    (/sslmode=require/i.test(databaseUrl) ||
-      /neon\.tech|supabase\.co|amazonaws\.com|railway\.app|render\.com/i.test(
-        databaseUrl,
-      ));
   return {
     connectionString: databaseUrl,
     max: 5,
     connectionTimeoutMillis: 20_000,
     idleTimeoutMillis: 30_000,
-    ...(wantsSsl ? { ssl: { rejectUnauthorized: false } } : {}),
+    keepAlive: true,
   };
 }
 
@@ -47,6 +47,18 @@ async function getPool() {
   return pool;
 }
 
+async function resetPool() {
+  const old = pool;
+  pool = undefined;
+  if (old) {
+    try {
+      await old.end();
+    } catch {
+      // ignore
+    }
+  }
+}
+
 function isTransientDbError(error: unknown) {
   const code =
     error && typeof error === "object" && "code" in error
@@ -58,13 +70,16 @@ function isTransientDbError(error: unknown) {
     code === "ECONNREFUSED" ||
     code === "ETIMEDOUT" ||
     code === "ECONNRESET" ||
-    code === "57P01" || // admin_shutdown
-    code === "57P03" || // cannot_connect_now
-    code === "53300" || // too_many_connections
+    code === "57P01" ||
+    code === "57P03" ||
+    code === "53300" ||
+    code === "08006" ||
+    code === "08001" ||
     message.includes("timeout") ||
     message.includes("terminat") ||
     message.includes("connection") ||
-    message.includes("the database system is starting")
+    message.includes("the database system is starting") ||
+    message.includes("ssl")
   );
 }
 
@@ -72,18 +87,84 @@ async function queryPostgres<T>(
   text: string,
   params: unknown[],
 ): Promise<T[]> {
-  const client = await getPool();
   let lastError: unknown;
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
+      const client = await getPool();
       return (await client.query(text, params)).rows as T[];
     } catch (error) {
       lastError = error;
       if (!isTransientDbError(error) || attempt === 2) break;
-      await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
+      await resetPool();
+      await new Promise((r) => setTimeout(r, 500 * (attempt + 1)));
     }
   }
   throw lastError;
+}
+
+async function applyPendingMigrations(client: pg.PoolClient) {
+  const migrationsDir = path.join(process.cwd(), "migrations");
+  const files = (await readdir(migrationsDir).catch(() => []))
+    .filter((f) => f.endsWith(".sql"))
+    .sort();
+  if (files.length === 0) return;
+
+  await client.query(
+    "create table if not exists schema_migrations (name text primary key, applied_at timestamptz not null default now())",
+  );
+  const done = new Set(
+    (
+      await client.query<{ name: string }>(
+        "select name from schema_migrations",
+      )
+    ).rows.map((r) => r.name),
+  );
+
+  for (const file of files.filter((f) => !done.has(f))) {
+    await client.query("begin");
+    try {
+      await client.query(
+        await readFile(path.join(migrationsDir, file), "utf8"),
+      );
+      await client.query("insert into schema_migrations (name) values ($1)", [
+        file,
+      ]);
+      await client.query("commit");
+      console.log(`migrate(runtime): applied ${file}`);
+    } catch (error) {
+      await client.query("rollback");
+      throw error;
+    }
+  }
+}
+
+/** Apply SQL migrations at runtime if build-time migrate was skipped or incomplete. */
+export async function ensureMigrations() {
+  if (databaseUrl === "") {
+    // PGlite applies migrations in startLocal.
+    return;
+  }
+  if (globalForDb.__chilimateMigrated) return;
+  migratePromise ??= (async () => {
+    const p = await getPool();
+    const client = await p.connect();
+    try {
+      await client.query("select pg_advisory_lock(7272741)");
+      await applyPendingMigrations(client);
+      globalForDb.__chilimateMigrated = true;
+    } finally {
+      try {
+        await client.query("select pg_advisory_unlock(7272741)");
+      } catch {
+        // ignore
+      }
+      client.release();
+    }
+  })().catch((error: unknown) => {
+    migratePromise = undefined;
+    throw error;
+  });
+  await migratePromise;
 }
 
 export async function sql<T = Record<string, unknown>>(
@@ -91,6 +172,7 @@ export async function sql<T = Record<string, unknown>>(
   params: unknown[] = [],
 ): Promise<T[]> {
   if (databaseUrl !== "") {
+    await ensureMigrations();
     return queryPostgres<T>(text, params);
   }
   globalForDb.__chilimatePglite ??= startLocal().catch((error: unknown) => {
@@ -110,8 +192,9 @@ export async function withAdvisoryLock<T>(
   if (databaseUrl === "") {
     return fn();
   }
-  const pool = await getPool();
-  const client = await pool.connect();
+  await ensureMigrations();
+  const p = await getPool();
+  const client = await p.connect();
   try {
     await client.query("select pg_advisory_lock($1)", [key]);
     return await fn();
@@ -123,6 +206,70 @@ export async function withAdvisoryLock<T>(
     }
     client.release();
   }
+}
+
+/** Safe diagnostic for /api/health — never returns secrets. */
+export async function probeDatabase(): Promise<{
+  database: "ok" | "error";
+  stage?: string;
+  code?: string;
+}> {
+  if (databaseUrl === "") {
+    try {
+      await sql("select 1 as ok");
+      return { database: "ok", stage: "pglite" };
+    } catch (error) {
+      return {
+        database: "error",
+        stage: "pglite",
+        code:
+          error && typeof error === "object" && "code" in error
+            ? String((error as { code?: string }).code ?? "err")
+            : "err",
+      };
+    }
+  }
+
+  try {
+    await ensureMigrations();
+  } catch (error) {
+    return {
+      database: "error",
+      stage: "migrate",
+      code:
+        error && typeof error === "object" && "code" in error
+          ? String((error as { code?: string }).code ?? "migrate")
+          : "migrate",
+    };
+  }
+
+  try {
+    await queryPostgres("select 1 as ok", []);
+  } catch (error) {
+    return {
+      database: "error",
+      stage: "connect",
+      code:
+        error && typeof error === "object" && "code" in error
+          ? String((error as { code?: string }).code ?? "connect")
+          : "connect",
+    };
+  }
+
+  try {
+    await queryPostgres("select count(*)::text as count from users", []);
+  } catch (error) {
+    return {
+      database: "error",
+      stage: "schema",
+      code:
+        error && typeof error === "object" && "code" in error
+          ? String((error as { code?: string }).code ?? "schema")
+          : "schema",
+    };
+  }
+
+  return { database: "ok" };
 }
 
 async function startLocal(): Promise<LocalDb> {
