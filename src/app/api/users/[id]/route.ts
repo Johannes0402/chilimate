@@ -84,6 +84,12 @@ export async function PATCH(request: Request, context: Ctx) {
     }
 
     if (typeof body.password === "string" && body.password.length > 0) {
+      if (id === admin.id) {
+        return NextResponse.json(
+          { error: "Je kunt je eigen wachtwoord hier niet wijzigen." },
+          { status: 400 },
+        );
+      }
       if (body.password.length < 8 || body.password.length > 200) {
         return NextResponse.json(
           { error: "Wachtwoord minstens 8 tekens." },

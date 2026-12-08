@@ -19,7 +19,7 @@ export default async function UsersAdminPage() {
       <PageIntro
         title="Gebruikers"
         description="Accounts, rollen, vergrendelingen en wachtwoord-resets."
-        hint="Na 5 mislukte logins moet een admin vrijgeven. Wachtwoord vergeten = aanvraag + admin-goedkeuring."
+        hint="Bij elke andere gebruiker kun je ‘Nieuw wachtwoord’ zetten en dat veilig delen. Je eigen wachtwoord wijzig je niet hier."
       />
 
       <UsersAdmin

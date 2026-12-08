@@ -29,8 +29,14 @@ export function UsersAdmin({
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [passwords, setPasswords] = useState<Record<string, string>>({});
+  const [newPasswords, setNewPasswords] = useState<Record<string, string>>({});
+  const [pwOpen, setPwOpen] = useState<Record<string, boolean>>({});
 
-  async function patchUser(id: string, body: Record<string, unknown>) {
+  async function patchUser(
+    id: string,
+    body: Record<string, unknown>,
+    successMessage = "Bijgewerkt",
+  ) {
     setBusy(id);
     const result = await apiRequest<{ error?: string }>(`/api/users/${id}`, {
       method: "PATCH",
@@ -40,14 +46,15 @@ export function UsersAdmin({
     setBusy(null);
     if (result.networkError) {
       toast.error("Netwerkfout — probeer opnieuw");
-      return;
+      return false;
     }
     if (!result.ok) {
       toast.error(result.data.error || "Mislukt");
-      return;
+      return false;
     }
-    toast.success("Bijgewerkt");
+    toast.success(successMessage);
     router.refresh();
+    return true;
   }
 
   async function removeUser(id: string) {
@@ -67,6 +74,29 @@ export function UsersAdmin({
     }
     toast.success("Verwijderd");
     router.refresh();
+  }
+
+  async function setUserPassword(id: string) {
+    const password = (newPasswords[id] ?? "").trim();
+    if (password.length < 8) {
+      toast.error("Wachtwoord minstens 8 tekens");
+      return;
+    }
+    if (
+      !confirm(
+        "Nieuw wachtwoord zetten voor deze gebruiker? Deel het veilig buiten de app.",
+      )
+    ) {
+      return;
+    }
+    const ok = await patchUser(id, { password }, "Wachtwoord gezet");
+    if (!ok) return;
+    setNewPasswords((prev) => {
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
+    setPwOpen((prev) => ({ ...prev, [id]: false }));
   }
 
   async function handleReset(
@@ -185,47 +215,87 @@ export function UsersAdmin({
                         : "Actief"}
                   </TableCell>
                   <TableCell>
-                    <div className="flex flex-wrap gap-2">
-                      {locked ? (
+                    <div className="flex flex-col gap-2">
+                      <div className="flex flex-wrap gap-2">
+                        {locked ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={busy === u.id}
+                            onClick={() => patchUser(u.id, { unlock: true })}
+                          >
+                            Vrijgeven
+                          </Button>
+                        ) : null}
+                        {u.id !== currentUserId ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={busy === u.id}
+                            onClick={() =>
+                              setPwOpen((prev) => ({
+                                ...prev,
+                                [u.id]: !prev[u.id],
+                              }))
+                            }
+                          >
+                            Nieuw wachtwoord
+                          </Button>
+                        ) : null}
                         <Button
                           size="sm"
                           variant="outline"
-                          disabled={busy === u.id}
-                          onClick={() => patchUser(u.id, { unlock: true })}
+                          disabled={busy === u.id || u.id === currentUserId}
+                          onClick={() =>
+                            patchUser(u.id, {
+                              role: u.role === "admin" ? "member" : "admin",
+                            })
+                          }
                         >
-                          Vrijgeven
+                          {u.role === "admin" ? "Maak lid" : "Maak admin"}
                         </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={busy === u.id || u.id === currentUserId}
+                          onClick={() =>
+                            patchUser(u.id, { active: !u.active })
+                          }
+                        >
+                          {u.active ? "Uitschakelen" : "Activeren"}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="destructive"
+                          disabled={busy === u.id || u.id === currentUserId}
+                          onClick={() => removeUser(u.id)}
+                        >
+                          Verwijderen
+                        </Button>
+                      </div>
+                      {u.id !== currentUserId && pwOpen[u.id] ? (
+                        <div className="flex flex-col gap-2 rounded-lg border bg-muted/30 p-2 sm:flex-row sm:items-center">
+                          <Input
+                            type="text"
+                            autoComplete="new-password"
+                            placeholder="Nieuw tijdelijk wachtwoord (min. 8)"
+                            value={newPasswords[u.id] ?? ""}
+                            onChange={(e) =>
+                              setNewPasswords((prev) => ({
+                                ...prev,
+                                [u.id]: e.target.value,
+                              }))
+                            }
+                          />
+                          <Button
+                            size="sm"
+                            disabled={busy === u.id}
+                            onClick={() => setUserPassword(u.id)}
+                          >
+                            Opslaan
+                          </Button>
+                        </div>
                       ) : null}
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={busy === u.id || u.id === currentUserId}
-                        onClick={() =>
-                          patchUser(u.id, {
-                            role: u.role === "admin" ? "member" : "admin",
-                          })
-                        }
-                      >
-                        {u.role === "admin" ? "Maak lid" : "Maak admin"}
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={busy === u.id || u.id === currentUserId}
-                        onClick={() =>
-                          patchUser(u.id, { active: !u.active })
-                        }
-                      >
-                        {u.active ? "Uitschakelen" : "Activeren"}
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="destructive"
-                        disabled={busy === u.id || u.id === currentUserId}
-                        onClick={() => removeUser(u.id)}
-                      >
-                        Verwijderen
-                      </Button>
                     </div>
                   </TableCell>
                 </TableRow>
