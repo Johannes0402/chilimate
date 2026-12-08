@@ -1,5 +1,4 @@
 import { redirect } from "next/navigation";
-import { DataMigrate } from "@/components/data-migrate";
 import { PageIntro } from "@/components/hint";
 import { UserForm } from "@/components/user-form";
 import { UsersAdmin } from "@/components/users-admin";
@@ -31,8 +30,6 @@ export default async function UsersAdminPage() {
       <div className="mt-8">
         <UserForm />
       </div>
-
-      <DataMigrate />
     </div>
   );
 }
