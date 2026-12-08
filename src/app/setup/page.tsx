@@ -34,7 +34,7 @@ export default async function SetupPage() {
       <div className="relative z-10 mx-auto flex min-h-screen max-w-lg items-center px-4 py-12">
         <div className="w-full rounded-2xl border border-white/15 bg-[rgba(255,253,248,0.95)] p-6 shadow-2xl backdrop-blur md:p-8">
           <p className="text-xs font-medium uppercase tracking-[0.2em] text-[var(--canopy)]">
-            Chilimate
+            Chilamate
           </p>
           <h1 className="font-heading mt-2 text-2xl font-semibold">Eerste setup</h1>
           {bootError ? (

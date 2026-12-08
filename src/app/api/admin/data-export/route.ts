@@ -10,7 +10,7 @@ export async function GET() {
     const dump = await exportDataDump();
     return NextResponse.json(dump, {
       headers: {
-        "Content-Disposition": `attachment; filename="chilimate-export-${dump.exportedAt.slice(0, 10)}.json"`,
+        "Content-Disposition": `attachment; filename="chilamate-export-${dump.exportedAt.slice(0, 10)}.json"`,
       },
     });
   } catch (error) {

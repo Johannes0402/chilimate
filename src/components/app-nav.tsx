@@ -81,7 +81,7 @@ export function AppNav({ user }: { user: SessionUser }) {
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4">
         <div className="flex items-center gap-3">
           <Link href="/" className="font-heading text-lg font-semibold tracking-tight text-[var(--canopy)]">
-            Chilimate
+            Chilamate
           </Link>
           <nav className="hidden items-center gap-1 md:flex">{navLinks}</nav>
         </div>

@@ -11,7 +11,7 @@ export function HeroBanner({
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src="/hero-ometepe.jpg"
-          alt="Zonsondergang boven Concepción, Ometepe — Chilimate"
+          alt="Zonsondergang boven Concepción, Ometepe — Chilamate"
           className="absolute inset-0 h-full w-full object-cover object-[center_40%]"
         />
         <div className="absolute inset-0 bg-gradient-to-r from-[rgba(18,32,28,0.82)] via-[rgba(18,32,28,0.45)] to-[rgba(18,32,28,0.15)]" />

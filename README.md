@@ -1,6 +1,6 @@
-# Chilimate investeerdersportaal
+# Chilamate investeerdersportaal
 
-Webportaal voor de Chilimate / New Earth community op Ometepe: gedeeld overzicht van kapitaalinleg, community-jaarbijdrage, kasboek, begroting en vergaderverslagen.
+Webportaal voor de Chilamate / New Earth community op Ometepe: gedeeld overzicht van kapitaalinleg, community-jaarbijdrage, kasboek, begroting en vergaderverslagen.
 
 ## Wat zit erin
 

@@ -31,7 +31,7 @@ export default async function LoginPage() {
             Ometepe · Community hub
           </p>
           <h1 className="font-heading mt-3 text-4xl font-semibold leading-tight md:text-5xl">
-            Chilimate
+            Chilamate
           </h1>
           <p className="mt-4 text-base leading-relaxed text-white/85 md:text-lg">
             Het gedeelde overzicht voor investeerders: kas, inleg, jaarbijdrage,

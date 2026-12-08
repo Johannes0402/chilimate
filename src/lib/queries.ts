@@ -32,7 +32,7 @@ export async function getCommunityName() {
   const rows = await sql<{ value: string }>(
     "select value from settings where key = 'community_name' limit 1",
   );
-  return rows[0]?.value ?? "Chilimate";
+  return rows[0]?.value ?? "Chilamate";
 }
 
 export async function listInvestors() {
