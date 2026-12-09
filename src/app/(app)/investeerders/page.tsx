@@ -16,6 +16,36 @@ import { getSessionUser } from "@/lib/auth";
 import { money, num } from "@/lib/format";
 import { getSetting, listInvestors } from "@/lib/queries";
 
+function TargetCell({
+  inv,
+  target,
+}: {
+  inv: { target_eur: string | null };
+  target: number;
+}) {
+  if (inv.target_eur != null && Number(inv.target_eur) > 0) {
+    return (
+      <>
+        <span>{money(Number(inv.target_eur), "EUR")}</span>
+        <span className="mt-0.5 block text-xs text-muted-foreground">
+          ≈ {money(target)} live
+        </span>
+      </>
+    );
+  }
+  return <>{money(target)}</>;
+}
+
+function StatusBadge({ gap }: { gap: number }) {
+  return gap <= 0 ? (
+    <Badge className="bg-[var(--canopy)] text-white">Compleet</Badge>
+  ) : (
+    <Badge variant="outline" className="border-[#c9844c] text-[#8a5a28]">
+      Open
+    </Badge>
+  );
+}
+
 export default async function InvestorsPage() {
   const user = await getSessionUser();
   const isAdmin = user?.role === "admin";
@@ -35,7 +65,57 @@ export default async function InvestorsPage() {
         hint="Negatief ‘nog in te leggen’ betekent dat iemand al boven target zit. De jaarbijdrage vanaf 2027 staat onder Jaarbijdrage."
       />
 
-      <div className="rounded-2xl border bg-card/90 p-5 shadow-sm">
+      {/* Mobile cards */}
+      <div className="space-y-3 md:hidden">
+        {investors.map((inv) => {
+          const paid = num(inv.contributed_usd);
+          const target = num(inv.target_usd);
+          const gap = target - paid;
+          return (
+            <article
+              key={inv.id}
+              className="rounded-2xl border bg-card/90 p-4 shadow-sm"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="font-medium">{inv.display_name}</p>
+                  {inv.notes ? (
+                    <p className="mt-1 text-xs text-muted-foreground whitespace-pre-wrap">
+                      {inv.notes}
+                    </p>
+                  ) : null}
+                </div>
+                <StatusBadge gap={gap} />
+              </div>
+              <dl className="mt-3 grid grid-cols-3 gap-2 text-center text-sm">
+                <div>
+                  <dt className="text-xs text-muted-foreground">Target</dt>
+                  <dd className="mt-0.5 font-medium">
+                    <TargetCell inv={inv} target={target} />
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted-foreground">Ingelegd</dt>
+                  <dd className="mt-0.5 font-medium">{money(paid)}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted-foreground">Saldo</dt>
+                  <dd
+                    className={`mt-0.5 font-medium ${
+                      gap > 0 ? "text-[#b42318]" : "text-[var(--canopy)]"
+                    }`}
+                  >
+                    {money(gap)}
+                  </dd>
+                </div>
+              </dl>
+            </article>
+          );
+        })}
+      </div>
+
+      {/* Desktop table */}
+      <div className="hidden rounded-2xl border bg-card/90 p-5 shadow-sm md:block">
         <Table>
           <TableHeader>
             <TableRow>
@@ -62,29 +142,14 @@ export default async function InvestorsPage() {
                     ) : null}
                   </TableCell>
                   <TableCell>
-                    {inv.target_eur != null && Number(inv.target_eur) > 0 ? (
-                      <>
-                        <span>{money(Number(inv.target_eur), "EUR")}</span>
-                        <span className="mt-0.5 block text-xs text-muted-foreground">
-                          ≈ {money(target)} live
-                        </span>
-                      </>
-                    ) : (
-                      money(target)
-                    )}
+                    <TargetCell inv={inv} target={target} />
                   </TableCell>
                   <TableCell>{money(paid)}</TableCell>
                   <TableCell className={gap > 0 ? "text-[#b42318]" : "text-[var(--canopy)]"}>
                     {money(gap)}
                   </TableCell>
                   <TableCell>
-                    {gap <= 0 ? (
-                      <Badge className="bg-[var(--canopy)] text-white">Compleet</Badge>
-                    ) : (
-                      <Badge variant="outline" className="border-[#c9844c] text-[#8a5a28]">
-                        Open
-                      </Badge>
-                    )}
+                    <StatusBadge gap={gap} />
                   </TableCell>
                 </TableRow>
               );

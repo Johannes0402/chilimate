@@ -1,4 +1,5 @@
 import { Info } from "lucide-react";
+import { CollapsibleHint } from "@/components/collapsible-hint";
 
 export function Hint({ children }: { children: React.ReactNode }) {
   return (
@@ -19,12 +20,12 @@ export function PageIntro({
   hint?: string;
 }) {
   return (
-    <header className="mb-8 max-w-2xl">
+    <header className="mb-6 max-w-2xl md:mb-8">
       <h1 className="font-heading text-3xl font-semibold tracking-tight text-foreground md:text-4xl">
         {title}
       </h1>
       <p className="mt-2 text-base text-muted-foreground">{description}</p>
-      {hint ? <Hint>{hint}</Hint> : null}
+      {hint ? <CollapsibleHint>{hint}</CollapsibleHint> : null}
     </header>
   );
 }

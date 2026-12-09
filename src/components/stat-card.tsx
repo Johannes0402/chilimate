@@ -1,4 +1,4 @@
-import { Hint } from "@/components/hint";
+import { CollapsibleHint } from "@/components/collapsible-hint";
 
 export function StatCard({
   label,
@@ -30,7 +30,7 @@ export function StatCard({
       <p className="font-heading mt-2 text-2xl font-semibold tracking-tight md:text-3xl">
         {value}
       </p>
-      {hint ? <Hint>{hint}</Hint> : null}
+      {hint ? <CollapsibleHint>{hint}</CollapsibleHint> : null}
     </div>
   );
 }

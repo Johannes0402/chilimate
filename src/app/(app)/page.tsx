@@ -167,27 +167,50 @@ export default async function DashboardPage() {
               Geen openstaande goedkeuringen — netjes.
             </p>
           ) : (
-            <Table className="mt-4">
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Datum</TableHead>
-                  <TableHead>Wat</TableHead>
-                  <TableHead className="text-right">Bedrag</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
+            <>
+              <div className="mt-4 space-y-2 md:hidden">
                 {pending.slice(0, 6).map((t) => (
-                  <TableRow key={t.id}>
-                    <TableCell>{formatDate(t.transaction_date)}</TableCell>
-                    <TableCell>
+                  <div
+                    key={t.id}
+                    className="flex items-start justify-between gap-3 rounded-xl border bg-background/60 px-3 py-2.5"
+                  >
+                    <div>
                       <p className="font-medium">{t.category}</p>
-                      <p className="text-xs text-muted-foreground">{t.description || t.paid_by_name}</p>
-                    </TableCell>
-                    <TableCell className="text-right">{money(t.amount_usd)}</TableCell>
-                  </TableRow>
+                      <p className="text-xs text-muted-foreground">
+                        {formatDate(t.transaction_date)} ·{" "}
+                        {t.description || t.paid_by_name}
+                      </p>
+                    </div>
+                    <p className="shrink-0 font-medium">{money(t.amount_usd)}</p>
+                  </div>
                 ))}
-              </TableBody>
-            </Table>
+              </div>
+              <div className="mt-4 hidden md:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Datum</TableHead>
+                      <TableHead>Wat</TableHead>
+                      <TableHead className="text-right">Bedrag</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {pending.slice(0, 6).map((t) => (
+                      <TableRow key={t.id}>
+                        <TableCell>{formatDate(t.transaction_date)}</TableCell>
+                        <TableCell>
+                          <p className="font-medium">{t.category}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {t.description || t.paid_by_name}
+                          </p>
+                        </TableCell>
+                        <TableCell className="text-right">{money(t.amount_usd)}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </>
           )}
         </section>
       </div>

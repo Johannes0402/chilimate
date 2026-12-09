@@ -49,18 +49,18 @@ export function BudgetForm() {
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-2">
           <Label htmlFor="year">Jaar</Label>
-          <Input id="year" name="year" type="number" defaultValue={2026} required />
+          <Input id="year" name="year" type="number" defaultValue={2026} required className="h-11 text-base md:h-8 md:text-sm" />
         </div>
         <div className="space-y-2">
           <Label htmlFor="planned_usd">Gepland USD</Label>
-          <Input id="planned_usd" name="planned_usd" type="number" step="0.01" required />
+          <Input id="planned_usd" name="planned_usd" type="number" step="0.01" required className="h-11 text-base md:h-8 md:text-sm" />
         </div>
       </div>
       <div className="space-y-2">
         <Label htmlFor="label">Label</Label>
-        <Input id="label" name="label" required />
+        <Input id="label" name="label" required className="h-11 text-base md:h-8 md:text-sm" />
       </div>
-      <Button type="submit" disabled={loading}>
+      <Button type="submit" className="h-12 w-full text-base md:h-9 md:w-auto md:text-sm" disabled={loading}>
         {loading ? "Bezig…" : "Toevoegen"}
       </Button>
     </form>

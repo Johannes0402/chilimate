@@ -50,54 +50,95 @@ export function InvestorsAdmin({ investors }: { investors: InvestorRow[] }) {
   }
 
   return (
-    <div className="rounded-2xl border bg-card/90 p-5 shadow-sm space-y-3">
+    <div className="rounded-2xl border bg-card/90 p-4 shadow-sm space-y-3 sm:p-5">
       <h2 className="font-heading text-lg font-semibold">Actief / inactief</h2>
       <Hint>
         Inactieve units verdwijnen uit overzichten en jaarbijdrage, maar hun historische
         inleg blijft in de totalen staan.
       </Hint>
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Unit</TableHead>
-            <TableHead>Ingelegd</TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead />
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {investors.map((inv) => (
-            <TableRow key={inv.id} className={inv.active ? undefined : "opacity-70"}>
-              <TableCell>
+
+      <div className="space-y-3 md:hidden">
+        {investors.map((inv) => (
+          <article
+            key={inv.id}
+            className={`rounded-xl border bg-background/70 p-3 ${
+              inv.active ? "" : "opacity-70"
+            }`}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div>
                 <p className="font-medium">{inv.display_name}</p>
-                {inv.notes ? (
-                  <p className="mt-1 max-w-md text-xs text-muted-foreground whitespace-pre-wrap">
-                    {inv.notes}
-                  </p>
-                ) : null}
-              </TableCell>
-              <TableCell>{money(num(inv.contributed_usd ?? "0"))}</TableCell>
-              <TableCell>
-                {inv.active ? (
-                  <Badge className="bg-[var(--canopy)] text-white">Actief</Badge>
-                ) : (
-                  <Badge variant="outline">Inactief</Badge>
-                )}
-              </TableCell>
-              <TableCell className="text-right">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={busy === inv.id}
-                  onClick={() => setActive(inv.id, !inv.active)}
-                >
-                  {inv.active ? "Deactiveren" : "Activeren"}
-                </Button>
-              </TableCell>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Ingelegd {money(num(inv.contributed_usd ?? "0"))}
+                </p>
+              </div>
+              {inv.active ? (
+                <Badge className="bg-[var(--canopy)] text-white">Actief</Badge>
+              ) : (
+                <Badge variant="outline">Inactief</Badge>
+              )}
+            </div>
+            {inv.notes ? (
+              <p className="mt-2 text-xs text-muted-foreground whitespace-pre-wrap">
+                {inv.notes}
+              </p>
+            ) : null}
+            <Button
+              className="mt-3 h-11 w-full"
+              variant="outline"
+              disabled={busy === inv.id}
+              onClick={() => setActive(inv.id, !inv.active)}
+            >
+              {inv.active ? "Deactiveren" : "Activeren"}
+            </Button>
+          </article>
+        ))}
+      </div>
+
+      <div className="hidden md:block">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Unit</TableHead>
+              <TableHead>Ingelegd</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead />
             </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+          </TableHeader>
+          <TableBody>
+            {investors.map((inv) => (
+              <TableRow key={inv.id} className={inv.active ? undefined : "opacity-70"}>
+                <TableCell>
+                  <p className="font-medium">{inv.display_name}</p>
+                  {inv.notes ? (
+                    <p className="mt-1 max-w-md text-xs text-muted-foreground whitespace-pre-wrap">
+                      {inv.notes}
+                    </p>
+                  ) : null}
+                </TableCell>
+                <TableCell>{money(num(inv.contributed_usd ?? "0"))}</TableCell>
+                <TableCell>
+                  {inv.active ? (
+                    <Badge className="bg-[var(--canopy)] text-white">Actief</Badge>
+                  ) : (
+                    <Badge variant="outline">Inactief</Badge>
+                  )}
+                </TableCell>
+                <TableCell className="text-right">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={busy === inv.id}
+                    onClick={() => setActive(inv.id, !inv.active)}
+                  >
+                    {inv.active ? "Deactiveren" : "Activeren"}
+                  </Button>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
     </div>
   );
 }

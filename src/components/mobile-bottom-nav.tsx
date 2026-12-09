@@ -2,53 +2,131 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BookOpen, Home, Wallet } from "lucide-react";
+import { useState } from "react";
+import {
+  BookOpen,
+  Compass,
+  Home,
+  MoreHorizontal,
+  Users,
+  Wallet,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 
-const items = [
+const primaryItems = [
   { href: "/", label: "Home", icon: Home },
   { href: "/kasboek", label: "Boeken", icon: Wallet, primary: true },
   { href: "/community-bijdrage", label: "Bijdrage", icon: BookOpen },
 ];
 
-/** Compact mobile dock so kasboek booking is one tap away. Hidden from md up. */
-export function MobileBottomNav() {
+const moreItems = [
+  { href: "/investeerders", label: "Investeerders", icon: Users },
+  { href: "/begroting", label: "Begroting", icon: BookOpen },
+  { href: "/kompas", label: "Kompas", icon: Compass },
+  { href: "/vergaderingen", label: "Vergaderingen", icon: BookOpen },
+  { href: "/beheer/gebruikers", label: "Beheer", icon: Users, adminOnly: true },
+];
+
+/** Compact mobile dock. Hidden from md up — desktop keeps the top nav. */
+export function MobileBottomNav({ isAdmin = false }: { isAdmin?: boolean }) {
   const pathname = usePathname();
+  const [moreOpen, setMoreOpen] = useState(false);
+
+  const moreActive = moreItems.some((item) =>
+    item.href === "/"
+      ? pathname === "/"
+      : pathname.startsWith(item.href),
+  );
 
   return (
-    <nav
-      aria-label="Snelmenu"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-border/80 bg-[color-mix(in_oklab,var(--background)_92%,transparent)] px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur-md md:hidden"
-    >
-      <ul className="mx-auto flex max-w-lg items-stretch justify-around gap-1">
-        {items.map((item) => {
-          const active =
-            item.href === "/"
-              ? pathname === "/"
-              : pathname.startsWith(item.href);
-          const Icon = item.icon;
-          return (
-            <li key={item.href} className="flex-1">
-              <Link
-                href={item.href}
-                className={cn(
-                  "flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1.5 text-xs transition-colors",
-                  item.primary
-                    ? active
-                      ? "bg-[var(--canopy)] text-white"
-                      : "bg-[var(--canopy)]/12 font-medium text-[var(--canopy)]"
-                    : active
-                      ? "bg-[var(--canopy)]/15 font-medium text-[var(--canopy)]"
-                      : "text-muted-foreground",
-                )}
-              >
-                <Icon className="size-5" aria-hidden />
-                <span>{item.label}</span>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-    </nav>
+    <>
+      <nav
+        aria-label="Snelmenu"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-border/80 bg-[color-mix(in_oklab,var(--background)_92%,transparent)] px-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur-md md:hidden"
+      >
+        <ul className="mx-auto flex max-w-lg items-stretch justify-around gap-0.5">
+          {primaryItems.map((item) => {
+            const active =
+              item.href === "/"
+                ? pathname === "/"
+                : pathname.startsWith(item.href);
+            const Icon = item.icon;
+            return (
+              <li key={item.href} className="flex-1">
+                <Link
+                  href={item.href}
+                  className={cn(
+                    "flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl px-1.5 py-1.5 text-xs transition-colors",
+                    item.primary
+                      ? active
+                        ? "bg-[var(--canopy)] text-white"
+                        : "bg-[var(--canopy)]/12 font-medium text-[var(--canopy)]"
+                      : active
+                        ? "bg-[var(--canopy)]/15 font-medium text-[var(--canopy)]"
+                        : "text-muted-foreground",
+                  )}
+                >
+                  <Icon className="size-5" aria-hidden />
+                  <span>{item.label}</span>
+                </Link>
+              </li>
+            );
+          })}
+          <li className="flex-1">
+            <button
+              type="button"
+              onClick={() => setMoreOpen(true)}
+              className={cn(
+                "flex min-h-12 w-full flex-col items-center justify-center gap-0.5 rounded-xl px-1.5 py-1.5 text-xs transition-colors",
+                moreActive
+                  ? "bg-[var(--canopy)]/15 font-medium text-[var(--canopy)]"
+                  : "text-muted-foreground",
+              )}
+            >
+              <MoreHorizontal className="size-5" aria-hidden />
+              <span>Meer</span>
+            </button>
+          </li>
+        </ul>
+      </nav>
+
+      <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
+        <SheetContent side="bottom" className="md:hidden rounded-t-2xl">
+          <SheetHeader>
+            <SheetTitle>Meer pagina’s</SheetTitle>
+          </SheetHeader>
+          <nav className="mt-4 grid gap-1 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+            {moreItems
+              .filter((item) => !item.adminOnly || isAdmin)
+              .map((item) => {
+                const active = pathname.startsWith(item.href);
+                const Icon = item.icon;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setMoreOpen(false)}
+                    className={cn(
+                      "flex min-h-12 items-center gap-3 rounded-xl px-3 text-sm",
+                      active
+                        ? "bg-[var(--canopy)]/15 font-medium text-[var(--canopy)]"
+                        : "text-foreground hover:bg-muted",
+                    )}
+                  >
+                    <Icon className="size-5 shrink-0" aria-hidden />
+                    {item.label}
+                  </Link>
+                );
+              })}
+          </nav>
+        </SheetContent>
+      </Sheet>
+    </>
   );
 }

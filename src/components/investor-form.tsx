@@ -51,21 +51,21 @@ export function InvestorForm() {
       <Hint>Gebruik voor een nieuwe unit. Optioneel meteen een eerste storting meenemen.</Hint>
       <div className="space-y-2">
         <Label htmlFor="display_name">Naam / unit</Label>
-        <Input id="display_name" name="display_name" required />
+        <Input id="display_name" name="display_name" required className="h-11 text-base md:h-8 md:text-sm" />
       </div>
       <div className="space-y-2">
         <Label htmlFor="target_usd">Target (USD)</Label>
-        <Input id="target_usd" name="target_usd" type="number" defaultValue={11000} required />
+        <Input id="target_usd" name="target_usd" type="number" defaultValue={11000} required className="h-11 text-base md:h-8 md:text-sm" />
       </div>
       <div className="space-y-2">
         <Label htmlFor="contribution_amount">Eerste inleg (USD, optioneel)</Label>
-        <Input id="contribution_amount" name="contribution_amount" type="number" step="0.01" />
+        <Input id="contribution_amount" name="contribution_amount" type="number" step="0.01" className="h-11 text-base md:h-8 md:text-sm" />
       </div>
       <div className="space-y-2">
         <Label htmlFor="notes">Notitie</Label>
-        <Textarea id="notes" name="notes" rows={2} />
+        <Textarea id="notes" name="notes" rows={2} className="text-base md:text-sm" />
       </div>
-      <Button type="submit" disabled={loading}>
+      <Button type="submit" className="h-12 w-full text-base md:h-9 md:w-auto md:text-sm" disabled={loading}>
         {loading ? "Bezig…" : "Toevoegen"}
       </Button>
     </form>

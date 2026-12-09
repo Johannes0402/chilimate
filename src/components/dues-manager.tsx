@@ -137,65 +137,111 @@ export function DuesManager({
         pagina-load herberekend.
       </p>
 
-      <section className="rounded-2xl border bg-card/90 p-5 shadow-sm">
+      <section className="rounded-2xl border bg-card/90 p-4 shadow-sm sm:p-5">
         <h2 className="font-heading text-xl font-semibold">Status per investeerder</h2>
         <Hint>
           Balk toont voortgang richting {money(annualDueEur, "EUR")}. “Due” = nog niets of
           rest-open voor dit kalenderjaar.
         </Hint>
-        <Table className="mt-4">
-          <TableHeader>
-            <TableRow>
-              <TableHead>Investeerder</TableHead>
-              <TableHead>Voortgang</TableHead>
-              <TableHead>Betaald</TableHead>
-              <TableHead>Nog due</TableHead>
-              <TableHead>Status</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {status.map((d) => {
-              const pct = Math.min(100, (d.paid_eur / d.annual_due_eur) * 100);
-              return (
-                <TableRow key={d.investor_id}>
-                  <TableCell className="font-medium">{d.display_name}</TableCell>
-                  <TableCell className="min-w-[140px]">
-                    <div className="h-2 overflow-hidden rounded-full bg-secondary">
-                      <div
-                        className={`h-full rounded-full ${
-                          d.status === "betaald"
-                            ? "bg-[var(--canopy)]"
-                            : d.status === "deels"
-                              ? "bg-[#c9844c]"
-                              : "bg-[#b42318]/40"
-                        }`}
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      ~{d.months_covered.toFixed(1)} / 12 maanden
-                    </p>
-                  </TableCell>
-                  <TableCell>
-                    <span>{money(d.paid_eur, "EUR")}</span>
-                    <span className="mt-0.5 block text-xs text-muted-foreground">
+
+        <div className="mt-4 space-y-3 md:hidden">
+          {status.map((d) => {
+            const pct = Math.min(100, (d.paid_eur / d.annual_due_eur) * 100);
+            return (
+              <article key={d.investor_id} className="rounded-xl border bg-background/70 p-3">
+                <div className="flex items-start justify-between gap-2">
+                  <p className="font-medium">{d.display_name}</p>
+                  <DueStatusBadge status={d.status} />
+                </div>
+                <div className="mt-2 h-2 overflow-hidden rounded-full bg-secondary">
+                  <div
+                    className={`h-full rounded-full ${
+                      d.status === "betaald"
+                        ? "bg-[var(--canopy)]"
+                        : d.status === "deels"
+                          ? "bg-[#c9844c]"
+                          : "bg-[#b42318]/40"
+                    }`}
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  ~{d.months_covered.toFixed(1)} / 12 maanden
+                </p>
+                <div className="mt-2 flex justify-between gap-3 text-sm">
+                  <span>
+                    Betaald {money(d.paid_eur, "EUR")}
+                    <span className="block text-xs text-muted-foreground">
                       ≈ {money(d.paid_usd)}
                     </span>
-                  </TableCell>
-                  <TableCell>
-                    <span>{money(d.remaining_eur, "EUR")}</span>
-                    <span className="mt-0.5 block text-xs text-muted-foreground">
+                  </span>
+                  <span className="text-right">
+                    Due {money(d.remaining_eur, "EUR")}
+                    <span className="block text-xs text-muted-foreground">
                       ≈ {money(d.remaining_usd)}
                     </span>
-                  </TableCell>
-                  <TableCell>
-                    <DueStatusBadge status={d.status} />
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
+                  </span>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+
+        <div className="mt-4 hidden md:block">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Investeerder</TableHead>
+                <TableHead>Voortgang</TableHead>
+                <TableHead>Betaald</TableHead>
+                <TableHead>Nog due</TableHead>
+                <TableHead>Status</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {status.map((d) => {
+                const pct = Math.min(100, (d.paid_eur / d.annual_due_eur) * 100);
+                return (
+                  <TableRow key={d.investor_id}>
+                    <TableCell className="font-medium">{d.display_name}</TableCell>
+                    <TableCell className="min-w-[140px]">
+                      <div className="h-2 overflow-hidden rounded-full bg-secondary">
+                        <div
+                          className={`h-full rounded-full ${
+                            d.status === "betaald"
+                              ? "bg-[var(--canopy)]"
+                              : d.status === "deels"
+                                ? "bg-[#c9844c]"
+                                : "bg-[#b42318]/40"
+                          }`}
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        ~{d.months_covered.toFixed(1)} / 12 maanden
+                      </p>
+                    </TableCell>
+                    <TableCell>
+                      <span>{money(d.paid_eur, "EUR")}</span>
+                      <span className="mt-0.5 block text-xs text-muted-foreground">
+                        ≈ {money(d.paid_usd)}
+                      </span>
+                    </TableCell>
+                    <TableCell>
+                      <span>{money(d.remaining_eur, "EUR")}</span>
+                      <span className="mt-0.5 block text-xs text-muted-foreground">
+                        ≈ {money(d.remaining_usd)}
+                      </span>
+                    </TableCell>
+                    <TableCell>
+                      <DueStatusBadge status={d.status} />
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </div>
       </section>
 
       {user.role === "admin" ? (
@@ -210,7 +256,7 @@ export function DuesManager({
             <div className="space-y-2">
               <Label>Investeerder</Label>
               <Select value={investorId} onValueChange={setInvestorId}>
-                <SelectTrigger>
+                <SelectTrigger className="h-11 md:h-8">
                   <SelectValue placeholder="Kies…" />
                 </SelectTrigger>
                 <SelectContent>
@@ -235,7 +281,7 @@ export function DuesManager({
                   if (m === "year") setAmount(String(annualDueEur));
                 }}
               >
-                <SelectTrigger>
+                <SelectTrigger className="h-11 md:h-8">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -249,7 +295,7 @@ export function DuesManager({
               <div className="space-y-2">
                 <Label>Maand</Label>
                 <Select value={month} onValueChange={setMonth}>
-                  <SelectTrigger>
+                  <SelectTrigger className="h-11 md:h-8">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -264,15 +310,22 @@ export function DuesManager({
             ) : null}
             <div className="space-y-2">
               <Label>Betaaldatum</Label>
-              <Input type="date" value={paidOn} onChange={(e) => setPaidOn(e.target.value)} />
+              <Input
+                type="date"
+                className="h-11 text-base md:h-8 md:text-sm"
+                value={paidOn}
+                onChange={(e) => setPaidOn(e.target.value)}
+              />
             </div>
             {mode === "custom" ? (
               <div className="space-y-2">
                 <Label>Bedrag (EUR)</Label>
                 <Input
                   type="number"
+                  inputMode="decimal"
                   step="0.01"
                   min="0"
+                  className="h-11 text-base md:h-8 md:text-sm"
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
                 />
@@ -280,7 +333,7 @@ export function DuesManager({
             ) : (
               <div className="space-y-2">
                 <Label>Bedrag</Label>
-                <p className="rounded-md border bg-secondary/40 px-3 py-2 text-sm">
+                <p className="rounded-md border bg-secondary/40 px-3 py-2.5 text-sm md:py-2">
                   {mode === "year"
                     ? money(annualDueEur, "EUR")
                     : money(monthlyDueEur, "EUR")}
@@ -288,7 +341,11 @@ export function DuesManager({
               </div>
             )}
             <div className="md:col-span-2">
-              <Button type="submit" disabled={loading || !investorId}>
+              <Button
+                type="submit"
+                className="h-12 w-full text-base md:h-9 md:w-auto md:text-sm"
+                disabled={loading || !investorId}
+              >
                 {loading ? "Bezig…" : "Registreren"}
               </Button>
             </div>

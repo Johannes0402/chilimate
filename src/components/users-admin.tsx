@@ -31,6 +31,7 @@ export function UsersAdmin({
   const [passwords, setPasswords] = useState<Record<string, string>>({});
   const [newPasswords, setNewPasswords] = useState<Record<string, string>>({});
   const [pwOpen, setPwOpen] = useState<Record<string, boolean>>({});
+  const [actionsOpen, setActionsOpen] = useState<Record<string, boolean>>({});
 
   async function patchUser(
     id: string,
@@ -128,10 +129,117 @@ export function UsersAdmin({
     router.refresh();
   }
 
+  function statusLabel(u: AppUser, locked: boolean) {
+    if (!u.active) return "Uitgeschakeld";
+    if (locked) return "Login-cooldown (admin kan resetten)";
+    return "Actief";
+  }
+
+  function UserActions({
+    u,
+    locked,
+    stacked,
+  }: {
+    u: AppUser;
+    locked: boolean;
+    stacked?: boolean;
+  }) {
+    const btnClass = stacked ? "h-11 w-full justify-center" : undefined;
+    return (
+      <div className="flex flex-col gap-2">
+        <div className={stacked ? "grid gap-2" : "flex flex-wrap gap-2"}>
+          {locked ? (
+            <Button
+              size={stacked ? "default" : "sm"}
+              className={btnClass}
+              variant="outline"
+              disabled={busy === u.id}
+              onClick={() => patchUser(u.id, { unlock: true })}
+            >
+              Vrijgeven
+            </Button>
+          ) : null}
+          {u.id !== currentUserId ? (
+            <Button
+              size={stacked ? "default" : "sm"}
+              className={btnClass}
+              variant="outline"
+              disabled={busy === u.id}
+              onClick={() =>
+                setPwOpen((prev) => ({
+                  ...prev,
+                  [u.id]: !prev[u.id],
+                }))
+              }
+            >
+              Nieuw wachtwoord
+            </Button>
+          ) : null}
+          <Button
+            size={stacked ? "default" : "sm"}
+            className={btnClass}
+            variant="outline"
+            disabled={busy === u.id || u.id === currentUserId}
+            onClick={() =>
+              patchUser(u.id, {
+                role: u.role === "admin" ? "member" : "admin",
+              })
+            }
+          >
+            {u.role === "admin" ? "Maak lid" : "Maak admin"}
+          </Button>
+          <Button
+            size={stacked ? "default" : "sm"}
+            className={btnClass}
+            variant="outline"
+            disabled={busy === u.id || u.id === currentUserId}
+            onClick={() => patchUser(u.id, { active: !u.active })}
+          >
+            {u.active ? "Uitschakelen" : "Activeren"}
+          </Button>
+          <Button
+            size={stacked ? "default" : "sm"}
+            className={btnClass}
+            variant="destructive"
+            disabled={busy === u.id || u.id === currentUserId}
+            onClick={() => removeUser(u.id)}
+          >
+            Verwijderen
+          </Button>
+        </div>
+        {u.id !== currentUserId && pwOpen[u.id] ? (
+          <div className="flex flex-col gap-2 rounded-lg border bg-muted/30 p-2 sm:flex-row sm:items-center">
+            <Input
+              type="text"
+              className="h-11 text-base md:h-8 md:text-sm"
+              autoComplete="new-password"
+              placeholder="Nieuw tijdelijk wachtwoord (min. 8)"
+              value={newPasswords[u.id] ?? ""}
+              onChange={(e) =>
+                setNewPasswords((prev) => ({
+                  ...prev,
+                  [u.id]: e.target.value,
+                }))
+              }
+            />
+            <Button
+              size={stacked ? "default" : "sm"}
+              className={stacked ? "h-11" : undefined}
+              disabled={busy === u.id}
+              onClick={() => setUserPassword(u.id)}
+            >
+              Opslaan
+            </Button>
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-8">
       {resets.length > 0 ? (
-        <div className="rounded-2xl border border-[var(--sunset)]/40 bg-card/90 p-5 shadow-sm">
+        <div className="rounded-2xl border border-[var(--sunset)]/40 bg-card/90 p-4 shadow-sm sm:p-5">
           <h2 className="font-heading text-lg font-semibold">
             Wachtwoord-resets ({resets.length})
           </h2>
@@ -153,7 +261,7 @@ export function UsersAdmin({
                     Aangevraagd {formatDate(r.created_at)}
                   </p>
                   <Input
-                    className="mt-2"
+                    className="mt-2 h-11 text-base md:h-8 md:text-sm"
                     type="password"
                     placeholder="Nieuw tijdelijk wachtwoord (min. 8)"
                     value={passwords[r.id] ?? ""}
@@ -165,16 +273,16 @@ export function UsersAdmin({
                     }
                   />
                 </div>
-                <div className="flex gap-2">
+                <div className="grid grid-cols-2 gap-2 md:flex">
                   <Button
+                    className="h-11 md:h-9"
                     disabled={busy === r.id}
-                    onClick={() =>
-                      handleReset(r.id, "approve", passwords[r.id])
-                    }
+                    onClick={() => handleReset(r.id, "approve", passwords[r.id])}
                   >
                     Goedkeuren
                   </Button>
                   <Button
+                    className="h-11 md:h-9"
                     variant="outline"
                     disabled={busy === r.id}
                     onClick={() => handleReset(r.id, "reject")}
@@ -188,7 +296,39 @@ export function UsersAdmin({
         </div>
       ) : null}
 
-      <div className="rounded-2xl border bg-card/90 p-5 shadow-sm">
+      {/* Mobile user cards */}
+      <div className="space-y-3 md:hidden">
+        {users.map((u) => {
+          const locked = Boolean(u.locked_at) || u.failed_login_count > 0;
+          const open = Boolean(actionsOpen[u.id]);
+          return (
+            <article key={u.id} className="rounded-2xl border bg-card/90 p-4 shadow-sm">
+              <p className="font-medium">{u.name}</p>
+              <p className="text-sm text-muted-foreground">{u.email}</p>
+              <p className="mt-2 text-xs text-muted-foreground">
+                {u.role === "admin" ? "Admin" : "Lid"} · {statusLabel(u, locked)}
+              </p>
+              <Button
+                className="mt-3 h-11 w-full"
+                variant="outline"
+                onClick={() =>
+                  setActionsOpen((prev) => ({ ...prev, [u.id]: !prev[u.id] }))
+                }
+              >
+                {open ? "Acties verbergen" : "Acties tonen"}
+              </Button>
+              {open ? (
+                <div className="mt-3">
+                  <UserActions u={u} locked={locked} stacked />
+                </div>
+              ) : null}
+            </article>
+          );
+        })}
+      </div>
+
+      {/* Desktop table */}
+      <div className="hidden rounded-2xl border bg-card/90 p-5 shadow-sm md:block">
         <Table>
           <TableHeader>
             <TableRow>
@@ -207,96 +347,9 @@ export function UsersAdmin({
                   <TableCell className="font-medium">{u.name}</TableCell>
                   <TableCell>{u.email}</TableCell>
                   <TableCell>{u.role === "admin" ? "Admin" : "Lid"}</TableCell>
+                  <TableCell>{statusLabel(u, locked)}</TableCell>
                   <TableCell>
-                    {!u.active
-                      ? "Uitgeschakeld"
-                      : locked
-                        ? "Login-cooldown (admin kan resetten)"
-                        : "Actief"}
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex flex-col gap-2">
-                      <div className="flex flex-wrap gap-2">
-                        {locked ? (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            disabled={busy === u.id}
-                            onClick={() => patchUser(u.id, { unlock: true })}
-                          >
-                            Vrijgeven
-                          </Button>
-                        ) : null}
-                        {u.id !== currentUserId ? (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            disabled={busy === u.id}
-                            onClick={() =>
-                              setPwOpen((prev) => ({
-                                ...prev,
-                                [u.id]: !prev[u.id],
-                              }))
-                            }
-                          >
-                            Nieuw wachtwoord
-                          </Button>
-                        ) : null}
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={busy === u.id || u.id === currentUserId}
-                          onClick={() =>
-                            patchUser(u.id, {
-                              role: u.role === "admin" ? "member" : "admin",
-                            })
-                          }
-                        >
-                          {u.role === "admin" ? "Maak lid" : "Maak admin"}
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={busy === u.id || u.id === currentUserId}
-                          onClick={() =>
-                            patchUser(u.id, { active: !u.active })
-                          }
-                        >
-                          {u.active ? "Uitschakelen" : "Activeren"}
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="destructive"
-                          disabled={busy === u.id || u.id === currentUserId}
-                          onClick={() => removeUser(u.id)}
-                        >
-                          Verwijderen
-                        </Button>
-                      </div>
-                      {u.id !== currentUserId && pwOpen[u.id] ? (
-                        <div className="flex flex-col gap-2 rounded-lg border bg-muted/30 p-2 sm:flex-row sm:items-center">
-                          <Input
-                            type="text"
-                            autoComplete="new-password"
-                            placeholder="Nieuw tijdelijk wachtwoord (min. 8)"
-                            value={newPasswords[u.id] ?? ""}
-                            onChange={(e) =>
-                              setNewPasswords((prev) => ({
-                                ...prev,
-                                [u.id]: e.target.value,
-                              }))
-                            }
-                          />
-                          <Button
-                            size="sm"
-                            disabled={busy === u.id}
-                            onClick={() => setUserPassword(u.id)}
-                          >
-                            Opslaan
-                          </Button>
-                        </div>
-                      ) : null}
-                    </div>
+                    <UserActions u={u} locked={locked} />
                   </TableCell>
                 </TableRow>
               );

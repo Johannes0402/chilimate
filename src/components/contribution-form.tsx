@@ -65,7 +65,7 @@ export function ContributionForm({
       <div className="space-y-2">
         <Label>Investeerder</Label>
         <Select value={investorId} onValueChange={setInvestorId}>
-          <SelectTrigger>
+          <SelectTrigger className="h-11 md:h-8">
             <SelectValue placeholder="Kies…" />
           </SelectTrigger>
           <SelectContent>
@@ -80,7 +80,7 @@ export function ContributionForm({
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-2">
           <Label htmlFor="amount">Bedrag</Label>
-          <Input id="amount" name="amount" type="number" step="0.01" required />
+          <Input id="amount" name="amount" type="number" inputMode="decimal" step="0.01" required className="h-11 text-base md:h-8 md:text-sm" />
         </div>
         <div className="space-y-2">
           <Label htmlFor="currency">Valuta</Label>
@@ -88,7 +88,7 @@ export function ContributionForm({
             value={currency}
             onValueChange={(v) => setCurrency(v as AppCurrency)}
           >
-            <SelectTrigger id="currency">
+            <SelectTrigger id="currency" className="h-11 md:h-8">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -107,14 +107,15 @@ export function ContributionForm({
           id="contributed_on"
           name="contributed_on"
           type="date"
+          className="h-11 text-base md:h-8 md:text-sm"
           defaultValue={new Date().toISOString().slice(0, 10)}
         />
       </div>
       <div className="space-y-2">
         <Label htmlFor="note">Notitie</Label>
-        <Input id="note" name="note" placeholder="Extra inleg / 1e storting" />
+        <Input id="note" name="note" placeholder="Extra inleg / 1e storting" className="h-11 text-base md:h-8 md:text-sm" />
       </div>
-      <Button type="submit" disabled={loading || !investorId}>
+      <Button type="submit" className="h-12 w-full text-base md:h-9 md:w-auto md:text-sm" disabled={loading || !investorId}>
         {loading ? "Bezig…" : "Boeken"}
       </Button>
     </form>
