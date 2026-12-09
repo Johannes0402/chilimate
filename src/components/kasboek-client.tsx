@@ -2,7 +2,7 @@
 
 import { apiRequest } from "@/lib/api-fetch";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Hint } from "@/components/hint";
 import { Badge } from "@/components/ui/badge";
@@ -45,6 +45,26 @@ function hasReceipt(t: LedgerTransaction) {
   return Boolean(t.receipt_name);
 }
 
+function StatusBadge({ t }: { t: LedgerTransaction }) {
+  return (
+    <div className="space-y-1">
+      {t.status === "approved" ? (
+        <Badge className="bg-[var(--canopy)] text-white">Goedgekeurd</Badge>
+      ) : t.status === "pending" ? (
+        <Badge className="bg-[#c9844c] text-white">Te keuren</Badge>
+      ) : (
+        <Badge variant="outline">Afgewezen</Badge>
+      )}
+      {t.status !== "pending" && t.approved_by_name ? (
+        <p className="text-xs text-muted-foreground">
+          {t.status === "approved" ? "Door" : "Afgewezen door"} {t.approved_by_name}
+          {t.approved_at ? ` · ${formatDate(t.approved_at)}` : ""}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 export function KasboekClient({
   user,
   transactions,
@@ -55,6 +75,7 @@ export function KasboekClient({
   fxRates: FxRates;
 }) {
   const router = useRouter();
+  const formRef = useRef<HTMLFormElement>(null);
   const [filter, setFilter] = useState<"all" | "pending" | "approved">("all");
   const [loading, setLoading] = useState(false);
   const [currency, setCurrency] = useState<AppCurrency>("USD");
@@ -63,6 +84,7 @@ export function KasboekClient({
   const [direction, setDirection] = useState<"in" | "uit">("uit");
   const [funding, setFunding] = useState<"kas" | "voorgeschoten">("kas");
   const [receiptName, setReceiptName] = useState<string>("");
+  const [showTips, setShowTips] = useState(false);
 
   const rows = useMemo(() => {
     if (filter === "all") return transactions;
@@ -152,27 +174,50 @@ export function KasboekClient({
     router.refresh();
   }
 
+  function scrollToForm() {
+    formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
   return (
     <div className="space-y-8">
-      <form onSubmit={submit} className="space-y-3 rounded-2xl border bg-card/90 p-5 shadow-sm">
-        <h2 className="font-heading text-lg font-semibold">Transactie invoeren</h2>
-        <Hint>
-          Iedereen mag indienen. Voeg altijd een factuur of bon toe (PDF of foto).
-          iPhone-foto’s (HEIC) worden automatisch omgezet en verkleind naar JPG.
-          Goedkeuren kan alleen door een andere admin — niet door de boeker zelf.
-          EUR en Córdobas (NIO) worden bij indienen omgerekend met de live
-          marktkoers naar USD voor de boekhouding.
-          Zonder admin-vinkje blijft de regel op “te keuren” tot een admin hem goedkeurt.
-        </Hint>
-        <div className="grid gap-3 md:grid-cols-3">
+      <form
+        ref={formRef}
+        id="kasboek-boeking"
+        onSubmit={submit}
+        className="space-y-4 rounded-2xl border bg-card/90 p-4 shadow-sm sm:p-5"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <h2 className="font-heading text-lg font-semibold">Nieuwe boeking</h2>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="md:hidden"
+            onClick={() => setShowTips((v) => !v)}
+          >
+            {showTips ? "Tips verbergen" : "Tips"}
+          </Button>
+        </div>
+
+        <div className={showTips ? "block" : "hidden md:block"}>
+          <Hint>
+            Voeg altijd een factuur of bon toe (PDF of foto; iPhone HEIC wordt
+            omgezet). Goedkeuren doet een andere admin. EUR/NIO → USD via live
+            koers.
+          </Hint>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3">
           <div className="space-y-2">
             <Label>Bedrag</Label>
             <Input
               name="amount"
               type="number"
+              inputMode="decimal"
               step="0.01"
               min="0"
               required
+              className="h-11 text-base md:h-8"
               value={amountDraft}
               onChange={(e) => setAmountDraft(e.target.value)}
             />
@@ -183,7 +228,7 @@ export function KasboekClient({
               value={currency}
               onValueChange={(v) => setCurrency(v as AppCurrency)}
             >
-              <SelectTrigger>
+              <SelectTrigger className="h-11 md:h-8">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -196,7 +241,7 @@ export function KasboekClient({
             </Select>
             {currency === "NIO" ? (
               <p className="text-xs text-muted-foreground">
-                Live koers: C${" "}
+                Live: C${" "}
                 {fxRates.nioPerUsd.toLocaleString("nl-NL", {
                   maximumFractionDigits: 4,
                 })}{" "}
@@ -205,7 +250,7 @@ export function KasboekClient({
               </p>
             ) : currency === "EUR" ? (
               <p className="text-xs text-muted-foreground">
-                Live koers: €1 = $
+                Live: €1 = $
                 {fxRates.eurUsd.toLocaleString("nl-NL", {
                   maximumFractionDigits: 4,
                 })}
@@ -223,6 +268,7 @@ export function KasboekClient({
             <Input
               name="transaction_date"
               type="date"
+              className="h-11 text-base md:h-8"
               defaultValue={new Date().toISOString().slice(0, 10)}
               required
             />
@@ -230,7 +276,7 @@ export function KasboekClient({
           <div className="space-y-2">
             <Label>Categorie</Label>
             <Select value={category} onValueChange={setCategory}>
-              <SelectTrigger>
+              <SelectTrigger className="h-11 md:h-8">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -245,7 +291,7 @@ export function KasboekClient({
           <div className="space-y-2">
             <Label>Richting</Label>
             <Select value={direction} onValueChange={(v) => setDirection(v as "in" | "uit")}>
-              <SelectTrigger>
+              <SelectTrigger className="h-11 md:h-8">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -260,7 +306,7 @@ export function KasboekClient({
               value={funding}
               onValueChange={(v) => setFunding(v as "kas" | "voorgeschoten")}
             >
-              <SelectTrigger>
+              <SelectTrigger className="h-11 md:h-8">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -270,17 +316,28 @@ export function KasboekClient({
             </Select>
           </div>
         </div>
-        <div className="grid gap-3 md:grid-cols-2">
+
+        <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-2">
             <Label>Betaald door</Label>
-            <Input name="paid_by_name" defaultValue={user.name} />
+            <Input
+              name="paid_by_name"
+              defaultValue={user.name}
+              className="h-11 text-base md:h-8"
+            />
           </div>
           <div className="space-y-2">
             <Label>Omschrijving</Label>
-            <Textarea name="description" rows={2} placeholder="Kort wat / waarom" />
+            <Textarea
+              name="description"
+              rows={2}
+              placeholder="Kort wat / waarom"
+              className="min-h-11 text-base md:text-sm"
+            />
           </div>
         </div>
-        <div className="space-y-2">
+
+        <div className="space-y-2 rounded-xl border border-dashed border-[var(--canopy)]/35 bg-[var(--canopy)]/5 p-3">
           <Label htmlFor="receipt">Factuur / bon (verplicht)</Label>
           <Input
             id="receipt"
@@ -288,127 +345,201 @@ export function KasboekClient({
             type="file"
             accept="application/pdf,image/jpeg,image/png,image/webp,image/heic,image/heif,.pdf,.jpg,.jpeg,.png,.webp,.heic,.heif"
             required
+            className="h-auto min-h-11 py-2 file:mr-3 file:rounded-md file:border-0 file:bg-[var(--canopy)] file:px-3 file:py-2 file:text-sm file:font-medium file:text-white"
             onChange={(e) => setReceiptName(e.target.files?.[0]?.name ?? "")}
           />
           <p className="text-xs text-muted-foreground">
-            PDF of foto (ook HEIC). Foto’s worden verkleind naar JPG vóór upload.
+            Op telefoon: kies foto of maak er één. PDF mag ook.
             {receiptName ? ` · gekozen: ${receiptName}` : ""}
           </p>
         </div>
-        <Button type="submit" disabled={loading}>
-          {loading ? "Bezig…" : "Indienen"}
-        </Button>
+
+        <div className="sticky bottom-[4.75rem] z-20 -mx-1 border-t border-border/60 bg-card/95 p-3 backdrop-blur md:static md:mx-0 md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none">
+          <Button
+            type="submit"
+            disabled={loading}
+            className="h-12 w-full text-base md:h-9 md:w-auto md:text-sm"
+          >
+            {loading ? "Bezig…" : "Boeking indienen"}
+          </Button>
+        </div>
       </form>
 
-      <section className="rounded-2xl border bg-card/90 p-5 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <section className="rounded-2xl border bg-card/90 p-4 shadow-sm sm:p-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <h2 className="font-heading text-lg font-semibold">Kasboek</h2>
-          <div className="flex gap-2">
+          <div className="grid grid-cols-3 gap-2 sm:flex">
             {(["all", "pending", "approved"] as const).map((f) => (
               <Button
                 key={f}
                 size="sm"
+                className="h-10 sm:h-7"
                 variant={filter === f ? "default" : "outline"}
                 onClick={() => setFilter(f)}
               >
-                {f === "all" ? "Alles" : f === "pending" ? "Te keuren" : "Goedgekeurd"}
+                {f === "all" ? "Alles" : f === "pending" ? "Te keuren" : "OK"}
               </Button>
             ))}
           </div>
         </div>
-        <Table className="mt-4">
-          <TableHeader>
-            <TableRow>
-              <TableHead>Datum</TableHead>
-              <TableHead>Details</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead className="text-right">USD</TableHead>
-              {user.role === "admin" ? <TableHead /> : null}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={5} className="text-muted-foreground">
-                  Geen transacties in deze filter.
-                </TableCell>
-              </TableRow>
-            ) : (
-              rows.map((t) => (
-                <TableRow key={t.id}>
-                  <TableCell>{formatDate(t.transaction_date)}</TableCell>
-                  <TableCell>
+
+        {/* Mobile cards */}
+        <div className="mt-4 space-y-3 md:hidden">
+          {rows.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Geen transacties in deze filter.</p>
+          ) : (
+            rows.map((t) => (
+              <article key={t.id} className="rounded-xl border bg-background/70 p-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
                     <p className="font-medium">
                       {t.direction === "in" ? "+" : "−"} {t.category}
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      {t.description || "—"} · {t.funding} · {t.paid_by_name}
-                      {t.currency !== "USD"
-                        ? ` · bon ${money(t.amount, t.currency)}`
-                        : ""}
+                      {formatDate(t.transaction_date)}
                     </p>
-                    {hasReceipt(t) ? (
-                      <a
-                        href={`/api/transactions/${t.id}/receipt`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="mt-1 inline-block text-xs font-medium text-[var(--canopy)] underline-offset-2 hover:underline"
-                      >
-                        Bewijs: {t.receipt_name || "bijlage openen"}
-                      </a>
+                  </div>
+                  <p className="text-right font-semibold">{money(t.amount_usd)}</p>
+                </div>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  {t.description || "—"} · {t.funding} · {t.paid_by_name}
+                  {t.currency !== "USD" ? ` · bon ${money(t.amount, t.currency)}` : ""}
+                </p>
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                  <StatusBadge t={t} />
+                  {hasReceipt(t) ? (
+                    <a
+                      href={`/api/transactions/${t.id}/receipt`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-xs font-medium text-[var(--canopy)] underline-offset-2 hover:underline"
+                    >
+                      Bewijs openen
+                    </a>
+                  ) : (
+                    <span className="text-xs text-muted-foreground">Geen bijlage</span>
+                  )}
+                </div>
+                {user.role === "admin" && t.status === "pending" ? (
+                  <div className="mt-3 flex gap-2">
+                    {t.created_by !== user.id ? (
+                      <>
+                        <Button
+                          className="h-11 flex-1"
+                          onClick={() => review(t.id, "approved")}
+                        >
+                          Goedkeuren
+                        </Button>
+                        <Button
+                          className="h-11 flex-1"
+                          variant="outline"
+                          onClick={() => review(t.id, "rejected")}
+                        >
+                          Afwijzen
+                        </Button>
+                      </>
                     ) : (
-                      <p className="mt-1 text-xs text-muted-foreground">Geen bijlage</p>
+                      <p className="text-xs text-muted-foreground">
+                        Wacht op andere admin
+                      </p>
                     )}
+                  </div>
+                ) : null}
+              </article>
+            ))
+          )}
+        </div>
+
+        {/* Desktop table */}
+        <div className="mt-4 hidden md:block">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Datum</TableHead>
+                <TableHead>Details</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead className="text-right">USD</TableHead>
+                {user.role === "admin" ? <TableHead /> : null}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={5} className="text-muted-foreground">
+                    Geen transacties in deze filter.
                   </TableCell>
-                  <TableCell>
-                    <div className="space-y-1">
-                      {t.status === "approved" ? (
-                        <Badge className="bg-[var(--canopy)] text-white">Goedgekeurd</Badge>
-                      ) : t.status === "pending" ? (
-                        <Badge className="bg-[#c9844c] text-white">Te keuren</Badge>
-                      ) : (
-                        <Badge variant="outline">Afgewezen</Badge>
-                      )}
-                      {t.status !== "pending" && t.approved_by_name ? (
-                        <p className="text-xs text-muted-foreground">
-                          {t.status === "approved" ? "Door" : "Afgewezen door"}{" "}
-                          {t.approved_by_name}
-                          {t.approved_at ? ` · ${formatDate(t.approved_at)}` : ""}
-                        </p>
-                      ) : null}
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-right font-medium">
-                    {money(t.amount_usd)}
-                  </TableCell>
-                  {user.role === "admin" ? (
-                    <TableCell className="text-right">
-                      {t.status === "pending" && t.created_by !== user.id ? (
-                        <div className="flex justify-end gap-2">
-                          <Button size="sm" onClick={() => review(t.id, "approved")}>
-                            Goed
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => review(t.id, "rejected")}
-                          >
-                            Af
-                          </Button>
-                        </div>
-                      ) : t.status === "pending" && t.created_by === user.id ? (
-                        <p className="text-xs text-muted-foreground">
-                          Wacht op andere admin
-                        </p>
-                      ) : null}
-                    </TableCell>
-                  ) : null}
                 </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
+              ) : (
+                rows.map((t) => (
+                  <TableRow key={t.id}>
+                    <TableCell>{formatDate(t.transaction_date)}</TableCell>
+                    <TableCell>
+                      <p className="font-medium">
+                        {t.direction === "in" ? "+" : "−"} {t.category}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {t.description || "—"} · {t.funding} · {t.paid_by_name}
+                        {t.currency !== "USD"
+                          ? ` · bon ${money(t.amount, t.currency)}`
+                          : ""}
+                      </p>
+                      {hasReceipt(t) ? (
+                        <a
+                          href={`/api/transactions/${t.id}/receipt`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="mt-1 inline-block text-xs font-medium text-[var(--canopy)] underline-offset-2 hover:underline"
+                        >
+                          Bewijs: {t.receipt_name || "bijlage openen"}
+                        </a>
+                      ) : (
+                        <p className="mt-1 text-xs text-muted-foreground">Geen bijlage</p>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      <StatusBadge t={t} />
+                    </TableCell>
+                    <TableCell className="text-right font-medium">
+                      {money(t.amount_usd)}
+                    </TableCell>
+                    {user.role === "admin" ? (
+                      <TableCell className="text-right">
+                        {t.status === "pending" && t.created_by !== user.id ? (
+                          <div className="flex justify-end gap-2">
+                            <Button size="sm" onClick={() => review(t.id, "approved")}>
+                              Goed
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => review(t.id, "rejected")}
+                            >
+                              Af
+                            </Button>
+                          </div>
+                        ) : t.status === "pending" && t.created_by === user.id ? (
+                          <p className="text-xs text-muted-foreground">
+                            Wacht op andere admin
+                          </p>
+                        ) : null}
+                      </TableCell>
+                    ) : null}
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </div>
       </section>
+
+      <button
+        type="button"
+        onClick={scrollToForm}
+        className="fixed bottom-[5.5rem] right-4 z-30 flex size-12 items-center justify-center rounded-full bg-[var(--canopy)] text-xl font-semibold text-white shadow-lg md:hidden"
+        aria-label="Naar nieuwe boeking"
+      >
+        +
+      </button>
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { AppNav } from "@/components/app-nav";
+import { MobileBottomNav } from "@/components/mobile-bottom-nav";
 import { getSessionUser } from "@/lib/auth";
 import { ensureSeeded } from "@/lib/seed";
 
@@ -18,7 +19,10 @@ export default async function AppLayout({
   return (
     <div className="min-h-screen">
       <AppNav user={user} />
-      <main className="mx-auto max-w-6xl px-4 py-6 md:py-8">{children}</main>
+      <main className="mx-auto max-w-6xl px-4 py-6 pb-24 md:py-8 md:pb-8">
+        {children}
+      </main>
+      <MobileBottomNav />
     </div>
   );
 }
