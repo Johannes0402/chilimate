@@ -16,8 +16,8 @@ const OPEN_ITEMS = [
   "Michel: topsamenvatting sheet = $230, Revolut-inregel = $200 → geboekt $200 (Revolut). Corrigeer als $230 klopt.",
   "Tom: open posten zonder bedrag overgeslagen — 'deur rancho Tom' en 'afmaken vloer keuken Tom'.",
   "December-ronde $1500 per unit nog niet geboekt (alleen beleidsnoot in sheet).",
-  "Instap nieuwe mensen 2026: €17.000 / 2 jaar — alleen als note op open plek; target_usd niet stilzwijgend gewijzigd.",
   "Lening Marius voorland €15.000 + aflossing €150/mnd (Tom/Michel/Niels/Ferry) — alleen als beleidsnoot, geen kasboekregel.",
+  "Instap nieuwe mensen: €17.000 / 24 maanden is bevestigd en als target gezet (USD via actuele EUR-koers).",
 ].join("\n");
 
 /** Map sheet person label → investors.display_name fragment */
@@ -152,25 +152,23 @@ try {
     console.log("Edje/Karuna already inactive or missing");
   }
 
-  // 2) Policy notes on open plek
+  // 2) Confirmed entry fee for open unit: €17.000 within 24 months
   const openPlek = investors.find((i) =>
     i.display_name.toLowerCase().includes("nieuwe mensen"),
   );
   if (openPlek) {
-    const marker = `${PREFIX}instap-2026`;
-    if (!openPlek.notes.includes(marker)) {
-      const note = [
-        openPlek.notes?.trim() || "",
-        `${marker}: Instap nieuwe mensen 2026 volgens nicarevolut ≈ €17.000 per huis/koppel (in twee jaar). Target USD nog handmatig bevestigen — niet automatisch aangepast.`,
-      ]
-        .filter(Boolean)
-        .join("\n");
-      await client.query("update investors set notes = $2 where id = $1", [
-        openPlek.id,
-        note.slice(0, 2000),
-      ]);
-      console.log("updated Nieuwe mensen notes");
-    }
+    const fxRow = await client.query(
+      "select value from settings where key = 'fx_eur_usd' limit 1",
+    );
+    const eurUsd = Number(fxRow.rows[0]?.value ?? 1.1);
+    const targetUsd = Math.round(17000 * eurUsd * 100) / 100;
+    const note =
+      "Instap 2026: €17.000 per huis/koppel, te betalen binnen 24 maanden (2 jaar). Target in USD omgerekend met huidige EUR/USD-koers.";
+    await client.query(
+      "update investors set target_usd = $2, notes = $3 where id = $1",
+      [openPlek.id, targetUsd, note.slice(0, 2000)],
+    );
+    console.log("set Nieuwe mensen target_usd", targetUsd, "notes updated");
   }
 
   // Inconsistency flags on Ferry / Michel investor notes
