@@ -1,6 +1,8 @@
 import { PageIntro, Hint } from "@/components/hint";
 import { ContributionForm } from "@/components/contribution-form";
 import { InvestorForm } from "@/components/investor-form";
+import { InvestorsAdmin } from "@/components/investors-admin";
+import { OpenCorrections } from "@/components/open-corrections";
 import { Badge } from "@/components/ui/badge";
 import {
   Table,
@@ -12,11 +14,18 @@ import {
 } from "@/components/ui/table";
 import { getSessionUser } from "@/lib/auth";
 import { money, num } from "@/lib/format";
-import { listInvestors } from "@/lib/queries";
+import { getSetting, listInvestors } from "@/lib/queries";
 
 export default async function InvestorsPage() {
   const user = await getSessionUser();
+  const isAdmin = user?.role === "admin";
   const investors = await listInvestors();
+  const allInvestors = isAdmin
+    ? await listInvestors({ includeInactive: true })
+    : investors;
+  const openCorrections = isAdmin
+    ? await getSetting("nicarevolut_open_items")
+    : null;
 
   return (
     <div>
@@ -47,7 +56,9 @@ export default async function InvestorsPage() {
                   <TableCell>
                     <p className="font-medium">{inv.display_name}</p>
                     {inv.notes ? (
-                      <p className="mt-1 max-w-xs text-xs text-muted-foreground">{inv.notes}</p>
+                      <p className="mt-1 max-w-xs text-xs text-muted-foreground whitespace-pre-wrap">
+                        {inv.notes}
+                      </p>
                     ) : null}
                   </TableCell>
                   <TableCell>{money(target)}</TableCell>
@@ -71,15 +82,19 @@ export default async function InvestorsPage() {
         </Table>
       </div>
 
-      {user?.role === "admin" ? (
-        <div className="mt-8 grid gap-6 lg:grid-cols-2">
-          <InvestorForm />
-          <ContributionForm
-            investors={investors.map((i) => ({
-              id: i.id,
-              display_name: i.display_name,
-            }))}
-          />
+      {isAdmin ? (
+        <div className="mt-8 space-y-6">
+          <OpenCorrections items={openCorrections} />
+          <InvestorsAdmin investors={allInvestors} />
+          <div className="grid gap-6 lg:grid-cols-2">
+            <InvestorForm />
+            <ContributionForm
+              investors={investors.map((i) => ({
+                id: i.id,
+                display_name: i.display_name,
+              }))}
+            />
+          </div>
         </div>
       ) : (
         <div className="mt-6">

@@ -33,6 +33,14 @@ Open [http://127.0.0.1:3457](http://127.0.0.1:3457).
 
 De broncode bevat geen persoons- of investeerderdata; vul cijfers in via Beheer. Bestaande database-inhoud blijft onaangeroerd.
 
+### nicarevolut-import (eenmalig / herhaalbaar)
+
+```bash
+DATABASE_URL="postgres://..." node scripts/import-nicarevolut.mjs
+```
+
+Het script is idempotent (`nicarevolut:`-prefix) en schrijft open inconsistenties naar setting `nicarevolut_open_items` (zichtbaar voor admins op Investeerders).
+
 ## Productie (git → Vercel)
 
 Deploy via GitHub/`main` naar Vercel (`chilimate.com` / `www.chilimate.com`). Zet in Vercel Environment Variables:

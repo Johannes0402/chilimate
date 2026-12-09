@@ -35,15 +35,26 @@ export async function getCommunityName() {
   return rows[0]?.value ?? "Chilamate";
 }
 
-export async function listInvestors() {
+export async function getSetting(key: string) {
   await readyDb();
+  const rows = await sql<{ value: string }>(
+    "select value from settings where key = $1 limit 1",
+    [key],
+  );
+  return rows[0]?.value ?? null;
+}
+
+export async function listInvestors(options?: { includeInactive?: boolean }) {
+  await readyDb();
+  const includeInactive = options?.includeInactive === true;
   return sql<Investor & { contributed_usd: string }>(
     `select i.*, coalesce(sum(c.amount_usd), 0)::text as contributed_usd
      from investors i
      left join contributions c on c.investor_id = i.id
-     where i.active = true
+     where ($1::boolean or i.active = true)
      group by i.id
-     order by i.sort_order, i.display_name`,
+     order by i.active desc, i.sort_order, i.display_name`,
+    [includeInactive],
   );
 }
 
