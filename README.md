@@ -9,6 +9,7 @@ Webportaal voor de Chilamate / New Earth community op Ometepe: gedeeld overzicht
 - **Jaarbijdrage** — vanaf 2027: **€2.500 / jaar** per investeerder (of **/12** maandelijks; USD via live koers)
 - **Kasboek** — leden dienen in, admins keuren goed
 - **Begroting** en **vergaderingen** met actiepunten
+- **Kompas** — gedeelde community-afspraken (toevoegen/aanpassen door admin)
 - **Gebruikersbeheer** (alleen admin)
 
 ## Lokaal starten

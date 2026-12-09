@@ -140,3 +140,14 @@ export type DueStatus = {
   months_covered: number;
   status: "betaald" | "deels" | "due";
 };
+
+export type CommunityAgreement = {
+  id: string;
+  title: string;
+  body: string;
+  sort_order: number;
+  active: boolean;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+};

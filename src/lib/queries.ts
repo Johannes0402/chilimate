@@ -5,6 +5,7 @@ import type {
   ActionItem,
   AppUser,
   BudgetItem,
+  CommunityAgreement,
   CommunityDuePayment,
   Contribution,
   DueStatus,
@@ -290,4 +291,16 @@ export async function communityDueStatus(year: number): Promise<DueStatus[]> {
         status,
       };
     });
+}
+
+export async function listAgreements(options?: { includeInactive?: boolean }) {
+  await readyDb();
+  const includeInactive = options?.includeInactive === true;
+  return sql<CommunityAgreement>(
+    `select id, title, body, sort_order, active, created_by, created_at, updated_at
+     from community_agreements
+     where ($1::boolean or active = true)
+     order by sort_order, title`,
+    [includeInactive],
+  );
 }

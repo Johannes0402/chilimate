@@ -22,6 +22,7 @@ const links = [
   { href: "/community-bijdrage", label: "Jaarbijdrage" },
   { href: "/kasboek", label: "Kasboek" },
   { href: "/begroting", label: "Begroting" },
+  { href: "/kompas", label: "Kompas" },
   { href: "/vergaderingen", label: "Vergaderingen" },
 ];
 
