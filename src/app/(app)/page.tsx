@@ -88,7 +88,7 @@ export default async function DashboardPage() {
             </p>
             <Hint>
               Dit is apart van de eenmalige/kapitaalinleg. Groen = volledig
-              bij, oranje = deels, rood/due = nog niets of restopen.
+              bij, oranje = deels, rood/due = nog niets of rest-open.
             </Hint>
           </div>
           <Button asChild variant="outline">

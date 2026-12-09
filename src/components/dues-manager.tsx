@@ -141,7 +141,7 @@ export function DuesManager({
         <h2 className="font-heading text-xl font-semibold">Status per investeerder</h2>
         <Hint>
           Balk toont voortgang richting {money(annualDueEur, "EUR")}. “Due” = nog niets of
-          restopen voor dit kalenderjaar.
+          rest-open voor dit kalenderjaar.
         </Hint>
         <Table className="mt-4">
           <TableHeader>
