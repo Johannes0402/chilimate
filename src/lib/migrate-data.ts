@@ -151,9 +151,9 @@ export async function importDataDump(dump: DataDump): Promise<{
       for (const row of rows) {
         await sql(
           `insert into investors (
-             id, display_name, target_usd, notes, active, sort_order, created_at
+             id, display_name, target_usd, notes, active, sort_order, created_at, target_eur
            ) values ($1,$2,$3,$4,coalesce($5::boolean,true),coalesce($6::int,0),
-                     coalesce($7::timestamptz, now()))
+                     coalesce($7::timestamptz, now()), $8)
            on conflict (id) do nothing`,
           [
             row.id,
@@ -163,6 +163,7 @@ export async function importDataDump(dump: DataDump): Promise<{
             row.active ?? true,
             row.sort_order ?? 0,
             row.created_at ?? null,
+            row.target_eur ?? null,
           ],
         );
       }
@@ -299,15 +300,16 @@ export async function importDataDump(dump: DataDump): Promise<{
       for (const row of rows) {
         await sql(
           `insert into community_dues (
-             id, investor_id, year, amount_usd, paid_on, period_label, note, created_by, created_at
-           ) values ($1,$2,$3,$4,$5,coalesce($6,'jaar'),coalesce($7,''),$8,
-                     coalesce($9::timestamptz, now()))
+             id, investor_id, year, amount_usd, amount_eur, paid_on, period_label, note, created_by, created_at
+           ) values ($1,$2,$3,$4,$5,$6,coalesce($7,'jaar'),coalesce($8,''),$9,
+                     coalesce($10::timestamptz, now()))
            on conflict (id) do nothing`,
           [
             row.id,
             row.investor_id,
             row.year,
             row.amount_usd,
+            row.amount_eur ?? null,
             row.paid_on,
             row.period_label ?? "jaar",
             row.note ?? "",

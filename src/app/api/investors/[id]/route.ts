@@ -20,6 +20,7 @@ export async function PATCH(request: Request, context: Ctx) {
       notes?: string;
       display_name?: string;
       target_usd?: number;
+      target_eur?: number | null;
     };
     try {
       body = await readJsonLimited(request, 16_384);
@@ -60,6 +61,17 @@ export async function PATCH(request: Request, context: Ctx) {
       await sql(`update investors set target_usd = $2 where id = $1`, [
         id,
         body.target_usd,
+      ]);
+    }
+    if (body.target_eur === null) {
+      await sql(`update investors set target_eur = null where id = $1`, [id]);
+    } else if (typeof body.target_eur === "number" && Number.isFinite(body.target_eur)) {
+      if (body.target_eur < 0 || body.target_eur > 1_000_000_000) {
+        return NextResponse.json({ error: "Ongeldige EUR-target." }, { status: 400 });
+      }
+      await sql(`update investors set target_eur = $2 where id = $1`, [
+        id,
+        body.target_eur,
       ]);
     }
 

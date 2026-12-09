@@ -1,6 +1,7 @@
 import { PageIntro } from "@/components/hint";
 import { DuesManager } from "@/components/dues-manager";
 import { getSessionUser } from "@/lib/auth";
+import { money } from "@/lib/format";
 import {
   communityDueStatus,
   getCommunityDueSettings,
@@ -25,15 +26,18 @@ export default async function CommunityDuesPage({
     <div>
       <PageIntro
         title={`Jaarbijdrage ${year}`}
-        description={`Vanaf 1 januari ${settings.startYear} legt elke investeerder ${settings.annualDueUsd.toLocaleString("nl-NL", { style: "currency", currency: "USD" })} per jaar in voor community-kosten — of maandelijks ${ (settings.annualDueUsd / 12).toLocaleString("nl-NL", { style: "currency", currency: "USD" })}.`}
-        hint="Dit staat los van de (kapitaal)inleg voor land/bouw. Hier zie je wie bij is en wie nog due is."
+        description={`Vanaf 1 januari ${settings.startYear} legt elke investeerder ${money(settings.annualDueEur, "EUR")} per jaar in voor community-kosten — of maandelijks ${money(settings.annualDueEur / 12, "EUR")} (≈ ${money(settings.annualDueUsd)} / ≈ ${money(settings.annualDueUsd / 12)} live USD).`}
+        hint="Dit staat los van de (kapitaal)inleg voor land/bouw. Hier zie je wie bij is en wie nog due is. EUR is leidend; USD volgt de live koers."
       />
       {user ? (
         <DuesManager
           user={user}
           year={year}
+          annualDueEur={settings.annualDueEur}
+          monthlyDueEur={settings.annualDueEur / 12}
           annualDueUsd={settings.annualDueUsd}
           monthlyDueUsd={settings.annualDueUsd / 12}
+          fx={settings.fx}
           status={status}
           investors={investors
             .filter((i) => !i.display_name.toLowerCase().includes("open plek"))

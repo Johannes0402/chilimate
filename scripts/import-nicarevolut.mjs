@@ -152,23 +152,18 @@ try {
     console.log("Edje/Karuna already inactive or missing");
   }
 
-  // 2) Confirmed entry fee for open unit: €17.000 within 24 months
+  // 2) Confirmed entry fee for open unit: €17.000 within 24 months (USD via live FX in app)
   const openPlek = investors.find((i) =>
     i.display_name.toLowerCase().includes("nieuwe mensen"),
   );
   if (openPlek) {
-    const fxRow = await client.query(
-      "select value from settings where key = 'fx_eur_usd' limit 1",
-    );
-    const eurUsd = Number(fxRow.rows[0]?.value ?? 1.1);
-    const targetUsd = Math.round(17000 * eurUsd * 100) / 100;
     const note =
-      "Instap 2026: €17.000 per huis/koppel, te betalen binnen 24 maanden (2 jaar). Target in USD omgerekend met huidige EUR/USD-koers.";
+      "Instap 2026: €17.000 per huis/koppel, te betalen binnen 24 maanden (2 jaar). Target USD volgt live EUR/USD-koers.";
     await client.query(
-      "update investors set target_usd = $2, notes = $3 where id = $1",
-      [openPlek.id, targetUsd, note.slice(0, 2000)],
+      "update investors set target_eur = 17000, notes = $2 where id = $1",
+      [openPlek.id, note.slice(0, 2000)],
     );
-    console.log("set Nieuwe mensen target_usd", targetUsd, "notes updated");
+    console.log("set Nieuwe mensen target_eur=17000");
   }
 
   // Inconsistency flags on Ferry / Michel investor notes

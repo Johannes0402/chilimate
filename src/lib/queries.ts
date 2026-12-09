@@ -1,4 +1,5 @@
 import { sql } from "./db";
+import { toUsd } from "./format";
 import { ensureSeeded } from "./seed";
 import type {
   ActionItem,
@@ -47,7 +48,8 @@ export async function getSetting(key: string) {
 export async function listInvestors(options?: { includeInactive?: boolean }) {
   await readyDb();
   const includeInactive = options?.includeInactive === true;
-  return sql<Investor & { contributed_usd: string }>(
+  const rates = await getFxRates();
+  const rows = await sql<Investor & { contributed_usd: string }>(
     `select i.*, coalesce(sum(c.amount_usd), 0)::text as contributed_usd
      from investors i
      left join contributions c on c.investor_id = i.id
@@ -56,6 +58,13 @@ export async function listInvestors(options?: { includeInactive?: boolean }) {
      order by i.active desc, i.sort_order, i.display_name`,
     [includeInactive],
   );
+  // EUR targets (e.g. open unit €17.000) always reflect the live FX rate.
+  return rows.map((inv) => {
+    const targetEur = inv.target_eur != null ? Number(inv.target_eur) : NaN;
+    if (!Number.isFinite(targetEur) || targetEur <= 0) return inv;
+    const liveUsd = toUsd(targetEur, "EUR", rates);
+    return { ...inv, target_usd: liveUsd.toFixed(2) };
+  });
 }
 
 export async function listContributions(investorId?: string) {
@@ -206,14 +215,25 @@ export async function spendingByCategory() {
 
 export async function getCommunityDueSettings() {
   await readyDb();
-  const rows = await sql<{ key: string; value: string }>(
-    `select key, value from settings
-     where key in ('annual_community_due_usd', 'community_dues_start_year')`,
-  );
+  const [rows, rates] = await Promise.all([
+    sql<{ key: string; value: string }>(
+      `select key, value from settings
+       where key in (
+         'annual_community_due_eur',
+         'annual_community_due_usd',
+         'community_dues_start_year'
+       )`,
+    ),
+    getFxRates(),
+  ]);
   const map = Object.fromEntries(rows.map((r) => [r.key, r.value]));
+  const annualDueEur = Number(map.annual_community_due_eur ?? 2500);
+  const annualDueUsd = toUsd(annualDueEur, "EUR", rates);
   return {
-    annualDueUsd: Number(map.annual_community_due_usd ?? 2500),
+    annualDueEur,
+    annualDueUsd,
     startYear: Number(map.community_dues_start_year ?? 2027),
+    fx: rates,
   };
 }
 
@@ -226,32 +246,46 @@ export async function listCommunityDues(year: number) {
 }
 
 export async function communityDueStatus(year: number): Promise<DueStatus[]> {
-  const { annualDueUsd, startYear } = await getCommunityDueSettings();
+  const { annualDueEur, annualDueUsd, startYear, fx } =
+    await getCommunityDueSettings();
   if (year < startYear) return [];
 
   const investors = await listInvestors();
   const payments = await listCommunityDues(year);
-  const monthly = annualDueUsd / 12;
+  const monthlyEur = annualDueEur / 12;
+  const monthlyUsd = annualDueUsd / 12;
+  const eurUsd = fx.eurUsd > 0 ? fx.eurUsd : 1.1;
 
   return investors
     .filter((inv) => !inv.display_name.toLowerCase().includes("open plek"))
     .map((inv) => {
-      const paid = payments
+      const paidEur = payments
         .filter((p) => p.investor_id === inv.id)
-        .reduce((sum, p) => sum + Number(p.amount_usd), 0);
-      const remaining = Math.max(0, annualDueUsd - paid);
-      const monthsCovered = monthly > 0 ? Math.min(12, paid / monthly) : 0;
+        .reduce((sum, p) => {
+          if (p.amount_eur != null && p.amount_eur !== "") {
+            return sum + Number(p.amount_eur);
+          }
+          // Legacy USD-only rows: reverse at current FX for status.
+          return sum + Number(p.amount_usd) / eurUsd;
+        }, 0);
+      const remainingEur = Math.max(0, annualDueEur - paidEur);
+      const monthsCovered =
+        monthlyEur > 0 ? Math.min(12, paidEur / monthlyEur) : 0;
       let status: DueStatus["status"] = "due";
-      if (remaining <= 0.009) status = "betaald";
-      else if (paid > 0) status = "deels";
+      if (remainingEur <= 0.009) status = "betaald";
+      else if (paidEur > 0) status = "deels";
       return {
         investor_id: inv.id,
         display_name: inv.display_name,
         year,
+        annual_due_eur: annualDueEur,
+        monthly_due_eur: monthlyEur,
+        paid_eur: paidEur,
+        remaining_eur: remainingEur,
         annual_due: annualDueUsd,
-        monthly_due: monthly,
-        paid_usd: paid,
-        remaining_usd: remaining,
+        monthly_due: monthlyUsd,
+        paid_usd: toUsd(paidEur, "EUR", fx),
+        remaining_usd: toUsd(remainingEur, "EUR", fx),
         months_covered: monthsCovered,
         status,
       };

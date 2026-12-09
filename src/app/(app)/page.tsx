@@ -82,8 +82,9 @@ export default async function DashboardPage() {
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
               Vanaf 1 januari {dueSettings.startYear}:{" "}
-              {money(dueSettings.annualDueUsd)} per investeerder per jaar
-              (of {money(dueSettings.annualDueUsd / 12)} / maand).
+              {money(dueSettings.annualDueEur, "EUR")} per investeerder per jaar
+              (of {money(dueSettings.annualDueEur / 12, "EUR")} / maand; ≈{" "}
+              {money(dueSettings.annualDueUsd)} live USD).
             </p>
             <Hint>
               Dit is apart van de eenmalige/kapitaalinleg. Groen = volledig
@@ -109,7 +110,7 @@ export default async function DashboardPage() {
               <div>
                 <p className="text-sm font-medium">{d.display_name}</p>
                 <p className="text-xs text-muted-foreground">
-                  {money(d.paid_usd)} / {money(d.annual_due)}
+                  {money(d.paid_eur, "EUR")} / {money(d.annual_due_eur, "EUR")}
                 </p>
               </div>
               <DueStatusBadge status={d.status} />

@@ -11,6 +11,8 @@ export type Investor = {
   id: string;
   display_name: string;
   target_usd: string;
+  /** When set, target_usd is derived live from this EUR amount × current FX. */
+  target_eur: string | null;
   notes: string;
   active: boolean;
   sort_order: number;
@@ -114,6 +116,7 @@ export type CommunityDuePayment = {
   investor_id: string;
   year: number;
   amount_usd: string;
+  amount_eur: string | null;
   paid_on: string;
   period_label: string;
   note: string;
@@ -124,6 +127,12 @@ export type DueStatus = {
   investor_id: string;
   display_name: string;
   year: number;
+  /** Canonical annual due in EUR */
+  annual_due_eur: number;
+  monthly_due_eur: number;
+  paid_eur: number;
+  remaining_eur: number;
+  /** Live USD equivalents (EUR × current FX) for display */
   annual_due: number;
   monthly_due: number;
   paid_usd: number;

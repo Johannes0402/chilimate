@@ -24,7 +24,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { money } from "@/lib/format";
+import { money, type FxRates } from "@/lib/format";
 import type { DueStatus, SessionUser } from "@/lib/types";
 
 const MONTHS = [
@@ -32,18 +32,31 @@ const MONTHS = [
   "jul", "aug", "sep", "okt", "nov", "dec",
 ];
 
+function eurUsdHint(annualDueEur: number, annualDueUsd: number, fx: FxRates) {
+  const src = fx.source === "live" ? "live koers" : "laatste bekende koers";
+  return `${money(annualDueEur, "EUR")} ≈ ${money(annualDueUsd)} (${src}${
+    fx.asOf ? `, ${new Date(fx.asOf).toLocaleString("nl-NL")}` : ""
+  })`;
+}
+
 export function DuesManager({
   user,
   year,
+  annualDueEur,
+  monthlyDueEur,
   annualDueUsd,
   monthlyDueUsd,
+  fx,
   status,
   investors,
 }: {
   user: SessionUser;
   year: number;
+  annualDueEur: number;
+  monthlyDueEur: number;
   annualDueUsd: number;
   monthlyDueUsd: number;
+  fx: FxRates;
   status: DueStatus[];
   investors: Array<{ id: string; display_name: string }>;
 }) {
@@ -52,12 +65,14 @@ export function DuesManager({
   const [investorId, setInvestorId] = useState(investors[0]?.id ?? "");
   const [mode, setMode] = useState<"month" | "year" | "custom">("month");
   const [month, setMonth] = useState("jan");
-  const [amount, setAmount] = useState(String(Math.round((annualDueUsd / 12) * 100) / 100));
+  const [amount, setAmount] = useState(
+    String(Math.round((annualDueEur / 12) * 100) / 100),
+  );
   const [paidOn, setPaidOn] = useState(`${year}-01-01`);
 
   const totals = useMemo(() => {
-    const paid = status.reduce((s, d) => s + d.paid_usd, 0);
-    const due = status.reduce((s, d) => s + d.remaining_usd, 0);
+    const paid = status.reduce((s, d) => s + d.paid_eur, 0);
+    const due = status.reduce((s, d) => s + d.remaining_eur, 0);
     return { paid, due };
   }, [status]);
 
@@ -72,7 +87,7 @@ export function DuesManager({
         investor_id: investorId,
         year,
         mode,
-        amount_usd: mode === "custom" ? Number(amount) : undefined,
+        amount_eur: mode === "custom" ? Number(amount) : undefined,
         period_label: mode === "month" ? month : mode === "year" ? "jaar" : "custom",
         paid_on: paidOn,
       }),
@@ -96,28 +111,37 @@ export function DuesManager({
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="rounded-2xl border bg-card p-4">
           <p className="text-xs uppercase tracking-wide text-muted-foreground">Jaardoel / persoon</p>
-          <p className="font-heading mt-1 text-2xl font-semibold">{money(annualDueUsd)}</p>
-          <Hint>Of {money(monthlyDueUsd)} per maand (jaar / 12).</Hint>
+          <p className="font-heading mt-1 text-2xl font-semibold">
+            {money(annualDueEur, "EUR")}
+          </p>
+          <Hint>
+            Of {money(monthlyDueEur, "EUR")} per maand. Live USD: ≈ {money(annualDueUsd)} /
+            ≈ {money(monthlyDueUsd)}.
+          </Hint>
         </div>
         <div className="rounded-2xl border bg-card p-4">
           <p className="text-xs uppercase tracking-wide text-muted-foreground">Ontvangen {year}</p>
           <p className="font-heading mt-1 text-2xl font-semibold text-[var(--canopy)]">
-            {money(totals.paid)}
+            {money(totals.paid, "EUR")}
           </p>
         </div>
         <div className="rounded-2xl border bg-card p-4">
           <p className="text-xs uppercase tracking-wide text-muted-foreground">Nog due {year}</p>
           <p className="font-heading mt-1 text-2xl font-semibold text-[#b42318]">
-            {money(totals.due)}
+            {money(totals.due, "EUR")}
           </p>
         </div>
       </div>
+      <p className="text-xs text-muted-foreground">
+        {eurUsdHint(annualDueEur, annualDueUsd, fx)}. USD-equivalenten worden bij elke
+        pagina-load herberekend.
+      </p>
 
       <section className="rounded-2xl border bg-card/90 p-5 shadow-sm">
         <h2 className="font-heading text-xl font-semibold">Status per investeerder</h2>
         <Hint>
-          Balk toont voortgang richting {money(annualDueUsd)}. “Due” = nog niets of restopen
-          voor dit kalenderjaar.
+          Balk toont voortgang richting {money(annualDueEur, "EUR")}. “Due” = nog niets of
+          restopen voor dit kalenderjaar.
         </Hint>
         <Table className="mt-4">
           <TableHeader>
@@ -131,7 +155,7 @@ export function DuesManager({
           </TableHeader>
           <TableBody>
             {status.map((d) => {
-              const pct = Math.min(100, (d.paid_usd / d.annual_due) * 100);
+              const pct = Math.min(100, (d.paid_eur / d.annual_due_eur) * 100);
               return (
                 <TableRow key={d.investor_id}>
                   <TableCell className="font-medium">{d.display_name}</TableCell>
@@ -152,8 +176,18 @@ export function DuesManager({
                       ~{d.months_covered.toFixed(1)} / 12 maanden
                     </p>
                   </TableCell>
-                  <TableCell>{money(d.paid_usd)}</TableCell>
-                  <TableCell>{money(d.remaining_usd)}</TableCell>
+                  <TableCell>
+                    <span>{money(d.paid_eur, "EUR")}</span>
+                    <span className="mt-0.5 block text-xs text-muted-foreground">
+                      ≈ {money(d.paid_usd)}
+                    </span>
+                  </TableCell>
+                  <TableCell>
+                    <span>{money(d.remaining_eur, "EUR")}</span>
+                    <span className="mt-0.5 block text-xs text-muted-foreground">
+                      ≈ {money(d.remaining_usd)}
+                    </span>
+                  </TableCell>
                   <TableCell>
                     <DueStatusBadge status={d.status} />
                   </TableCell>
@@ -168,8 +202,9 @@ export function DuesManager({
         <section className="rounded-2xl border bg-card/90 p-5 shadow-sm">
           <h2 className="font-heading text-xl font-semibold">Betaling registreren</h2>
           <Hint>
-            Kies maandbijdrage (~{money(monthlyDueUsd)}) of hele jaarbijdrage
-            ({money(annualDueUsd)}). Alleen admins kunnen boeken.
+            Kies maandbijdrage (~{money(monthlyDueEur, "EUR")}) of hele jaarbijdrage (
+            {money(annualDueEur, "EUR")}). Alleen admins kunnen boeken; USD wordt live
+            omgerekend bij boeken.
           </Hint>
           <form onSubmit={submit} className="mt-4 grid gap-4 md:grid-cols-2">
             <div className="space-y-2">
@@ -194,8 +229,10 @@ export function DuesManager({
                 onValueChange={(v) => {
                   const m = v as "month" | "year" | "custom";
                   setMode(m);
-                  if (m === "month") setAmount(String(Math.round(monthlyDueUsd * 100) / 100));
-                  if (m === "year") setAmount(String(annualDueUsd));
+                  if (m === "month") {
+                    setAmount(String(Math.round(monthlyDueEur * 100) / 100));
+                  }
+                  if (m === "year") setAmount(String(annualDueEur));
                 }}
               >
                 <SelectTrigger>
@@ -231,7 +268,7 @@ export function DuesManager({
             </div>
             {mode === "custom" ? (
               <div className="space-y-2">
-                <Label>Bedrag (USD)</Label>
+                <Label>Bedrag (EUR)</Label>
                 <Input
                   type="number"
                   step="0.01"
@@ -244,7 +281,9 @@ export function DuesManager({
               <div className="space-y-2">
                 <Label>Bedrag</Label>
                 <p className="rounded-md border bg-secondary/40 px-3 py-2 text-sm">
-                  {mode === "year" ? money(annualDueUsd) : money(monthlyDueUsd)}
+                  {mode === "year"
+                    ? money(annualDueEur, "EUR")
+                    : money(monthlyDueEur, "EUR")}
                 </p>
               </div>
             )}

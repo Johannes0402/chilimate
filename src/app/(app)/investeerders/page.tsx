@@ -61,7 +61,18 @@ export default async function InvestorsPage() {
                       </p>
                     ) : null}
                   </TableCell>
-                  <TableCell>{money(target)}</TableCell>
+                  <TableCell>
+                    {inv.target_eur != null && Number(inv.target_eur) > 0 ? (
+                      <>
+                        <span>{money(Number(inv.target_eur), "EUR")}</span>
+                        <span className="mt-0.5 block text-xs text-muted-foreground">
+                          ≈ {money(target)} live
+                        </span>
+                      </>
+                    ) : (
+                      money(target)
+                    )}
+                  </TableCell>
                   <TableCell>{money(paid)}</TableCell>
                   <TableCell className={gap > 0 ? "text-[#b42318]" : "text-[var(--canopy)]"}>
                     {money(gap)}

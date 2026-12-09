@@ -6,7 +6,7 @@ Webportaal voor de Chilamate / New Earth community op Ometepe: gedeeld overzicht
 
 - **Dashboard** met kasstand, inleg, openstaande bedragen en hero-foto van Ometepe
 - **Investeerders** — target vs gestort kapitaal
-- **Jaarbijdrage** — vanaf 2027: **$2.500 / jaar** per investeerder (of **/12** maandelijks)
+- **Jaarbijdrage** — vanaf 2027: **€2.500 / jaar** per investeerder (of **/12** maandelijks; USD via live koers)
 - **Kasboek** — leden dienen in, admins keuren goed
 - **Begroting** en **vergaderingen** met actiepunten
 - **Gebruikersbeheer** (alleen admin)
