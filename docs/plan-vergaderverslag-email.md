@@ -39,11 +39,67 @@ Resend stuurt de mail; Chilamate hoeft geen inbox/SMTP te hosten.
 
 Geen DB-migratie nodig voor de basisvariant. Later optioneel: opt-out / voorkeuren in Beheer.
 
+## Resend setup (stap-voor-stap)
+
+Chilamate.com is alleen website-hosting; Resend doet het verzenden. DNS-records voor SPF/DKIM zet je bij wie de DNS van `chilimate.com` beheert (registrar, Cloudflare, Vercel DNS, …).
+
+### Stap 1 — Domein toevoegen in Resend
+
+1. Open [resend.com/domains](https://resend.com/domains)
+2. **Add Domain**
+3. Advies voor Chilamate: subdomein `mail.chilimate.com` (reputatie apart van de website)
+   - Alternatief: root `chilimate.com` als je `…@chilimate.com` wilt zonder subdomein
+4. Kies regio dicht bij ontvangers (bijv. **eu-west-1** / Frankfurt als dat beschikbaar is, anders US)
+5. Bevestig — Resend toont DNS-records (DKIM + SPF, vaak als `TXT` / `MX` / `CNAME`)
+
+### Stap 2 — DNS-records zetten
+
+1. Open het DNS-paneel waar `chilimate.com` nameservers naartoe wijzen
+2. Kopieer **exact** elk record uit Resend (naam, type, waarde)
+3. Let op:
+   - bij Cloudflare: CNAME’s op **DNS only** (grijze wolk), niet proxied
+   - geen trailing dots / typfouten; copy-paste
+4. Wacht 5–15 min (soms tot 72 u)
+5. In Resend: **Verify** / wacht tot status **Verified**
+6. Check optioneel: [dns.email](https://dns.email) (Resend-tool)
+
+### Stap 3 — DMARC (aanbevolen na verify)
+
+Voeg bij DNS toe (als er nog geen `_dmarc` is), bijv.:
+
+```text
+Type: TXT
+Name: _dmarc
+Value: v=DMARC1; p=none; rua=mailto:jouw-admin@voorbeeld.nl
+```
+
+`p=none` = eerst monitoren; later strenger zetten.
+
+### Stap 4 — API-key
+
+1. [resend.com/api-keys](https://resend.com/api-keys) → **Create API Key**
+2. Naam: `chilimate-production`
+3. Permission: **Sending access**
+4. Optioneel: beperk tot het geverifieerde domein
+5. Kopieer de key **één keer** (daarna niet meer zichtbaar) → bewaar veilig voor Vercel
+
+### Stap 5 — From-adres + Vercel secrets (later, bij code)
+
+- From bij subdomein: `vergaderingen@mail.chilimate.com`
+- From bij root: `vergaderingen@chilimate.com`
+- Env: `RESEND_API_KEY`, `EMAIL_FROM`, bestaande `APP_ORIGIN`
+
+### Stap 6 — Testmail (in Resend UI)
+
+Dashboard → **Emails** / Send test naar je eigen inbox. Pas als dat aankomt: app-integratie bouwen.
+
 ## Checklist vóór bouw
 
-- [ ] Resend-account + API-key
-- [ ] Domein `chilimate.com` (of subdomein) geverifieerd in Resend, of tijdelijk test-from
-- [ ] DNS SPF/DKIM gezet waar DNS van chilimate beheerd wordt
+- [ ] Domein toegevoegd in Resend (`mail.chilimate.com` of `chilimate.com`)
+- [ ] DNS SPF/DKIM gezet + status **Verified**
+- [ ] (optioneel) DMARC TXT gezet
+- [ ] API-key `chilimate-production` aangemaakt
+- [ ] Testmail ontvangen
 - [ ] Keuze A of B voor mailinhoud
 - [ ] `RESEND_API_KEY` + `EMAIL_FROM` in Vercel env
 
