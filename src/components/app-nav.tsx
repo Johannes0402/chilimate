@@ -90,7 +90,7 @@ export function AppNav({ user }: { user: SessionUser }) {
           <div className="hidden text-right sm:block">
             <p className="text-sm font-medium leading-none">{user.name}</p>
             <p className="mt-1 text-xs text-muted-foreground">
-              {user.role === "admin" ? "Admin" : "Lid"} · alles zichtbaar
+              {user.role === "admin" ? "Admin · beheer zichtbaar" : "Lid"}
             </p>
           </div>
           <Button variant="ghost" size="icon" onClick={logout} aria-label="Uitloggen">

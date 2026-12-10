@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   BookOpen,
   Compass,
@@ -25,24 +25,30 @@ const primaryItems = [
   { href: "/community-bijdrage", label: "Bijdrage", icon: BookOpen },
 ];
 
-const moreItems = [
+const memberMoreItems = [
   { href: "/investeerders", label: "Investeerders", icon: Users },
   { href: "/begroting", label: "Begroting", icon: BookOpen },
   { href: "/kompas", label: "Kompas", icon: Compass },
   { href: "/vergaderingen", label: "Vergaderingen", icon: BookOpen },
-  { href: "/beheer/gebruikers", label: "Beheer", icon: Users, adminOnly: true },
 ];
+
+const adminMoreItem = {
+  href: "/beheer/gebruikers",
+  label: "Beheer",
+  icon: Users,
+};
 
 /** Compact mobile dock. Hidden from md up — desktop keeps the top nav. */
 export function MobileBottomNav({ isAdmin = false }: { isAdmin?: boolean }) {
   const pathname = usePathname();
   const [moreOpen, setMoreOpen] = useState(false);
 
-  const moreActive = moreItems.some((item) =>
-    item.href === "/"
-      ? pathname === "/"
-      : pathname.startsWith(item.href),
+  const moreItems = useMemo(
+    () => (isAdmin ? [...memberMoreItems, adminMoreItem] : memberMoreItems),
+    [isAdmin],
   );
+
+  const moreActive = moreItems.some((item) => pathname.startsWith(item.href));
 
   return (
     <>
@@ -102,28 +108,26 @@ export function MobileBottomNav({ isAdmin = false }: { isAdmin?: boolean }) {
             <SheetTitle>Meer pagina’s</SheetTitle>
           </SheetHeader>
           <nav className="mt-4 grid gap-1 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
-            {moreItems
-              .filter((item) => !item.adminOnly || isAdmin)
-              .map((item) => {
-                const active = pathname.startsWith(item.href);
-                const Icon = item.icon;
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    onClick={() => setMoreOpen(false)}
-                    className={cn(
-                      "flex min-h-12 items-center gap-3 rounded-xl px-3 text-sm",
-                      active
-                        ? "bg-[var(--canopy)]/15 font-medium text-[var(--canopy)]"
-                        : "text-foreground hover:bg-muted",
-                    )}
-                  >
-                    <Icon className="size-5 shrink-0" aria-hidden />
-                    {item.label}
-                  </Link>
-                );
-              })}
+            {moreItems.map((item) => {
+              const active = pathname.startsWith(item.href);
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={() => setMoreOpen(false)}
+                  className={cn(
+                    "flex min-h-12 items-center gap-3 rounded-xl px-3 text-sm",
+                    active
+                      ? "bg-[var(--canopy)]/15 font-medium text-[var(--canopy)]"
+                      : "text-foreground hover:bg-muted",
+                  )}
+                >
+                  <Icon className="size-5 shrink-0" aria-hidden />
+                  {item.label}
+                </Link>
+              );
+            })}
           </nav>
         </SheetContent>
       </Sheet>
