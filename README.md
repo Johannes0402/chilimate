@@ -52,7 +52,8 @@ Deploy via GitHub/`main` naar Vercel (`chilimate.com` / `www.chilimate.com`). Ze
 - `ADMIN_BOOTSTRAP_EMAIL` / `ADMIN_BOOTSTRAP_PASSWORD` / `ADMIN_BOOTSTRAP_NAME` — eerste admin bij setup
 - `APP_ORIGIN` — `https://www.chilimate.com` (of `https://chilimate.com`)
 - `RESEND_API_KEY` — Resend API-key (verslagen + urgente mail aan alle leden)
-- `EMAIL_FROM` — geverifieerd from-adres, bijv. `noreply@mail.chilimate.com`
+- `EMAIL_FROM` — geverifieerd from-adres, bijv. `noreply@mail.chilimate.com` (send-only)
+- `EMAIL_REPLY_TO` — optioneel; standaard `johannes0402@proton.me` (Reply-To)
 
 ```bash
 npm run build

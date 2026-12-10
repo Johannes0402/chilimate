@@ -55,7 +55,10 @@ function formatMeetingDate(value: string) {
 function mailCredentials() {
   const apiKey = normalizeSecret(process.env.RESEND_API_KEY ?? "");
   const from = normalizeSecret(process.env.EMAIL_FROM ?? "");
-  return { apiKey, from };
+  const replyTo =
+    normalizeSecret(process.env.EMAIL_REPLY_TO ?? "") ||
+    "johannes0402@proton.me";
+  return { apiKey, from, replyTo };
 }
 
 export function emailConfigured() {
@@ -75,6 +78,7 @@ export async function listActiveMailRecipients() {
 type BatchPayload = {
   from: string;
   to: string[];
+  reply_to: string;
   subject: string;
   html: string;
   text: string;
@@ -143,7 +147,11 @@ function buildMeetingEmail(input: MeetingMailInput) {
       <p style="margin: 0 0 16px; color: #555;">${escapeHtml(dateLabel)} · Aanwezig: ${escapeHtml(attendees)}</p>
       <div style="margin: 0 0 20px;">${bodyHtml}</div>
       ${actions}
-      <p style="margin: 24px 0 0;">
+      <p style="margin: 24px 0 8px; color: #555; font-size: 13px;">
+        Antwoorden kan naar
+        <a href="mailto:johannes0402@proton.me" style="color: #1f5c3a;">johannes0402@proton.me</a>.
+      </p>
+      <p style="margin: 0;">
         <a href="${escapeHtml(link)}" style="color: #1f5c3a;">Open het verslag op chilimate.com</a>
       </p>
     </div>
@@ -159,6 +167,7 @@ function buildMeetingEmail(input: MeetingMailInput) {
     ...(input.actionTitles.length
       ? ["Actiepunten:", ...input.actionTitles.map((t) => `- ${t}`), ""]
       : []),
+    "Antwoorden: johannes0402@proton.me",
     `Open: ${link}`,
   ].join("\n");
 
@@ -174,7 +183,12 @@ function buildBroadcastEmail(title: string, body: string) {
       <p style="margin: 0 0 8px; font-size: 13px; color: #555;">Chilamate · bericht aan alle leden</p>
       <h1 style="margin: 0 0 16px; font-size: 22px;">${escapeHtml(subject)}</h1>
       <div style="margin: 0 0 20px;">${bodyHtml}</div>
-      <p style="margin: 24px 0 0;">
+      <p style="margin: 24px 0 8px; color: #555; font-size: 13px;">
+        Antwoorden kan naar
+        <a href="mailto:johannes0402@proton.me" style="color: #1f5c3a;">johannes0402@proton.me</a>
+        (noreply@mail.chilimate.com is alleen verzenden).
+      </p>
+      <p style="margin: 0;">
         <a href="${escapeHtml(appOrigin())}" style="color: #1f5c3a;">Open chilimate.com</a>
       </p>
     </div>
@@ -185,6 +199,8 @@ function buildBroadcastEmail(title: string, body: string) {
     "",
     bodyText || "(geen tekst)",
     "",
+    "Antwoorden: johannes0402@proton.me",
+    "(noreply@mail.chilimate.com is alleen verzenden)",
     appOrigin(),
   ].join("\n");
   return { subject, html, text };
@@ -195,7 +211,7 @@ export async function sendBroadcastToMembers(input: {
   title: string;
   body: string;
 }): Promise<MeetingMailResult> {
-  const { apiKey, from } = mailCredentials();
+  const { apiKey, from, replyTo } = mailCredentials();
   if (!apiKey || !from) {
     return {
       configured: false,
@@ -239,6 +255,7 @@ export async function sendBroadcastToMembers(input: {
   const payloads = recipients.map((r) => ({
     from,
     to: [r.email],
+    reply_to: replyTo,
     subject,
     html,
     text,
@@ -256,7 +273,7 @@ export async function sendBroadcastToMembers(input: {
 export async function sendMeetingReportEmails(
   input: MeetingMailInput,
 ): Promise<MeetingMailResult> {
-  const { apiKey, from } = mailCredentials();
+  const { apiKey, from, replyTo } = mailCredentials();
   if (!apiKey || !from) {
     return {
       configured: false,
@@ -288,6 +305,7 @@ export async function sendMeetingReportEmails(
   const payloads = recipients.map((r) => ({
     from,
     to: [r.email],
+    reply_to: replyTo,
     subject,
     html,
     text,
