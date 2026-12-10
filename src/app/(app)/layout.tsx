@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { AppNav } from "@/components/app-nav";
 import { MobileBottomNav } from "@/components/mobile-bottom-nav";
-import { getSessionUser } from "@/lib/auth";
+import { getSessionUser, touchLastSeen } from "@/lib/auth";
 import { ensureSeeded } from "@/lib/seed";
 
 export const dynamic = "force-dynamic";
@@ -15,6 +15,8 @@ export default async function AppLayout({
   const user = await getSessionUser();
   if (!user) redirect("/login");
   await ensureSeeded();
+  // Admin-only engagement metric; updates at most every 5 minutes per user.
+  void touchLastSeen(user.id);
 
   return (
     <div className="min-h-screen">

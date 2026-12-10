@@ -120,6 +120,27 @@ export async function clearSessionCookie() {
   jar.delete(COOKIE);
 }
 
+/**
+ * Record that the user opened an authenticated page.
+ * Throttled to avoid a DB write on every navigation.
+ */
+export async function touchLastSeen(userId: string) {
+  try {
+    await sql(
+      `update users
+       set last_seen_at = now()
+       where id = $1
+         and (
+           last_seen_at is null
+           or last_seen_at < now() - interval '5 minutes'
+         )`,
+      [userId],
+    );
+  } catch {
+    // Non-fatal: engagement tracking must not break the app.
+  }
+}
+
 export async function getSessionUser(): Promise<SessionUser | null> {
   const jar = await cookies();
   const token = jar.get(COOKIE)?.value;

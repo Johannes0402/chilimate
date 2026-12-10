@@ -183,7 +183,8 @@ export async function getMeeting(id: string) {
 export async function listUsers() {
   await readyDb();
   return sql<AppUser>(
-    `select id, email, name, role, active, failed_login_count, locked_at, created_at
+    `select id, email, name, role, active, failed_login_count, locked_at,
+            last_seen_at, created_at
      from users
      order by created_at`,
   );

@@ -14,7 +14,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatDateTime, formatLastSeen } from "@/lib/format";
 import type { AppUser, PasswordResetRequest } from "@/lib/types";
 
 export function UsersAdmin({
@@ -308,6 +308,9 @@ export function UsersAdmin({
               <p className="mt-2 text-xs text-muted-foreground">
                 {u.role === "admin" ? "Admin" : "Lid"} · {statusLabel(u, locked)}
               </p>
+              <p className="mt-1 text-xs text-muted-foreground" title={formatDateTime(u.last_seen_at)}>
+                Laatst gezien: {formatLastSeen(u.last_seen_at)}
+              </p>
               <Button
                 className="mt-3 h-11 w-full"
                 variant="outline"
@@ -336,6 +339,7 @@ export function UsersAdmin({
               <TableHead>E-mail</TableHead>
               <TableHead>Rol</TableHead>
               <TableHead>Status</TableHead>
+              <TableHead>Laatst gezien</TableHead>
               <TableHead>Acties</TableHead>
             </TableRow>
           </TableHeader>
@@ -348,6 +352,11 @@ export function UsersAdmin({
                   <TableCell>{u.email}</TableCell>
                   <TableCell>{u.role === "admin" ? "Admin" : "Lid"}</TableCell>
                   <TableCell>{statusLabel(u, locked)}</TableCell>
+                  <TableCell>
+                    <span title={formatDateTime(u.last_seen_at)}>
+                      {formatLastSeen(u.last_seen_at)}
+                    </span>
+                  </TableCell>
                   <TableCell>
                     <UserActions u={u} locked={locked} />
                   </TableCell>

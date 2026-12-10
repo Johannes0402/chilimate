@@ -17,8 +17,8 @@ export default async function UsersAdminPage() {
     <div>
       <PageIntro
         title="Gebruikers"
-        description="Accounts, rollen, vergrendelingen en wachtwoord-resets."
-        hint="Bij elke andere gebruiker kun je ‘Nieuw wachtwoord’ zetten en dat veilig delen. Je eigen wachtwoord wijzig je niet hier."
+        description="Accounts, rollen, vergrendelingen, laatste bezoek en wachtwoord-resets."
+        hint="‘Laatst gezien’ is alleen voor admins: zo zie je of iemand nog meeleest. Bij elke andere gebruiker kun je ‘Nieuw wachtwoord’ zetten. Je eigen wachtwoord wijzig je niet hier."
       />
 
       <UsersAdmin

@@ -64,6 +64,36 @@ export function formatDate(value: string | Date | null | undefined) {
   }).format(d);
 }
 
+/** Absolute date+time for admin activity views. */
+export function formatDateTime(value: string | Date | null | undefined) {
+  if (!value) return "Nog niet gezien";
+  const d = typeof value === "string" ? new Date(value) : value;
+  if (Number.isNaN(d.getTime())) return "—";
+  return new Intl.DateTimeFormat("nl-NL", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(d);
+}
+
+/** Short relative label (admin-only engagement cue). */
+export function formatLastSeen(value: string | Date | null | undefined) {
+  if (!value) return "Nog niet gezien";
+  const d = typeof value === "string" ? new Date(value) : value;
+  if (Number.isNaN(d.getTime())) return "—";
+  const diffMs = Date.now() - d.getTime();
+  const mins = Math.floor(diffMs / 60_000);
+  if (mins < 1) return "Zojuist";
+  if (mins < 60) return `${mins} min geleden`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours} uur geleden`;
+  const days = Math.floor(hours / 24);
+  if (days < 14) return `${days} dag${days === 1 ? "" : "en"} geleden`;
+  return formatDateTime(d);
+}
+
 export const CATEGORIES = [
   "Land / lease",
   "Bouw / Rancho",

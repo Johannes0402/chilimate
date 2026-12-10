@@ -106,7 +106,8 @@ export async function PATCH(request: Request, context: Ctx) {
     }
 
     const rows = await sql(
-      `select id, email, name, role, active, failed_login_count, locked_at, created_at
+      `select id, email, name, role, active, failed_login_count, locked_at,
+              last_seen_at, created_at
        from users where id = $1`,
       [id],
     );

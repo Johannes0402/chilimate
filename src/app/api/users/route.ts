@@ -51,7 +51,7 @@ export async function POST(request: Request) {
     const rows = await sql(
       `insert into users (id, email, name, role, password_hash, active, failed_login_count)
        values ($1,$2,$3,$4,$5, true, 0)
-       returning id, email, name, role, active, failed_login_count, locked_at, created_at`,
+       returning id, email, name, role, active, failed_login_count, locked_at, last_seen_at, created_at`,
       [newId(), email, name, role, passwordHash],
     );
     return NextResponse.json(jsonSafe(rows[0] ?? { ok: true }), { status: 201 });
