@@ -52,11 +52,15 @@ function formatMeetingDate(value: string) {
   }).format(d);
 }
 
+function mailCredentials() {
+  const apiKey = normalizeSecret(process.env.RESEND_API_KEY ?? "");
+  const from = normalizeSecret(process.env.EMAIL_FROM ?? "");
+  return { apiKey, from };
+}
+
 export function emailConfigured() {
-  return Boolean(
-    normalizeSecret(process.env.RESEND_API_KEY ?? "") &&
-      normalizeSecret(process.env.EMAIL_FROM ?? ""),
-  );
+  const { apiKey, from } = mailCredentials();
+  return Boolean(apiKey && from);
 }
 
 export async function listActiveMailRecipients() {
@@ -66,6 +70,54 @@ export async function listActiveMailRecipients() {
      where active = true and coalesce(trim(email), '') <> ''
      order by name`,
   );
+}
+
+type BatchPayload = {
+  from: string;
+  to: string[];
+  subject: string;
+  html: string;
+  text: string;
+};
+
+async function sendResendBatch(
+  apiKey: string,
+  payloads: BatchPayload[],
+): Promise<Pick<MeetingMailResult, "sent" | "failed" | "error">> {
+  const chunks: BatchPayload[][] = [];
+  for (let i = 0; i < payloads.length; i += 100) {
+    chunks.push(payloads.slice(i, i + 100));
+  }
+
+  let sent = 0;
+  let failed = 0;
+  let lastError: string | undefined;
+
+  for (const chunk of chunks) {
+    try {
+      const res = await fetch("https://api.resend.com/emails/batch", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(chunk),
+      });
+      if (!res.ok) {
+        const detail = await res.text().catch(() => "");
+        failed += chunk.length;
+        lastError = `Resend ${res.status}${detail ? `: ${detail.slice(0, 200)}` : ""}`;
+        continue;
+      }
+      sent += chunk.length;
+    } catch (error) {
+      failed += chunk.length;
+      lastError =
+        error instanceof Error ? error.message : "Netwerkfout bij verzenden.";
+    }
+  }
+
+  return { sent, failed, error: failed > 0 ? lastError : undefined };
 }
 
 function buildMeetingEmail(input: MeetingMailInput) {
@@ -113,69 +165,98 @@ function buildMeetingEmail(input: MeetingMailInput) {
   return { subject, html, text };
 }
 
-/** One-off test email (admin). Throws only on config/API failure. */
-export async function sendTestEmail(to: string) {
-  const apiKey = normalizeSecret(process.env.RESEND_API_KEY ?? "");
-  const from = normalizeSecret(process.env.EMAIL_FROM ?? "");
+function buildBroadcastEmail(title: string, body: string) {
+  const subject = title.trim().slice(0, 200);
+  const bodyText = body.trim().slice(0, 20_000);
+  const bodyHtml = escapeHtml(bodyText || "(geen tekst)").replace(/\n/g, "<br />");
+  const html = `
+    <div style="font-family: Georgia, 'Times New Roman', serif; line-height: 1.5; color: #1a1a1a;">
+      <p style="margin: 0 0 8px; font-size: 13px; color: #555;">Chilamate · bericht aan alle leden</p>
+      <h1 style="margin: 0 0 16px; font-size: 22px;">${escapeHtml(subject)}</h1>
+      <div style="margin: 0 0 20px;">${bodyHtml}</div>
+      <p style="margin: 24px 0 0;">
+        <a href="${escapeHtml(appOrigin())}" style="color: #1f5c3a;">Open chilimate.com</a>
+      </p>
+    </div>
+  `.trim();
+  const text = [
+    "Chilamate — bericht aan alle leden",
+    subject,
+    "",
+    bodyText || "(geen tekst)",
+    "",
+    appOrigin(),
+  ].join("\n");
+  return { subject, html, text };
+}
+
+/** Admin broadcast to every active member. Fail-soft result shape. */
+export async function sendBroadcastToMembers(input: {
+  title: string;
+  body: string;
+}): Promise<MeetingMailResult> {
+  const { apiKey, from } = mailCredentials();
   if (!apiKey || !from) {
-    throw new Error("E-mail is niet geconfigureerd (RESEND_API_KEY / EMAIL_FROM).");
-  }
-  const recipient = to.trim().toLowerCase();
-  if (!recipient || recipient.length > 254 || !recipient.includes("@")) {
-    throw new Error("Ongeldig e-mailadres.");
-  }
-
-  const res = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      from,
-      to: [recipient],
-      subject: "Chilamate — testmail",
-      html: `
-        <div style="font-family: Georgia, 'Times New Roman', serif; line-height: 1.5; color: #1a1a1a;">
-          <p style="margin: 0 0 8px; font-size: 13px; color: #555;">Chilamate · e-mailtest</p>
-          <h1 style="margin: 0 0 12px; font-size: 22px;">Resend werkt</h1>
-          <p style="margin: 0 0 12px;">
-            Dit is een test vanaf <strong>${escapeHtml(from)}</strong>.
-            Vergaderverslagen kunnen nu naar actieve leden worden gemaild.
-          </p>
-          <p style="margin: 0;">
-            <a href="${escapeHtml(appOrigin())}" style="color: #1f5c3a;">Open chilimate.com</a>
-          </p>
-        </div>
-      `.trim(),
-      text: [
-        "Chilamate — e-mailtest",
-        "",
-        `Dit is een test vanaf ${from}.`,
-        "Vergaderverslagen kunnen nu naar actieve leden worden gemaild.",
-        "",
-        appOrigin(),
-      ].join("\n"),
-    }),
-  });
-
-  if (!res.ok) {
-    const detail = await res.text().catch(() => "");
-    throw new Error(
-      `Resend ${res.status}${detail ? `: ${detail.slice(0, 300)}` : ""}`,
-    );
+    return {
+      configured: false,
+      attempted: 0,
+      sent: 0,
+      failed: 0,
+      error: "E-mail is niet geconfigureerd (RESEND_API_KEY / EMAIL_FROM).",
+    };
   }
 
-  const data = (await res.json().catch(() => null)) as { id?: string } | null;
-  return { id: data?.id ?? null, to: recipient, from };
+  const title = input.title.trim().slice(0, 200);
+  const body = input.body.trim().slice(0, 20_000);
+  if (!title || !body) {
+    return {
+      configured: true,
+      attempted: 0,
+      sent: 0,
+      failed: 0,
+      error: "Titel en tekst zijn verplicht.",
+    };
+  }
+
+  let recipients: MailRecipient[];
+  try {
+    recipients = await listActiveMailRecipients();
+  } catch (error) {
+    return {
+      configured: true,
+      attempted: 0,
+      sent: 0,
+      failed: 0,
+      error: error instanceof Error ? error.message : "Ontvangers laden mislukt.",
+    };
+  }
+
+  if (recipients.length === 0) {
+    return { configured: true, attempted: 0, sent: 0, failed: 0 };
+  }
+
+  const { subject, html, text } = buildBroadcastEmail(title, body);
+  const payloads = recipients.map((r) => ({
+    from,
+    to: [r.email],
+    subject,
+    html,
+    text,
+  }));
+
+  const batch = await sendResendBatch(apiKey, payloads);
+  return {
+    configured: true,
+    attempted: recipients.length,
+    ...batch,
+  };
 }
 
 /** Send meeting report copy to each active user. Fail-soft: never throws. */
 export async function sendMeetingReportEmails(
   input: MeetingMailInput,
 ): Promise<MeetingMailResult> {
-  const apiKey = normalizeSecret(process.env.RESEND_API_KEY ?? "");
-  const from = normalizeSecret(process.env.EMAIL_FROM ?? "");
+  const { apiKey, from } = mailCredentials();
   if (!apiKey || !from) {
     return {
       configured: false,
@@ -212,45 +293,10 @@ export async function sendMeetingReportEmails(
     text,
   }));
 
-  // Resend batch: max 100 per request
-  const chunks: (typeof payloads)[] = [];
-  for (let i = 0; i < payloads.length; i += 100) {
-    chunks.push(payloads.slice(i, i + 100));
-  }
-
-  let sent = 0;
-  let failed = 0;
-  let lastError: string | undefined;
-
-  for (const chunk of chunks) {
-    try {
-      const res = await fetch("https://api.resend.com/emails/batch", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(chunk),
-      });
-      if (!res.ok) {
-        const detail = await res.text().catch(() => "");
-        failed += chunk.length;
-        lastError = `Resend ${res.status}${detail ? `: ${detail.slice(0, 200)}` : ""}`;
-        continue;
-      }
-      sent += chunk.length;
-    } catch (error) {
-      failed += chunk.length;
-      lastError =
-        error instanceof Error ? error.message : "Netwerkfout bij verzenden.";
-    }
-  }
-
+  const batch = await sendResendBatch(apiKey, payloads);
   return {
     configured: true,
     attempted: recipients.length,
-    sent,
-    failed,
-    error: failed > 0 ? lastError : undefined,
+    ...batch,
   };
 }
