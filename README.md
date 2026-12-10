@@ -51,6 +51,8 @@ Deploy via GitHub/`main` naar Vercel (`chilimate.com` / `www.chilimate.com`). Ze
 - `SETUP_BOOTSTRAP_SECRET` — alleen nodig tot de eerste admin bestaat
 - `ADMIN_BOOTSTRAP_EMAIL` / `ADMIN_BOOTSTRAP_PASSWORD` / `ADMIN_BOOTSTRAP_NAME` — eerste admin bij setup
 - `APP_ORIGIN` — `https://www.chilimate.com` (of `https://chilimate.com`)
+- `RESEND_API_KEY` — Resend API-key (mail bij nieuw vergaderverslag)
+- `EMAIL_FROM` — geverifieerd from-adres, bijv. `noreply@mail.chilimate.com`
 
 ```bash
 npm run build

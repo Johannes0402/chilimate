@@ -24,7 +24,17 @@ export function MeetingForm() {
       .filter(Boolean)
       .map((title) => ({ title }));
 
-    const result = await apiRequest<{ error?: string; id?: string }>("/api/meetings", {
+    const result = await apiRequest<{
+      error?: string;
+      id?: string;
+      email?: {
+        configured?: boolean;
+        attempted?: number;
+        sent?: number;
+        failed?: number;
+        error?: string;
+      };
+    }>("/api/meetings", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -45,7 +55,20 @@ export function MeetingForm() {
       toast.error(result.data.error || "Mislukt");
       return;
     }
-    toast.success("Verslag opgeslagen");
+
+    const mail = result.data.email;
+    if (!mail?.configured) {
+      toast.success("Verslag opgeslagen (e-mail niet geconfigureerd)");
+    } else if ((mail.failed ?? 0) > 0) {
+      toast.warning(
+        `Verslag opgeslagen — e-mail ${mail.sent ?? 0}/${mail.attempted ?? 0} verstuurd`,
+      );
+    } else if ((mail.sent ?? 0) > 0) {
+      toast.success(`Verslag opgeslagen en gemaild aan ${mail.sent} leden`);
+    } else {
+      toast.success("Verslag opgeslagen (geen actieve ontvangers)");
+    }
+
     if (result.data.id) router.push(`/vergaderingen/${result.data.id}`);
     router.refresh();
   }
@@ -55,6 +78,7 @@ export function MeetingForm() {
       <h2 className="font-heading text-lg font-semibold">Nieuw verslag</h2>
       <Hint>
         Actiepunten: één per regel. Markdown mag in het verslag (## kopjes, lijsten).
+        Bij publiceren krijgen alle actieve gebruikers een e-mailkopie.
       </Hint>
       <div className="grid gap-3 md:grid-cols-2">
         <div className="space-y-2">

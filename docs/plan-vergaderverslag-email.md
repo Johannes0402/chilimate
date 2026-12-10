@@ -1,7 +1,7 @@
 # Plan: e-mail bij nieuw vergaderverslag
 
-Status: **uitgesteld** — eerst e-mail/DNS uitzoeken; daarna oppakken.  
-Laatst bijgewerkt: 2026-03-10
+Status: **geïmplementeerd** — Resend + DNS verified; mail bij `POST /api/meetings`.  
+From: `noreply@mail.chilimate.com` · Laatst bijgewerkt: 2026-03-10
 
 ## Doel
 
@@ -93,15 +93,13 @@ Value: v=DMARC1; p=none; rua=mailto:jouw-admin@voorbeeld.nl
 
 Dashboard → **Emails** / Send test naar je eigen inbox. Pas als dat aankomt: app-integratie bouwen.
 
-## Checklist vóór bouw
+## Checklist
 
-- [ ] Domein toegevoegd in Resend (`mail.chilimate.com` of `chilimate.com`)
-- [ ] DNS SPF/DKIM gezet + status **Verified**
-- [ ] (optioneel) DMARC TXT gezet
-- [ ] API-key `chilimate-production` aangemaakt
-- [ ] Testmail ontvangen
-- [ ] Keuze A of B voor mailinhoud
-- [ ] `RESEND_API_KEY` + `EMAIL_FROM` in Vercel env
+- [x] Domein `mail.chilimate.com` in Resend
+- [x] DNS SPF/DKIM (+ DMARC) bij mijn.host · **Verified**
+- [x] API-key + `EMAIL_FROM=noreply@mail.chilimate.com` in Vercel
+- [x] App: `src/lib/email.ts` + hook in `POST /api/meetings` (fail-soft, kopie + link)
+- [ ] Productie-test: één echt verslag publiceren en inbox checken
 
 ## Niet in scope (nu)
 

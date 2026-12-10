@@ -47,7 +47,10 @@ export default async function MeetingsPage() {
         </div>
       ) : (
         <div className="mt-6">
-          <Hint>Nieuwe verslagen worden door admins geplaatst.</Hint>
+          <Hint>
+            Nieuwe verslagen worden door admins geplaatst. Actieve leden krijgen
+            automatisch een e-mailkopie.
+          </Hint>
         </div>
       )}
     </div>

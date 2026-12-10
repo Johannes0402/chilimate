@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { AuthError, requireAdmin, requireUser } from "@/lib/auth";
 import { sql } from "@/lib/db";
+import { sendMeetingReportEmails } from "@/lib/email";
 import { newId } from "@/lib/ids";
 import { listMeetings } from "@/lib/queries";
 import { BodyTooLargeError, readJsonLimited } from "@/lib/request-meta";
@@ -56,21 +57,34 @@ export async function POST(request: Request) {
       ],
     );
     const actions = (body.actions ?? []).slice(0, 50);
+    const actionTitles: string[] = [];
     for (const action of actions) {
       if (!action.title?.trim()) continue;
+      const titleText = action.title.trim().slice(0, 300);
+      actionTitles.push(titleText);
       await sql(
         `insert into action_items (id, meeting_id, title, owner, due_date)
          values ($1,$2,$3,$4,$5)`,
         [
           newId(),
           meetingId,
-          action.title.trim().slice(0, 300),
+          titleText,
           (action.owner?.trim() ?? "").slice(0, 120),
           action.due_date?.slice(0, 32) || null,
         ],
       );
     }
-    return NextResponse.json({ id: meetingId }, { status: 201 });
+
+    const email = await sendMeetingReportEmails({
+      meetingId,
+      title,
+      meetingDate,
+      attendees: (body.attendees?.trim() ?? "").slice(0, 1000),
+      body: (body.body?.trim() ?? "").slice(0, 20_000),
+      actionTitles,
+    });
+
+    return NextResponse.json({ id: meetingId, email }, { status: 201 });
   } catch (error) {
     if (error instanceof AuthError) {
       return NextResponse.json({ error: error.message }, { status: error.status });
