@@ -113,6 +113,63 @@ function buildMeetingEmail(input: MeetingMailInput) {
   return { subject, html, text };
 }
 
+/** One-off test email (admin). Throws only on config/API failure. */
+export async function sendTestEmail(to: string) {
+  const apiKey = normalizeSecret(process.env.RESEND_API_KEY ?? "");
+  const from = normalizeSecret(process.env.EMAIL_FROM ?? "");
+  if (!apiKey || !from) {
+    throw new Error("E-mail is niet geconfigureerd (RESEND_API_KEY / EMAIL_FROM).");
+  }
+  const recipient = to.trim().toLowerCase();
+  if (!recipient || recipient.length > 254 || !recipient.includes("@")) {
+    throw new Error("Ongeldig e-mailadres.");
+  }
+
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      from,
+      to: [recipient],
+      subject: "Chilamate — testmail",
+      html: `
+        <div style="font-family: Georgia, 'Times New Roman', serif; line-height: 1.5; color: #1a1a1a;">
+          <p style="margin: 0 0 8px; font-size: 13px; color: #555;">Chilamate · e-mailtest</p>
+          <h1 style="margin: 0 0 12px; font-size: 22px;">Resend werkt</h1>
+          <p style="margin: 0 0 12px;">
+            Dit is een test vanaf <strong>${escapeHtml(from)}</strong>.
+            Vergaderverslagen kunnen nu naar actieve leden worden gemaild.
+          </p>
+          <p style="margin: 0;">
+            <a href="${escapeHtml(appOrigin())}" style="color: #1f5c3a;">Open chilimate.com</a>
+          </p>
+        </div>
+      `.trim(),
+      text: [
+        "Chilamate — e-mailtest",
+        "",
+        `Dit is een test vanaf ${from}.`,
+        "Vergaderverslagen kunnen nu naar actieve leden worden gemaild.",
+        "",
+        appOrigin(),
+      ].join("\n"),
+    }),
+  });
+
+  if (!res.ok) {
+    const detail = await res.text().catch(() => "");
+    throw new Error(
+      `Resend ${res.status}${detail ? `: ${detail.slice(0, 300)}` : ""}`,
+    );
+  }
+
+  const data = (await res.json().catch(() => null)) as { id?: string } | null;
+  return { id: data?.id ?? null, to: recipient, from };
+}
+
 /** Send meeting report copy to each active user. Fail-soft: never throws. */
 export async function sendMeetingReportEmails(
   input: MeetingMailInput,

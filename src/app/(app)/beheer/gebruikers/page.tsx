@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { EmailTestForm } from "@/components/email-test-form";
 import { PageIntro } from "@/components/hint";
 import { UserForm } from "@/components/user-form";
 import { UsersAdmin } from "@/components/users-admin";
@@ -30,6 +31,8 @@ export default async function UsersAdminPage() {
       <div className="mt-8">
         <UserForm />
       </div>
+
+      <EmailTestForm defaultTo="johannes0402@proton.me" />
     </div>
   );
 }
