@@ -36,7 +36,7 @@ select * from (values
   (
     'agree-instap-nieuw',
     'Instap nieuwe mensen',
-    'Nieuwe mensen / open plek: instap €17.000 per huis of koppel, te betalen binnen 24 maanden (2 jaar). Het USD-equivalent volgt de live EUR-koers in het portaal.',
+    'Nieuwe mensen / open plek: instap €17.500 per huis of koppel (inclusief eerste jaar community-bijdrage €2.500), te betalen binnen 24 maanden (2 jaar). Het USD-equivalent volgt de live EUR-koers in het portaal.',
     40
   ),
   (

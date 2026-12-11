@@ -59,7 +59,7 @@ export async function listInvestors(options?: { includeInactive?: boolean }) {
      order by i.active desc, i.sort_order, i.display_name`,
     [includeInactive],
   );
-  // EUR targets (e.g. open unit €17.000) always reflect the live FX rate.
+  // EUR targets (e.g. open unit €17.500) always reflect the live FX rate.
   return rows.map((inv) => {
     const targetEur = inv.target_eur != null ? Number(inv.target_eur) : NaN;
     if (!Number.isFinite(targetEur) || targetEur <= 0) return inv;
