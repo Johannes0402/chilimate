@@ -2,7 +2,7 @@
 
 import { apiRequest } from "@/lib/api-fetch";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { DueStatusBadge } from "@/components/due-status-badge";
 import { Hint } from "@/components/hint";
@@ -69,6 +69,10 @@ export function DuesManager({
     String(Math.round((annualDueEur / 12) * 100) / 100),
   );
   const [paidOn, setPaidOn] = useState(`${year}-01-01`);
+
+  useEffect(() => {
+    setPaidOn(`${year}-01-01`);
+  }, [year]);
 
   const totals = useMemo(() => {
     const paid = status.reduce((s, d) => s + d.paid_eur, 0);

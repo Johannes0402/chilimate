@@ -1,5 +1,6 @@
-import { PageIntro } from "@/components/hint";
 import { DuesManager } from "@/components/dues-manager";
+import { DuesYearTabs } from "@/components/dues-year-tabs";
+import { PageIntro } from "@/components/hint";
 import { getSessionUser } from "@/lib/auth";
 import { money } from "@/lib/format";
 import {
@@ -16,11 +17,15 @@ export default async function CommunityDuesPage({
   const user = await getSessionUser();
   const params = await searchParams;
   const settings = await getCommunityDueSettings();
-  const year = Number(params.year ?? settings.startYear);
+  const years = [settings.startYear, settings.startYear + 1];
+  const requested = Number(params.year);
+  const year = years.includes(requested) ? requested : settings.startYear;
   const [status, investors] = await Promise.all([
     communityDueStatus(year),
     listInvestors(),
   ]);
+
+  const isUpcoming = year > settings.startYear;
 
   return (
     <div>
@@ -30,6 +35,8 @@ export default async function CommunityDuesPage({
         hint="Dit staat los van de (kapitaal)inleg voor land/bouw. Een geregistreerde betaling telt automatisch mee in de kasstand. EUR is leidend; USD volgt de live koers."
       />
 
+      <DuesYearTabs years={years} activeYear={year} />
+
       <section className="mb-8 max-w-2xl rounded-2xl border border-border/80 bg-card/90 p-5 shadow-sm">
         <h2 className="font-heading text-lg font-semibold">Waarvoor is deze bijdrage?</h2>
         <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
@@ -37,6 +44,13 @@ export default async function CommunityDuesPage({
           gezamenlijk het onderhoud van het terrein en de aanleg van benodigde
           faciliteiten. Grotere investeringen gebeuren altijd in overleg met alle
           actieve investeerders.
+          {isUpcoming ? (
+            <>
+              {" "}
+              Tabblad {year} is voor het komende jaar — status en betalingen staan
+              hier apart van {settings.startYear}.
+            </>
+          ) : null}
         </p>
       </section>
 
