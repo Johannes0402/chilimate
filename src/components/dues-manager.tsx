@@ -102,7 +102,7 @@ export function DuesManager({
       toast.error(result.data.error || "Opslaan mislukt");
       return;
     }
-    toast.success("Bijdrage geregistreerd");
+    toast.success("Bijdrage geregistreerd en bij kasstand opgeteld");
     router.refresh();
   }
 

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { jsonSafe } from "@/lib/json";
 import { AuthError, requireAdmin, requireUser } from "@/lib/auth";
 import { sql } from "@/lib/db";
-import { toUsd } from "@/lib/format";
+import { toUsd, usdMultiplier } from "@/lib/format";
 import { newId } from "@/lib/ids";
 import {
   communityDueStatus,
@@ -91,6 +91,18 @@ export async function POST(request: Request) {
     }
 
     const amountUsd = toUsd(amountEur, "EUR", rates);
+    const paidOn = (body.paid_on || new Date().toISOString().slice(0, 10)).slice(
+      0,
+      32,
+    );
+    const note = (body.note?.trim() ?? "").slice(0, 500);
+    const dueId = newId();
+
+    const investor = await sql<{ display_name: string }>(
+      `select display_name from investors where id = $1 limit 1`,
+      [investorId],
+    );
+    const investorName = investor[0]?.display_name?.trim() || "Investeerder";
 
     const rows = await sql(
       `insert into community_dues
@@ -98,17 +110,40 @@ export async function POST(request: Request) {
        values ($1,$2,$3,$4,$5,$6,$7,$8,$9)
        returning *`,
       [
-        newId(),
+        dueId,
         investorId,
         year,
         amountUsd,
         amountEur,
-        (body.paid_on || new Date().toISOString().slice(0, 10)).slice(0, 32),
+        paidOn,
         period,
-        (body.note?.trim() ?? "").slice(0, 500),
+        note,
         admin.id,
       ],
     );
+
+    // Mirror into kasboek so maand-/jaarbijdrage the kasstand raises.
+    const fx = usdMultiplier("EUR", rates);
+    const periodLabel = period === "jaar" ? `jaar ${year}` : `${period} ${year}`;
+    await sql(
+      `insert into transactions
+        (id, amount, currency, fx_rate, amount_usd, category, description,
+         funding, direction, status, paid_by_name, transaction_date,
+         created_by, approved_by, approved_at)
+       values ($1,$2,'EUR',$3,$4,$5,$6,'kas','in','approved',$7,$8,$9,$9,now())`,
+      [
+        newId(),
+        amountEur,
+        fx,
+        amountUsd,
+        "Jaarbijdrage",
+        `Community-bijdrage ${periodLabel} · ${investorName}${note ? ` · ${note}` : ""} · due:${dueId}`,
+        investorName,
+        paidOn.slice(0, 10),
+        admin.id,
+      ],
+    );
+
     return NextResponse.json(jsonSafe(rows[0] ?? { ok: true }), { status: 201 });
   } catch (error) {
     if (error instanceof AuthError) {

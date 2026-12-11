@@ -27,7 +27,7 @@ export default async function CommunityDuesPage({
       <PageIntro
         title={`Jaarbijdrage ${year}`}
         description={`Vanaf 1 januari ${settings.startYear} legt elke investeerder ${money(settings.annualDueEur, "EUR")} per jaar in voor community-kosten — of maandelijks ${money(settings.annualDueEur / 12, "EUR")} (≈ ${money(settings.annualDueUsd)} / ≈ ${money(settings.annualDueUsd / 12)} live USD).`}
-        hint="Dit staat los van de (kapitaal)inleg voor land/bouw. Hier zie je wie bij is en wie nog due is. EUR is leidend; USD volgt de live koers."
+        hint="Dit staat los van de (kapitaal)inleg voor land/bouw. Een geregistreerde betaling telt automatisch mee in de kasstand. EUR is leidend; USD volgt de live koers."
       />
 
       <section className="mb-8 max-w-2xl rounded-2xl border border-border/80 bg-card/90 p-5 shadow-sm">

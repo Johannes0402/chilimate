@@ -52,7 +52,7 @@ export default async function DashboardPage() {
           label="Kasstand"
           value={money(stats.kasBalance)}
           tone="lake"
-          hint="Goedgekeurde kas-inkomsten min kas-uitgaven. Voorgeschoten bedragen tellen hier niet in tot ze via de kas zijn verrekend."
+          hint="Goedgekeurde kas-inkomsten min kas-uitgaven, inclusief geboekte maand-/jaarbijdragen. Voorgeschoten bedragen tellen hier niet in tot ze via de kas zijn verrekend."
         />
         <StatCard
           label="Totale inleg"
