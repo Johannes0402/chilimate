@@ -37,7 +37,12 @@ export const OPEN_COMMUNITY_CLAIMS: OpenCommunityClaim[] = [
     group: "overleg",
   },
   {
-    label: "Extra grond Tommie + Michel (deel Michel)",
+    label: "Extra grond Tom + Michel (deel Tom)",
+    amountUsd: 2000,
+    group: "overleg",
+  },
+  {
+    label: "Extra grond Tom + Michel (deel Michel)",
     amountUsd: 2000,
     group: "overleg",
   },
