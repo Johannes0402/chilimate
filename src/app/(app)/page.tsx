@@ -58,7 +58,7 @@ export default async function DashboardPage() {
           label="Totale inleg"
           value={money(stats.totalContributed)}
           tone="good"
-          hint="Som van alle kapitaalinleg door investeerders (los van de jaarbijdrage vanaf 2027)."
+          hint="Som van alle kapitaalinleg door investeerders (los van de jaarbijdrage vanaf 2026)."
         />
         <StatCard
           label="Nog openstaande inleg"

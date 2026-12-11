@@ -18,7 +18,7 @@ select * from (values
   (
     'agree-jaarbijdrage',
     'Jaarbijdrage voor onderhoud en faciliteiten',
-    'Vanaf 2027 legt elke actieve investeerder €2.500 per jaar in (of maandelijks 1/12). Deze bijdrage dekt onderhoud van het terrein en de aanleg van benodigde faciliteiten. Dit staat los van de kapitaalinleg voor land/bouw.',
+    'Vanaf 2026 legt elke actieve investeerder €2.500 per jaar in (of maandelijks 1/12). Deze bijdrage dekt onderhoud van het terrein en de aanleg van benodigde faciliteiten. Dit staat los van de kapitaalinleg voor land/bouw.',
     10
   ),
   (

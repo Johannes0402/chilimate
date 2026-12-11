@@ -242,7 +242,7 @@ export async function getCommunityDueSettings() {
   return {
     annualDueEur,
     annualDueUsd,
-    startYear: Number(map.community_dues_start_year ?? 2027),
+    startYear: Number(map.community_dues_start_year ?? 2026),
     fx: rates,
   };
 }

@@ -62,7 +62,7 @@ export default async function InvestorsPage() {
       <PageIntro
         title="Investeerders"
         description="Kapitaalinleg per unit: target versus wat er al gestort is."
-        hint="Negatief ‘nog in te leggen’ betekent dat iemand al boven target zit. De jaarbijdrage vanaf 2027 staat onder Jaarbijdrage."
+        hint="Negatief ‘nog in te leggen’ betekent dat iemand al boven target zit. De jaarbijdrage vanaf 2026 staat onder Jaarbijdrage."
       />
 
       {/* Mobile cards */}
