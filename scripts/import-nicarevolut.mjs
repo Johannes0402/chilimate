@@ -17,7 +17,7 @@ const OPEN_ITEMS = [
   "Tom: open posten zonder bedrag overgeslagen — 'deur rancho Tom' en 'afmaken vloer keuken Tom'.",
   "December-ronde $1500 per unit nog niet geboekt (alleen beleidsnoot in sheet).",
   "Lening Marius voorland €15.000 + aflossing €150/mnd (Tom/Michel/Niels/Ferry) — alleen als beleidsnoot, geen kasboekregel.",
-  "Instap nieuwe mensen: €15.000 / 24 maanden + €2.500 community-bijdrage in het 1e jaar (12 maanden) is bevestigd en als target gezet (USD via actuele EUR-koers).",
+  "Instap nieuwe mensen: €15.000 / 24 maanden + €2.500 / 12 maanden servicekosten is bevestigd en als target gezet (USD via actuele EUR-koers).",
 ].join("\n");
 
 /** Map sheet person label → investors.display_name fragment */
@@ -161,7 +161,7 @@ try {
   );
   if (openPlek) {
     const note =
-      "Instap 2026: €15.000 kapitaalinleg per huis/koppel binnen 24 maanden (2 jaar), plus €2.500 community-bijdrage in het 1e jaar (binnen 12 maanden). Target USD volgt live EUR/USD-koers.";
+      "Instap 2026: €15.000 kapitaalinleg per huis/koppel binnen 24 maanden, plus €2.500 servicekosten in het 1e jaar (binnen 12 maanden). Target USD volgt live EUR/USD-koers.";
     await client.query(
       "update investors set target_eur = 15000, notes = $2 where id = $1",
       [openPlek.id, note.slice(0, 2000)],

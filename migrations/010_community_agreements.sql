@@ -36,7 +36,7 @@ select * from (values
   (
     'agree-instap-nieuw',
     'Instap nieuwe mensen',
-    'Nieuwe mensen / open plek: €15.000 kapitaalinleg per huis of koppel binnen 24 maanden (2 jaar), plus €2.500 community-bijdrage in het 1e jaar (binnen 12 maanden). Het USD-equivalent van de inleg volgt de live EUR-koers in het portaal.',
+    'Nieuwe mensen / open plek: €15.000 kapitaalinleg per huis of koppel binnen 24 maanden, plus €2.500 servicekosten in het 1e jaar (binnen 12 maanden). Het USD-equivalent van de inleg volgt de live EUR-koers in het portaal.',
     40
   ),
   (
