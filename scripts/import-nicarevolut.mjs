@@ -60,19 +60,19 @@ const CONTRIBUTIONS = [
 const REVOLUT_ROWS = [
   { dir: "in", amount: 1035, desc: "niels", paid: "Niels", date: "2026-06-01", cat: "Inleg/Revolut" },
   { dir: "uit", amount: 57, desc: "schoonmaak land", paid: "Revolut", date: "2025-07-17", cat: "Terrein", bon: true },
-  { dir: "uit", amount: 575, desc: "vloer rest en keuken", paid: "Revolut", date: "2025-07-20", cat: "Land / bouw / water", bon: false },
+  { dir: "uit", amount: 575, desc: "vloer rest en keuken", paid: "Revolut", date: "2025-07-20", cat: "Bouw", bon: false },
   { dir: "uit", amount: 207, desc: "loon jr juli", paid: "Revolut", date: "2025-07-31", cat: "Arbeid", bon: false },
   { dir: "uit", amount: 86, desc: "schoonmaak 17 juli", paid: "Revolut", date: "2025-07-17", cat: "Terrein", bon: true },
   { dir: "in", amount: 230, desc: "ferry", paid: "Ferry", date: "2026-06-01", cat: "Inleg/Revolut" },
   { dir: "in", amount: 1035, desc: "veer", paid: "Veer", date: "2026-06-01", cat: "Inleg/Revolut" },
-  { dir: "uit", amount: 725, desc: "vloer rest en keuken", paid: "Revolut", date: "2025-08-01", cat: "Land / bouw / water", bon: true },
+  { dir: "uit", amount: 725, desc: "vloer rest en keuken", paid: "Revolut", date: "2025-08-01", cat: "Bouw", bon: true },
   { dir: "uit", amount: 200, desc: "loon augustus 2026 jr", paid: "Revolut", date: "2026-08-01", cat: "Arbeid", bon: false },
   { dir: "uit", amount: 75, desc: "schoonmaak land", paid: "Revolut", date: "2025-08-15", cat: "Terrein", bon: true },
   { dir: "uit", amount: 45, desc: "schoonmaak land", paid: "Revolut", date: "2025-08-20", cat: "Terrein", bon: true },
   { dir: "in", amount: 200, desc: "michel", paid: "Michel", date: "2026-06-15", cat: "Inleg/Revolut" },
   { dir: "in", amount: 200, desc: "ferry", paid: "Ferry", date: "2026-06-15", cat: "Inleg/Revolut" },
   { dir: "uit", amount: 200, desc: "loon dennis", paid: "Revolut", date: "2025-09-01", cat: "Arbeid", bon: true },
-  { dir: "uit", amount: 132, desc: "muurtje keuken", paid: "Revolut", date: "2025-09-05", cat: "Land / bouw / water", bon: true },
+  { dir: "uit", amount: 132, desc: "muurtje keuken", paid: "Revolut", date: "2025-09-05", cat: "Bouw", bon: true },
   { dir: "uit", amount: 30, desc: "belasting water", paid: "Revolut", date: "2025-09-10", cat: "Onkosten", bon: true },
   { dir: "uit", amount: 30, desc: "etentje werkers", paid: "Revolut", date: "2025-09-12", cat: "Onkosten", bon: false },
   { dir: "uit", amount: 200, desc: "loon Denis okt via ing", paid: "ING/Revolut", date: "2025-10-01", cat: "Arbeid", bon: true },
@@ -111,7 +111,10 @@ function pgClientConfig(rawUrl) {
 function categoryForTom(desc) {
   const d = desc.toLowerCase();
   if (d.includes("schoonmaak") || d.includes("wateren") || d.includes("land")) return "Terrein";
-  if (d.includes("vloer") || d.includes("keuken")) return "Land / bouw / water";
+  if (d.includes("vloer") || d.includes("keuken") || d.includes("muurtje")) return "Bouw";
+  if (d.includes("rancho")) return "Rancho";
+  if (d.includes("water")) return "Water";
+  if (d.includes("land") || d.includes("lease")) return "Land";
   if (d.includes("benzine") || d.includes("campestre") || d.includes("water")) return "Onkosten";
   return "Onkosten";
 }

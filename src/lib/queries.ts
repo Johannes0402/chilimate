@@ -211,7 +211,15 @@ export async function spendingByCategory() {
      from transactions
      where status = 'approved' and direction = 'uit'
      group by category
-     order by sum(amount_usd) desc`,
+     order by
+       case category
+         when 'Land' then 1
+         when 'Bouw' then 2
+         when 'Water' then 3
+         when 'Rancho' then 4
+         else 100
+       end,
+       sum(amount_usd) desc`,
   );
 }
 

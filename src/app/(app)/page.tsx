@@ -122,31 +122,40 @@ export default async function DashboardPage() {
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="rounded-2xl border border-border/80 bg-card/90 p-5 shadow-sm">
           <h2 className="font-heading text-xl font-semibold">Uitgaven per categorie</h2>
-          <Hint>Gebaseerd op goedgekeurde uitgaande transacties (USD).</Hint>
+          <Hint>
+            Gebaseerd op goedgekeurde uitgaande transacties (USD). Land, Bouw,
+            Water en Rancho staan apart.
+          </Hint>
           <div className="mt-4 space-y-3">
             {categories.length === 0 ? (
               <p className="text-sm text-muted-foreground">Nog geen uitgaven.</p>
             ) : (
-              categories.slice(0, 8).map((c) => {
-                const pct =
-                  stats.totalSpent > 0
-                    ? (num(c.total) / stats.totalSpent) * 100
-                    : 0;
-                return (
-                  <div key={c.category}>
-                    <div className="mb-1 flex justify-between text-sm">
-                      <span>{c.category}</span>
-                      <span className="font-medium">{money(c.total)}</span>
+              <>
+                {categories.map((c) => {
+                  const pct =
+                    stats.totalSpent > 0
+                      ? (num(c.total) / stats.totalSpent) * 100
+                      : 0;
+                  return (
+                    <div key={c.category}>
+                      <div className="mb-1 flex justify-between text-sm">
+                        <span>{c.category}</span>
+                        <span className="font-medium">{money(c.total)}</span>
+                      </div>
+                      <div className="h-2 overflow-hidden rounded-full bg-secondary">
+                        <div
+                          className="h-full rounded-full bg-[var(--canopy)]"
+                          style={{ width: `${Math.min(100, pct)}%` }}
+                        />
+                      </div>
                     </div>
-                    <div className="h-2 overflow-hidden rounded-full bg-secondary">
-                      <div
-                        className="h-full rounded-full bg-[var(--canopy)]"
-                        style={{ width: `${Math.min(100, pct)}%` }}
-                      />
-                    </div>
-                  </div>
-                );
-              })
+                  );
+                })}
+                <div className="flex justify-between border-t border-border/70 pt-3 text-sm font-semibold">
+                  <span>Totaal</span>
+                  <span>{money(stats.totalSpent)}</span>
+                </div>
+              </>
             )}
           </div>
         </section>

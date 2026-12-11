@@ -95,9 +95,10 @@ export function formatLastSeen(value: string | Date | null | undefined) {
 }
 
 export const CATEGORIES = [
-  "Land / lease",
-  "Bouw / Rancho",
+  "Land",
+  "Bouw",
   "Water",
+  "Rancho",
   "Arbeid",
   "Gereedschap",
   "Onderhoud terrein",
@@ -107,5 +108,7 @@ export const CATEGORIES = [
   "Donaties",
   "Inleg",
   "Lening",
+  "Jaarbijdrage",
+  "Correctie",
   "Overig",
 ] as const;
