@@ -17,7 +17,12 @@ export const OPEN_COMMUNITY_CLAIMS: OpenCommunityClaim[] = [
     group: "expliciet",
   },
   {
-    label: "Land Erlin roundabout",
+    label: "Land Erlin roundabout (deel Tom)",
+    amountUsd: 800,
+    group: "expliciet",
+  },
+  {
+    label: "Land Erlin roundabout (deel Michel)",
     amountUsd: 800,
     group: "expliciet",
   },
