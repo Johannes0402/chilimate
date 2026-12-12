@@ -109,7 +109,7 @@ export const CATEGORIES = [
   "Inleg",
   "Lening",
   "Jaarbijdrage",
-  "Afbetaling openstaande schuld",
+  "Afbetaling openstaande community-gelden",
   "Correctie",
   "Overig",
 ] as const;

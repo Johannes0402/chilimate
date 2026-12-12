@@ -252,13 +252,13 @@ export function KasboekClient({
           <Hint>
             Voeg altijd een factuur of bon toe (PDF of foto; iPhone HEIC wordt
             omgezet). Goedkeuren doet een andere admin. EUR/NIO → USD via live
-            koers. Kies bij afbetaling van een openstaande schuld die schuld
+            koers. Kies bij afbetaling van openstaande community-gelden die post
             hieronder — na goedkeuring daalt het rode veld op het dashboard.
           </Hint>
         </div>
 
         <div className="space-y-2 rounded-xl border border-[#b42318]/25 bg-[color-mix(in_oklab,#b42318_6%,var(--background))] p-3">
-          <Label>Openstaande schuld afbetalen</Label>
+          <Label>Openstaande community-gelden</Label>
           <Select value={claimId} onValueChange={selectClaim}>
             <SelectTrigger className="h-11 md:h-8">
               <SelectValue placeholder="Geen — normale boeking" />
@@ -274,7 +274,7 @@ export function KasboekClient({
           </Select>
           {openClaims.length === 0 ? (
             <p className="text-xs text-muted-foreground">
-              Geen openstaande community-schulden meer.
+              Geen openstaande community-gelden meer.
             </p>
           ) : selectedClaim ? (
             <p className="text-xs text-[#6b1a12]/90">
@@ -285,8 +285,7 @@ export function KasboekClient({
             </p>
           ) : (
             <p className="text-xs text-muted-foreground">
-              Optioneel: koppel deze boeking aan een openstaande
-              community-schuld.
+              Optioneel: koppel deze boeking aan openstaande community-gelden.
             </p>
           )}
         </div>
@@ -504,7 +503,7 @@ export function KasboekClient({
                   {t.description || "—"} · {t.funding} · {t.paid_by_name}
                   {t.currency !== "USD" ? ` · bon ${money(t.amount, t.currency)}` : ""}
                   {t.claim_id
-                    ? ` · schuld: ${openCommunityClaimById(t.claim_id)?.label ?? t.claim_id}`
+                    ? ` · community-gelden: ${openCommunityClaimById(t.claim_id)?.label ?? t.claim_id}`
                     : ""}
                 </p>
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
@@ -585,7 +584,7 @@ export function KasboekClient({
                           ? ` · bon ${money(t.amount, t.currency)}`
                           : ""}
                         {t.claim_id
-                          ? ` · schuld: ${openCommunityClaimById(t.claim_id)?.label ?? t.claim_id}`
+                          ? ` · community-gelden: ${openCommunityClaimById(t.claim_id)?.label ?? t.claim_id}`
                           : ""}
                       </p>
                       {hasReceipt(t) ? (

@@ -69,7 +69,7 @@ export const OPEN_COMMUNITY_CLAIMS: OpenCommunityClaim[] = [
   },
 ];
 
-export const CLAIM_REPAYMENT_CATEGORY = "Afbetaling openstaande schuld";
+export const CLAIM_REPAYMENT_CATEGORY = "Afbetaling openstaande community-gelden";
 
 export function openCommunityClaimById(id: string) {
   return OPEN_COMMUNITY_CLAIMS.find((c) => c.id === id) ?? null;

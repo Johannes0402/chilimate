@@ -117,7 +117,7 @@ export async function POST(request: Request) {
     const claim = claimIdRaw ? openCommunityClaimById(claimIdRaw) : null;
     if (claimIdRaw && !claim) {
       return NextResponse.json(
-        { error: "Onbekende openstaande schuld." },
+        { error: "Onbekend openstaand community-geld." },
         { status: 400 },
       );
     }

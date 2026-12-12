@@ -79,7 +79,7 @@ export function OpenClaimsAlert({
               Openstaande community-gelden
             </h2>
             <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted-foreground">
-              Alle bekende openstaande community-schulden zijn via het kasboek
+              Alle bekende openstaande community-gelden zijn via het kasboek
               afbetaald.
             </p>
           </div>
@@ -122,7 +122,7 @@ export function OpenClaimsAlert({
             >
               kasboek
             </Link>{" "}
-            onder “Openstaande schuld afbetalen” — na goedkeuring daalt dit
+            onder “Openstaande community-gelden” — na goedkeuring daalt dit
             rode totaal.
           </p>
         </div>
