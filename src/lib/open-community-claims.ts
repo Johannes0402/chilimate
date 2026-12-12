@@ -142,9 +142,22 @@ export function claimAmountUsd(
   eurUsd = 1.1,
 ): number {
   if (claim.amountEur != null) {
-    return Math.round(claim.amountEur * eurUsd * 100) / 100;
+    const eur =
+      claim.id === "marius-voorland"
+        ? mariusAmortizationTotals(claim.amountEur).totalPayment
+        : claim.amountEur;
+    return Math.round(eur * eurUsd * 100) / 100;
   }
   return claim.amountUsd;
+}
+
+/** Display EUR for a claim (Marius = hoofdsom + 3% rente). */
+export function claimDisplayEur(claim: OpenCommunityClaim): number | null {
+  if (claim.amountEur == null) return null;
+  if (claim.id === "marius-voorland") {
+    return mariusAmortizationTotals(claim.amountEur).totalPayment;
+  }
+  return claim.amountEur;
 }
 
 export function openCommunityClaimsTotalUsd(eurUsd = 1.1) {

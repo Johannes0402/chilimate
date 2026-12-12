@@ -40,6 +40,7 @@ import {
   MARIUS_ANNUAL_INTEREST_RATE,
   MARIUS_INVESTOR_SCENARIOS,
   MARIUS_REPAYMENT_MONTHS,
+  claimDisplayEur,
   mariusAmortizationTotals,
   monthlyRepaymentPerPerson,
   openCommunityClaimById,
@@ -292,13 +293,16 @@ export function KasboekClient({
             </SelectTrigger>
             <SelectContent>
               <SelectItem value={NONE_CLAIM}>Geen — normale boeking</SelectItem>
-              {openClaims.map((c) => (
-                <SelectItem key={c.id} value={c.id}>
-                  {c.amountEur != null
-                    ? `${c.label} · ${money(c.amountEur, "EUR")} ≈ ${money(c.remainingUsd)}`
-                    : `${c.label} · nog ${money(c.remainingUsd)}`}
-                </SelectItem>
-              ))}
+              {openClaims.map((c) => {
+                const displayEur = claimDisplayEur(c);
+                return (
+                  <SelectItem key={c.id} value={c.id}>
+                    {displayEur != null
+                      ? `${c.label} · ${money(displayEur, "EUR")} ≈ ${money(c.remainingUsd)}`
+                      : `${c.label} · nog ${money(c.remainingUsd)}`}
+                  </SelectItem>
+                );
+              })}
             </SelectContent>
           </Select>
           {openClaims.length === 0 ? (
@@ -309,9 +313,13 @@ export function KasboekClient({
             <div className="space-y-1 text-xs text-[#6b1a12]/90">
               <p>
                 Nog open:{" "}
-                {selectedClaim.amountEur != null
-                  ? `${money(selectedClaim.amountEur, "EUR")} ≈ ${money(selectedClaim.remainingUsd)}`
-                  : `${money(selectedClaim.remainingUsd)} van ${money(selectedClaim.amountUsd)}`}
+                {(() => {
+                  const displayEur = claimDisplayEur(selectedClaim);
+                  if (displayEur != null) {
+                    return `${money(displayEur, "EUR")} ≈ ${money(selectedClaim.remainingUsd)}`;
+                  }
+                  return `${money(selectedClaim.remainingUsd)} van ${money(selectedClaim.amountUsd)}`;
+                })()}
                 . Categorie wordt automatisch{" "}
                 <span className="font-medium">{CLAIM_REPAYMENT_CATEGORY}</span>.
                 {selectedClaim.detail ? ` ${selectedClaim.detail}` : ""} Pas na

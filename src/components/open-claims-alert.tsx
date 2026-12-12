@@ -5,6 +5,7 @@ import {
   MARIUS_ANNUAL_INTEREST_RATE,
   MARIUS_INVESTOR_SCENARIOS,
   MARIUS_REPAYMENT_MONTHS,
+  claimDisplayEur,
   mariusAmortizationTotals,
   monthlyRepaymentPerPerson,
   openCommunityClaimsRemainingTotal,
@@ -51,9 +52,17 @@ function ClaimRow({ claim }: { claim: OpenCommunityClaimBalance }) {
     claim.amountUsd > 0
       ? Math.min(100, Math.round((claim.paidUsd / claim.amountUsd) * 100))
       : 100;
+  const displayEur = claimDisplayEur(claim);
   const remainingLabel =
-    claim.amountEur != null
-      ? `${money(claim.amountEur, "EUR")} ≈ ${money(claim.remainingUsd)}`
+    displayEur != null
+      ? `${money(
+          claim.amountUsd > 0
+            ? Math.round(
+                (claim.remainingUsd / claim.amountUsd) * displayEur * 100,
+              ) / 100
+            : displayEur,
+          "EUR",
+        )} ≈ ${money(claim.remainingUsd)}`
       : money(claim.remainingUsd);
 
   return (
