@@ -55,6 +55,8 @@ export type LedgerTransaction = {
   receipt_name?: string;
   receipt_mime?: string;
   has_receipt?: boolean | string;
+  /** When set, this booking repays an open community claim (see open-community-claims). */
+  claim_id?: string | null;
   /** Display name of the admin who approved/rejected (joined). */
   approved_by_name?: string | null;
 };

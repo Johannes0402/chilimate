@@ -7,6 +7,10 @@ import { newId } from "@/lib/ids";
 import { jsonSafe } from "@/lib/json";
 import { RECEIPT_MAX_BYTES, parseReceiptFile, parseReceiptPayload } from "@/lib/receipts";
 import { BodyTooLargeError, requestWithLimitedBody } from "@/lib/request-meta";
+import {
+  CLAIM_REPAYMENT_CATEGORY,
+  openCommunityClaimById,
+} from "@/lib/open-community-claims";
 import { ensureSeeded } from "@/lib/seed";
 import { getFxRates, listTransactions } from "@/lib/queries";
 
@@ -37,6 +41,7 @@ type TxBody = {
   direction?: "in" | "uit";
   paid_by_name?: string;
   transaction_date?: string;
+  claim_id?: string | null;
   receipt?: {
     filename?: string;
     mime?: string;
@@ -60,6 +65,7 @@ async function readTransactionBody(request: Request): Promise<TxBody> {
       direction: String(form.get("direction") || "uit") as TxBody["direction"],
       paid_by_name: String(form.get("paid_by_name") || "").slice(0, 120),
       transaction_date: String(form.get("transaction_date") || "").slice(0, 32),
+      claim_id: String(form.get("claim_id") || "").slice(0, 80) || null,
       receiptFile: receipt instanceof File ? receipt : null,
     };
   }
@@ -72,6 +78,7 @@ async function readTransactionBody(request: Request): Promise<TxBody> {
     description: json.description?.slice(0, 2000),
     paid_by_name: json.paid_by_name?.slice(0, 120),
     transaction_date: json.transaction_date?.slice(0, 32),
+    claim_id: json.claim_id?.slice(0, 80) || null,
   };
 }
 
@@ -105,7 +112,18 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Bedrag moet groter dan 0 zijn." }, { status: 400 });
     }
     const currency = parseCurrency(body.currency);
-    const category = body.category?.trim();
+    let category = body.category?.trim() ?? "";
+    const claimIdRaw = body.claim_id?.trim() || "";
+    const claim = claimIdRaw ? openCommunityClaimById(claimIdRaw) : null;
+    if (claimIdRaw && !claim) {
+      return NextResponse.json(
+        { error: "Onbekende openstaande schuld." },
+        { status: 400 },
+      );
+    }
+    if (claim) {
+      category = CLAIM_REPAYMENT_CATEGORY;
+    }
     if (!category) {
       return NextResponse.json({ error: "Kies een categorie." }, { status: 400 });
     }
@@ -125,13 +143,16 @@ export async function POST(request: Request) {
     const amountUsd = toUsd(amount, currency, rates);
     const date = body.transaction_date || new Date().toISOString().slice(0, 10);
     const id = newId();
+    const description =
+      body.description?.trim() ||
+      (claim ? `Afbetaling: ${claim.label}` : "");
 
     // Always pending — another admin must approve (never the booker via as_approved).
     const rows = await sql(
       `insert into transactions
-        (id, amount, currency, fx_rate, amount_usd, category, description, funding, direction, status, paid_by_name, transaction_date, created_by, approved_by, approved_at, receipt_name, receipt_mime)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,'pending',$10,$11,$12,null,null,$13,$14)
-       returning id, amount, currency, fx_rate, amount_usd, category, description, funding, direction, status, paid_by_name, transaction_date, created_by, approved_by, approved_at, created_at, receipt_name, receipt_mime`,
+        (id, amount, currency, fx_rate, amount_usd, category, description, funding, direction, status, paid_by_name, transaction_date, created_by, approved_by, approved_at, receipt_name, receipt_mime, claim_id)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,'pending',$10,$11,$12,null,null,$13,$14,$15)
+       returning id, amount, currency, fx_rate, amount_usd, category, description, funding, direction, status, paid_by_name, transaction_date, created_by, approved_by, approved_at, created_at, receipt_name, receipt_mime, claim_id`,
       [
         id,
         amount,
@@ -139,7 +160,7 @@ export async function POST(request: Request) {
         fx,
         amountUsd,
         category,
-        body.description?.trim() ?? "",
+        description,
         funding,
         direction,
         body.paid_by_name?.trim() || user.name,
@@ -147,6 +168,7 @@ export async function POST(request: Request) {
         user.id,
         receipt.filename,
         receipt.mime,
+        claim?.id ?? null,
       ],
     );
 

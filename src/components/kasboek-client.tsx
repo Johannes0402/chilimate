@@ -35,8 +35,15 @@ import {
   type AppCurrency,
   type FxRates,
 } from "@/lib/format";
+import {
+  CLAIM_REPAYMENT_CATEGORY,
+  openCommunityClaimById,
+  type OpenCommunityClaimBalance,
+} from "@/lib/open-community-claims";
 import { prepareReceiptFile } from "@/lib/prepare-receipt";
 import type { LedgerTransaction, SessionUser } from "@/lib/types";
+
+const NONE_CLAIM = "__none__";
 
 function hasReceipt(t: LedgerTransaction) {
   if (t.has_receipt === true || t.has_receipt === "t" || t.has_receipt === "true") {
@@ -69,10 +76,12 @@ export function KasboekClient({
   user,
   transactions,
   fxRates,
+  openClaims,
 }: {
   user: SessionUser;
   transactions: LedgerTransaction[];
   fxRates: FxRates;
+  openClaims: OpenCommunityClaimBalance[];
 }) {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
@@ -83,8 +92,16 @@ export function KasboekClient({
   const [category, setCategory] = useState<string>(CATEGORIES[0]);
   const [direction, setDirection] = useState<"in" | "uit">("uit");
   const [funding, setFunding] = useState<"kas" | "voorgeschoten">("kas");
+  const [claimId, setClaimId] = useState<string>(NONE_CLAIM);
+  const [description, setDescription] = useState("");
   const [receiptName, setReceiptName] = useState<string>("");
   const [showTips, setShowTips] = useState(false);
+
+  const selectedClaim =
+    claimId !== NONE_CLAIM
+      ? openClaims.find((c) => c.id === claimId) ?? null
+      : null;
+  const isClaimRepayment = Boolean(selectedClaim);
 
   const rows = useMemo(() => {
     if (filter === "all") return transactions;
@@ -122,8 +139,11 @@ export function KasboekClient({
     const payload = new FormData();
     payload.set("amount", String(form.get("amount") ?? ""));
     payload.set("currency", currency);
-    payload.set("category", category);
-    payload.set("description", String(form.get("description") ?? ""));
+    payload.set(
+      "category",
+      isClaimRepayment ? CLAIM_REPAYMENT_CATEGORY : category,
+    );
+    payload.set("description", description);
     payload.set("funding", funding);
     payload.set("direction", direction);
     payload.set("paid_by_name", String(form.get("paid_by_name") ?? ""));
@@ -131,6 +151,9 @@ export function KasboekClient({
       "transaction_date",
       String(form.get("transaction_date") ?? ""),
     );
+    if (selectedClaim) {
+      payload.set("claim_id", selectedClaim.id);
+    }
     payload.set("receipt", receipt, receipt.name);
 
     const result = await apiRequest<{ error?: string }>("/api/transactions", {
@@ -148,12 +171,38 @@ export function KasboekClient({
       return;
     }
 
-    toast.success("Ingediend — een andere admin moet goedkeuren");
+    toast.success(
+      selectedClaim
+        ? "Afbetaling ingediend — na goedkeuring daalt het rode openstaande totaal"
+        : "Ingediend — een andere admin moet goedkeuren",
+    );
     formEl.reset();
     setReceiptName("");
     setAmountDraft("");
     setCurrency("USD");
+    setClaimId(NONE_CLAIM);
+    setDescription("");
+    setCategory(CATEGORIES[0]);
+    setDirection("uit");
+    setFunding("kas");
     router.refresh();
+  }
+
+  function selectClaim(next: string) {
+    setClaimId(next);
+    if (next === NONE_CLAIM) {
+      if (category === CLAIM_REPAYMENT_CATEGORY) {
+        setCategory(CATEGORIES[0]);
+      }
+      return;
+    }
+    const claim = openClaims.find((c) => c.id === next);
+    if (!claim) return;
+    setCategory(CLAIM_REPAYMENT_CATEGORY);
+    setDirection("uit");
+    setDescription((prev) =>
+      prev.trim() ? prev : `Afbetaling: ${claim.label}`,
+    );
   }
 
   async function review(id: string, status: "approved" | "rejected") {
@@ -203,8 +252,43 @@ export function KasboekClient({
           <Hint>
             Voeg altijd een factuur of bon toe (PDF of foto; iPhone HEIC wordt
             omgezet). Goedkeuren doet een andere admin. EUR/NIO → USD via live
-            koers.
+            koers. Kies bij afbetaling van een openstaande schuld die schuld
+            hieronder — na goedkeuring daalt het rode veld op het dashboard.
           </Hint>
+        </div>
+
+        <div className="space-y-2 rounded-xl border border-[#b42318]/25 bg-[color-mix(in_oklab,#b42318_6%,var(--background))] p-3">
+          <Label>Openstaande schuld afbetalen</Label>
+          <Select value={claimId} onValueChange={selectClaim}>
+            <SelectTrigger className="h-11 md:h-8">
+              <SelectValue placeholder="Geen — normale boeking" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={NONE_CLAIM}>Geen — normale boeking</SelectItem>
+              {openClaims.map((c) => (
+                <SelectItem key={c.id} value={c.id}>
+                  {c.label} · nog {money(c.remainingUsd)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {openClaims.length === 0 ? (
+            <p className="text-xs text-muted-foreground">
+              Geen openstaande community-schulden meer.
+            </p>
+          ) : selectedClaim ? (
+            <p className="text-xs text-[#6b1a12]/90">
+              Nog open: {money(selectedClaim.remainingUsd)} van{" "}
+              {money(selectedClaim.amountUsd)}. Categorie wordt automatisch{" "}
+              <span className="font-medium">{CLAIM_REPAYMENT_CATEGORY}</span>.
+              Pas na goedkeuring daalt het dashboard-totaal.
+            </p>
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              Optioneel: koppel deze boeking aan een openstaande
+              community-schuld.
+            </p>
+          )}
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3">
@@ -275,7 +359,20 @@ export function KasboekClient({
           </div>
           <div className="space-y-2">
             <Label>Categorie</Label>
-            <Select value={category} onValueChange={setCategory}>
+            <Select
+              value={isClaimRepayment ? CLAIM_REPAYMENT_CATEGORY : category}
+              onValueChange={(v) => {
+                if (v === CLAIM_REPAYMENT_CATEGORY && claimId === NONE_CLAIM) {
+                  setCategory(v);
+                  return;
+                }
+                if (v !== CLAIM_REPAYMENT_CATEGORY) {
+                  setClaimId(NONE_CLAIM);
+                }
+                setCategory(v);
+              }}
+              disabled={isClaimRepayment}
+            >
               <SelectTrigger className="h-11 md:h-8">
                 <SelectValue />
               </SelectTrigger>
@@ -333,6 +430,8 @@ export function KasboekClient({
               rows={2}
               placeholder="Kort wat / waarom"
               className="min-h-11 text-base md:text-sm"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
             />
           </div>
         </div>
@@ -404,6 +503,9 @@ export function KasboekClient({
                 <p className="mt-2 text-sm text-muted-foreground">
                   {t.description || "—"} · {t.funding} · {t.paid_by_name}
                   {t.currency !== "USD" ? ` · bon ${money(t.amount, t.currency)}` : ""}
+                  {t.claim_id
+                    ? ` · schuld: ${openCommunityClaimById(t.claim_id)?.label ?? t.claim_id}`
+                    : ""}
                 </p>
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                   <StatusBadge t={t} />
@@ -481,6 +583,9 @@ export function KasboekClient({
                         {t.description || "—"} · {t.funding} · {t.paid_by_name}
                         {t.currency !== "USD"
                           ? ` · bon ${money(t.amount, t.currency)}`
+                          : ""}
+                        {t.claim_id
+                          ? ` · schuld: ${openCommunityClaimById(t.claim_id)?.label ?? t.claim_id}`
                           : ""}
                       </p>
                       {hasReceipt(t) ? (

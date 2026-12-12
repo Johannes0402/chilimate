@@ -87,7 +87,7 @@ export async function listTransactions(status?: string) {
     select t.id, t.amount, t.currency, t.fx_rate, t.amount_usd, t.category,
            t.description, t.funding, t.direction, t.status, t.paid_by_name,
            t.transaction_date, t.created_by, t.approved_by, t.approved_at,
-           t.created_at, t.receipt_name, t.receipt_mime,
+           t.created_at, t.receipt_name, t.receipt_mime, t.claim_id,
            approver.name as approved_by_name,
            exists(
              select 1 from transaction_receipts r where r.transaction_id = t.id
@@ -106,6 +106,22 @@ export async function listTransactions(status?: string) {
     `${select}
      order by t.transaction_date desc, t.created_at desc`,
   );
+}
+
+/** Sum of approved kasboek amounts linked to each open community claim. */
+export async function claimRepaymentsPaidByClaimId() {
+  await readyDb();
+  const rows = await sql<{ claim_id: string; paid_usd: string }>(
+    `select claim_id, coalesce(sum(amount_usd), 0)::text as paid_usd
+     from transactions
+     where status = 'approved'
+       and claim_id is not null
+       and claim_id <> ''
+     group by claim_id`,
+  );
+  return Object.fromEntries(
+    rows.map((r) => [r.claim_id, Number(r.paid_usd) || 0]),
+  ) as Record<string, number>;
 }
 
 export async function dashboardStats() {

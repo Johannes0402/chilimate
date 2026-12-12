@@ -16,7 +16,9 @@ import {
 } from "@/components/ui/table";
 import { getSessionUser } from "@/lib/auth";
 import { money, formatDate, num } from "@/lib/format";
+import { openCommunityClaimBalances } from "@/lib/open-community-claims";
 import {
+  claimRepaymentsPaidByClaimId,
   communityDueStatus,
   dashboardStats,
   getCommunityDueSettings,
@@ -28,18 +30,27 @@ import {
 
 export default async function DashboardPage() {
   const user = await getSessionUser();
-  const [stats, communityName, categories, pending, meetings, dueSettings] =
-    await Promise.all([
-      dashboardStats(),
-      getCommunityName(),
-      spendingByCategory(),
-      listTransactions("pending"),
-      listMeetings(),
-      getCommunityDueSettings(),
-    ]);
+  const [
+    stats,
+    communityName,
+    categories,
+    pending,
+    meetings,
+    dueSettings,
+    claimPaid,
+  ] = await Promise.all([
+    dashboardStats(),
+    getCommunityName(),
+    spendingByCategory(),
+    listTransactions("pending"),
+    listMeetings(),
+    getCommunityDueSettings(),
+    claimRepaymentsPaidByClaimId(),
+  ]);
   const dues = await communityDueStatus(dueSettings.startYear);
   const dueOpen = dues.filter((d) => d.status !== "betaald").length;
   const duePaid = dues.filter((d) => d.status === "betaald").length;
+  const claimBalances = openCommunityClaimBalances(claimPaid);
 
   return (
     <div>
@@ -75,7 +86,7 @@ export default async function DashboardPage() {
         />
       </div>
 
-      <OpenClaimsAlert />
+      <OpenClaimsAlert balances={claimBalances} />
 
       <section className="mb-8 rounded-2xl border border-border/80 bg-card/90 p-5 shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-3">

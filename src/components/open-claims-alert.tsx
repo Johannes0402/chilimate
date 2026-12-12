@@ -1,14 +1,100 @@
+import Link from "next/link";
 import { money } from "@/lib/format";
-import {
-  OPEN_COMMUNITY_CLAIMS,
-  openCommunityClaimsTotalUsd,
-} from "@/lib/open-community-claims";
+import type { OpenCommunityClaimBalance } from "@/lib/open-community-claims";
+import { openCommunityClaimsRemainingTotal } from "@/lib/open-community-claims";
+
+function ClaimRow({ claim }: { claim: OpenCommunityClaimBalance }) {
+  const progress =
+    claim.amountUsd > 0
+      ? Math.min(100, Math.round((claim.paidUsd / claim.amountUsd) * 100))
+      : 100;
+
+  return (
+    <li className="space-y-1.5">
+      <div className="flex items-baseline justify-between gap-3 text-sm">
+        <span
+          className={
+            claim.settled
+              ? "text-muted-foreground line-through"
+              : "text-foreground/90"
+          }
+        >
+          {claim.label}
+        </span>
+        <span
+          className={
+            claim.settled
+              ? "shrink-0 font-medium text-[var(--canopy)]"
+              : "shrink-0 font-medium text-[#8f1d14]"
+          }
+        >
+          {claim.settled ? "Afbetaald" : money(claim.remainingUsd)}
+        </span>
+      </div>
+      {claim.paidUsd > 0 && !claim.settled ? (
+        <div className="space-y-1">
+          <div className="h-1.5 overflow-hidden rounded-full bg-[#b42318]/15">
+            <div
+              className="h-full rounded-full bg-[var(--canopy)] transition-[width]"
+              style={{ width: `${progress}%` }}
+            />
+          </div>
+          <p className="text-[11px] text-[#6b1a12]/75">
+            {money(claim.paidUsd)} van {money(claim.amountUsd)} afgelost
+          </p>
+        </div>
+      ) : null}
+    </li>
+  );
+}
 
 /** Dashboard callout: open claims visible to every signed-in member. */
-export function OpenClaimsAlert() {
-  const total = openCommunityClaimsTotalUsd();
-  const expliciet = OPEN_COMMUNITY_CLAIMS.filter((c) => c.group === "expliciet");
-  const overleg = OPEN_COMMUNITY_CLAIMS.filter((c) => c.group === "overleg");
+export function OpenClaimsAlert({
+  balances,
+}: {
+  balances: OpenCommunityClaimBalance[];
+}) {
+  const remaining = openCommunityClaimsRemainingTotal(balances);
+  const original = balances.reduce((sum, c) => sum + c.amountUsd, 0);
+  const paidTotal = Math.max(0, original - remaining);
+  const expliciet = balances.filter((c) => c.group === "expliciet");
+  const overleg = balances.filter((c) => c.group === "overleg");
+  const allSettled = remaining <= 0.009;
+
+  if (allSettled) {
+    return (
+      <section
+        aria-labelledby="open-claims-heading"
+        className="mb-8 rounded-2xl border border-[var(--canopy)]/35 bg-[color-mix(in_oklab,var(--canopy)_8%,var(--background))] p-5 shadow-sm"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-[var(--canopy)]">
+              Afgewikkeld
+            </p>
+            <h2
+              id="open-claims-heading"
+              className="font-heading mt-1 text-xl font-semibold text-[var(--canopy)] md:text-2xl"
+            >
+              Openstaande community-gelden
+            </h2>
+            <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted-foreground">
+              Alle bekende openstaande community-schulden zijn via het kasboek
+              afbetaald.
+            </p>
+          </div>
+          <div className="rounded-xl border border-[var(--canopy)]/30 bg-[var(--canopy)]/10 px-4 py-3 text-right">
+            <p className="text-xs font-medium uppercase tracking-wide text-[var(--canopy)]">
+              Nog open
+            </p>
+            <p className="font-heading mt-1 text-2xl font-semibold text-[var(--canopy)] md:text-3xl">
+              {money(0)}
+            </p>
+          </div>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section
@@ -29,8 +115,15 @@ export function OpenClaimsAlert() {
           <p className="mt-2 max-w-3xl text-sm leading-relaxed text-[#6b1a12]/90">
             Dit zijn investeringen door uitstappende deelnemers én uitgaven door
             individuele investeerders die (nog) niet via de community-kas zijn
-            verrekend. Chilamate moet hierover een duidelijk besluit nemen: wat
-            neemt de community over, wat blijft privé, en hoe wordt afgewikkeld?
+            verrekend. Afbetalingen boek je in het{" "}
+            <Link
+              href="/kasboek"
+              className="font-medium underline underline-offset-2"
+            >
+              kasboek
+            </Link>{" "}
+            onder “Openstaande schuld afbetalen” — na goedkeuring daalt dit
+            rode totaal.
           </p>
         </div>
         <div className="rounded-xl border border-[#b42318]/35 bg-[#b42318]/10 px-4 py-3 text-right">
@@ -38,25 +131,22 @@ export function OpenClaimsAlert() {
             Totaal open
           </p>
           <p className="font-heading mt-1 text-2xl font-semibold text-[#8f1d14] md:text-3xl">
-            {money(total)}
+            {money(remaining)}
           </p>
+          {paidTotal > 0 ? (
+            <p className="mt-1 text-xs text-[#6b1a12]/80">
+              {money(paidTotal)} afgelost van {money(original)}
+            </p>
+          ) : null}
         </div>
       </div>
 
       <div className="mt-5 grid gap-4 md:grid-cols-2">
         <div>
           <h3 className="text-sm font-semibold text-[#8f1d14]">Expliciet open</h3>
-          <ul className="mt-2 space-y-1.5">
+          <ul className="mt-2 space-y-2.5">
             {expliciet.map((c) => (
-              <li
-                key={c.label}
-                className="flex items-baseline justify-between gap-3 text-sm"
-              >
-                <span className="text-foreground/90">{c.label}</span>
-                <span className="shrink-0 font-medium text-[#8f1d14]">
-                  {money(c.amountUsd)}
-                </span>
-              </li>
+              <ClaimRow key={c.id} claim={c} />
             ))}
           </ul>
         </div>
@@ -64,25 +154,17 @@ export function OpenClaimsAlert() {
           <h3 className="text-sm font-semibold text-[#8f1d14]">
             Open overleg (nader te bepalen)
           </h3>
-          <ul className="mt-2 space-y-1.5">
+          <ul className="mt-2 space-y-2.5">
             {overleg.map((c) => (
-              <li
-                key={c.label}
-                className="flex items-baseline justify-between gap-3 text-sm"
-              >
-                <span className="text-foreground/90">{c.label}</span>
-                <span className="shrink-0 font-medium text-[#8f1d14]">
-                  {money(c.amountUsd)}
-                </span>
-              </li>
+              <ClaimRow key={c.id} claim={c} />
             ))}
           </ul>
         </div>
       </div>
 
       <p className="mt-4 border-t border-[#b42318]/25 pt-3 text-xs text-[#6b1a12]/85">
-        Marius-lening voorland is hier niet meegenomen (gedekt). Bedragen staan
-        niet in de kasstand — die is $0.
+        Marius-lening voorland is hier niet meegenomen (gedekt). Goedgekeurde
+        afbetalingen in het kasboek verlagen dit overzicht automatisch.
       </p>
     </section>
   );
