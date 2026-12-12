@@ -23,7 +23,7 @@ export const OPEN_COMMUNITY_CLAIMS: OpenCommunityClaim[] = [
     id: "bos-achter-tom",
     label: "Aanschaf bos achter Tom",
     amountUsd: 2000,
-    group: "expliciet",
+    group: "overleg",
   },
   {
     id: "erlin-tom",
