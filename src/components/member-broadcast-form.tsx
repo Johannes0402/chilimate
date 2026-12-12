@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import { apiRequest } from "@/lib/api-fetch";
@@ -10,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
 export function MemberBroadcastForm() {
+  const router = useRouter();
   const [loading, setLoading] = useState(false);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -58,6 +60,7 @@ export function MemberBroadcastForm() {
       toast.success(`Verstuurd naar ${mail?.sent ?? 0} leden`);
       form.reset();
     }
+    router.refresh();
   }
 
   return (
@@ -67,8 +70,8 @@ export function MemberBroadcastForm() {
     >
       <h2 className="font-heading text-lg font-semibold">Mail aan alle leden</h2>
       <Hint>
-        Voor urgente zaken: titel + tekst naar ieder actief account. Gebruik dit
-        spaarzaam — iedereen krijgt dezelfde e-mail.
+        Voor urgente zaken: titel + tekst naar ieder actief account. Verzonden
+        berichten blijven hieronder zichtbaar voor admins.
       </Hint>
       <div className="space-y-2">
         <Label htmlFor="broadcast_title">Titel</Label>

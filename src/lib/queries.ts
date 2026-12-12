@@ -12,6 +12,7 @@ import type {
   Investor,
   LedgerTransaction,
   Meeting,
+  OutboundEmail,
 } from "./types";
 
 export async function readyDb() {
@@ -218,6 +219,36 @@ export async function listPendingPasswordResets() {
      where r.status = 'pending'
      order by r.created_at`,
   );
+}
+
+export async function listOutboundEmails(limit = 40) {
+  await readyDb();
+  const rows = await sql<
+    Omit<OutboundEmail, "recipients"> & { recipients: unknown }
+  >(
+    `select id, kind, subject, body, sent_by, sent_by_name, recipient_count,
+            recipients, sent_count, failed_count, error, created_at
+     from outbound_emails
+     order by created_at desc
+     limit $1`,
+    [Math.min(Math.max(limit, 1), 100)],
+  );
+  return rows.map((row) => {
+    let recipients: OutboundEmail["recipients"] = [];
+    const raw = row.recipients;
+    if (Array.isArray(raw)) {
+      recipients = raw
+        .map((r) => {
+          if (!r || typeof r !== "object") return null;
+          const email = String((r as { email?: unknown }).email ?? "").trim();
+          const name = String((r as { name?: unknown }).name ?? "").trim();
+          if (!email) return null;
+          return { email, name };
+        })
+        .filter((r): r is { email: string; name: string } => Boolean(r));
+    }
+    return { ...row, recipients };
+  });
 }
 
 export async function spendingByCategory() {

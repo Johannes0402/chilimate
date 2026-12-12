@@ -1,5 +1,7 @@
 import { sql } from "@/lib/db";
+import { newId } from "@/lib/ids";
 import { readyDb } from "@/lib/queries";
+import type { OutboundEmailKind, SessionUser } from "@/lib/types";
 
 export type MailRecipient = { email: string; name: string };
 
@@ -18,6 +20,7 @@ export type MeetingMailResult = {
   sent: number;
   failed: number;
   error?: string;
+  logId?: string;
 };
 
 function normalizeSecret(raw: string) {
@@ -124,6 +127,43 @@ async function sendResendBatch(
   return { sent, failed, error: failed > 0 ? lastError : undefined };
 }
 
+async function logOutboundEmail(input: {
+  kind: OutboundEmailKind;
+  subject: string;
+  body: string;
+  recipients: MailRecipient[];
+  result: Pick<MeetingMailResult, "sent" | "failed" | "error">;
+  actor?: SessionUser | null;
+}) {
+  const id = newId();
+  try {
+    await readyDb();
+    await sql(
+      `insert into outbound_emails
+        (id, kind, subject, body, sent_by, sent_by_name, recipient_count,
+         recipients, sent_count, failed_count, error)
+       values ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,$11)`,
+      [
+        id,
+        input.kind,
+        input.subject.slice(0, 200),
+        input.body.slice(0, 20_000),
+        input.actor?.id ?? null,
+        input.actor?.name ?? "",
+        input.recipients.length,
+        JSON.stringify(input.recipients),
+        input.result.sent,
+        input.result.failed,
+        input.result.error ?? "",
+      ],
+    );
+    return id;
+  } catch (error) {
+    console.error("outbound_emails log failed", error);
+    return undefined;
+  }
+}
+
 function buildMeetingEmail(input: MeetingMailInput) {
   const link = `${appOrigin()}/vergaderingen/${input.meetingId}`;
   const dateLabel = formatMeetingDate(input.meetingDate);
@@ -171,7 +211,7 @@ function buildMeetingEmail(input: MeetingMailInput) {
     `Open: ${link}`,
   ].join("\n");
 
-  return { subject, html, text };
+  return { subject, html, text, bodyForLog: input.body.trim() };
 }
 
 function buildBroadcastEmail(title: string, body: string) {
@@ -203,13 +243,17 @@ function buildBroadcastEmail(title: string, body: string) {
     "(noreply@mail.chilimate.com is alleen verzenden)",
     appOrigin(),
   ].join("\n");
-  return { subject, html, text };
+  return { subject, html, text, bodyForLog: bodyText };
 }
 
-/** Admin broadcast to every active member. Fail-soft result shape. */
-export async function sendBroadcastToMembers(input: {
-  title: string;
-  body: string;
+async function sendPreparedMail(input: {
+  kind: OutboundEmailKind;
+  subject: string;
+  html: string;
+  text: string;
+  bodyForLog: string;
+  recipients: MailRecipient[];
+  actor?: SessionUser | null;
 }): Promise<MeetingMailResult> {
   const { apiKey, from, replyTo } = mailCredentials();
   if (!apiKey || !from) {
@@ -221,7 +265,43 @@ export async function sendBroadcastToMembers(input: {
       error: "E-mail is niet geconfigureerd (RESEND_API_KEY / EMAIL_FROM).",
     };
   }
+  if (input.recipients.length === 0) {
+    return { configured: true, attempted: 0, sent: 0, failed: 0 };
+  }
 
+  const payloads = input.recipients.map((r) => ({
+    from,
+    to: [r.email],
+    reply_to: replyTo,
+    subject: input.subject,
+    html: input.html,
+    text: input.text,
+  }));
+
+  const batch = await sendResendBatch(apiKey, payloads);
+  const logId = await logOutboundEmail({
+    kind: input.kind,
+    subject: input.subject,
+    body: input.bodyForLog,
+    recipients: input.recipients,
+    result: batch,
+    actor: input.actor,
+  });
+
+  return {
+    configured: true,
+    attempted: input.recipients.length,
+    ...batch,
+    logId,
+  };
+}
+
+/** Admin broadcast to every active member. Fail-soft result shape. */
+export async function sendBroadcastToMembers(input: {
+  title: string;
+  body: string;
+  actor?: SessionUser | null;
+}): Promise<MeetingMailResult> {
   const title = input.title.trim().slice(0, 200);
   const body = input.body.trim().slice(0, 20_000);
   if (!title || !body) {
@@ -247,43 +327,98 @@ export async function sendBroadcastToMembers(input: {
     };
   }
 
-  if (recipients.length === 0) {
-    return { configured: true, attempted: 0, sent: 0, failed: 0 };
+  const prepared = buildBroadcastEmail(title, body);
+  return sendPreparedMail({
+    kind: "broadcast",
+    subject: prepared.subject,
+    html: prepared.html,
+    text: prepared.text,
+    bodyForLog: prepared.bodyForLog,
+    recipients,
+    actor: input.actor,
+  });
+}
+
+/** Send the same style broadcast to a specific set of addresses. */
+export async function sendTargetedMemberMail(input: {
+  title: string;
+  body: string;
+  emails: string[];
+  actor?: SessionUser | null;
+}): Promise<MeetingMailResult> {
+  const title = input.title.trim().slice(0, 200);
+  const body = input.body.trim().slice(0, 20_000);
+  if (!title || !body) {
+    return {
+      configured: true,
+      attempted: 0,
+      sent: 0,
+      failed: 0,
+      error: "Titel en tekst zijn verplicht.",
+    };
   }
 
-  const { subject, html, text } = buildBroadcastEmail(title, body);
-  const payloads = recipients.map((r) => ({
-    from,
-    to: [r.email],
-    reply_to: replyTo,
-    subject,
-    html,
-    text,
-  }));
+  const wanted = [
+    ...new Set(
+      input.emails
+        .map((e) => e.trim().toLowerCase())
+        .filter((e) => e.includes("@") && e.length <= 254),
+    ),
+  ];
+  if (wanted.length === 0) {
+    return {
+      configured: true,
+      attempted: 0,
+      sent: 0,
+      failed: 0,
+      error: "Geen geldig e-mailadres.",
+    };
+  }
 
-  const batch = await sendResendBatch(apiKey, payloads);
-  return {
-    configured: true,
-    attempted: recipients.length,
-    ...batch,
-  };
+  let recipients: MailRecipient[];
+  try {
+    await readyDb();
+    recipients = await sql<MailRecipient>(
+      `select email, name from users
+       where active = true and lower(email) = any($1::text[])
+       order by name`,
+      [wanted],
+    );
+  } catch (error) {
+    return {
+      configured: true,
+      attempted: 0,
+      sent: 0,
+      failed: 0,
+      error: error instanceof Error ? error.message : "Ontvangers laden mislukt.",
+    };
+  }
+
+  // Allow mailing an address even if not yet linked as a user row match —
+  // fall back to the raw address so new members still get the copy.
+  const found = new Set(recipients.map((r) => r.email.toLowerCase()));
+  for (const email of wanted) {
+    if (!found.has(email)) {
+      recipients.push({ email, name: email.split("@")[0] || email });
+    }
+  }
+
+  const prepared = buildBroadcastEmail(title, body);
+  return sendPreparedMail({
+    kind: "targeted",
+    subject: prepared.subject,
+    html: prepared.html,
+    text: prepared.text,
+    bodyForLog: prepared.bodyForLog,
+    recipients,
+    actor: input.actor,
+  });
 }
 
 /** Send meeting report copy to each active user. Fail-soft: never throws. */
 export async function sendMeetingReportEmails(
-  input: MeetingMailInput,
+  input: MeetingMailInput & { actor?: SessionUser | null },
 ): Promise<MeetingMailResult> {
-  const { apiKey, from, replyTo } = mailCredentials();
-  if (!apiKey || !from) {
-    return {
-      configured: false,
-      attempted: 0,
-      sent: 0,
-      failed: 0,
-      error: "E-mail is niet geconfigureerd (RESEND_API_KEY / EMAIL_FROM).",
-    };
-  }
-
   let recipients: MailRecipient[];
   try {
     recipients = await listActiveMailRecipients();
@@ -297,24 +432,73 @@ export async function sendMeetingReportEmails(
     };
   }
 
-  if (recipients.length === 0) {
-    return { configured: true, attempted: 0, sent: 0, failed: 0 };
+  const prepared = buildMeetingEmail(input);
+  return sendPreparedMail({
+    kind: "meeting",
+    subject: prepared.subject,
+    html: prepared.html,
+    text: prepared.text,
+    bodyForLog: prepared.bodyForLog,
+    recipients,
+    actor: input.actor,
+  });
+}
+
+const PENDING_KEY = "pending_targeted_mail";
+
+/** One-shot queue processed when an admin opens Beheer (after deploy). */
+export async function queueTargetedMail(payload: {
+  title: string;
+  body: string;
+  emails: string[];
+}) {
+  await readyDb();
+  await sql(
+    `insert into settings (key, value) values ($1, $2)
+     on conflict (key) do update set value = excluded.value`,
+    [PENDING_KEY, JSON.stringify(payload)],
+  );
+}
+
+/** Deliver any queued targeted mail; returns a short status for the UI. */
+export async function processPendingTargetedMail(
+  actor: SessionUser,
+): Promise<string | null> {
+  await readyDb();
+  const rows = await sql<{ value: string }>(
+    `select value from settings where key = $1 limit 1`,
+    [PENDING_KEY],
+  );
+  const raw = rows[0]?.value?.trim();
+  if (!raw) return null;
+
+  let payload: { title?: string; body?: string; emails?: string[] };
+  try {
+    payload = JSON.parse(raw) as {
+      title?: string;
+      body?: string;
+      emails?: string[];
+    };
+  } catch {
+    await sql(`delete from settings where key = $1`, [PENDING_KEY]);
+    return "Wachtrij-mail ongeldig — gewist.";
   }
 
-  const { subject, html, text } = buildMeetingEmail(input);
-  const payloads = recipients.map((r) => ({
-    from,
-    to: [r.email],
-    reply_to: replyTo,
-    subject,
-    html,
-    text,
-  }));
+  // Clear first so a retry loop cannot spam.
+  await sql(`delete from settings where key = $1`, [PENDING_KEY]);
 
-  const batch = await sendResendBatch(apiKey, payloads);
-  return {
-    configured: true,
-    attempted: recipients.length,
-    ...batch,
-  };
+  const result = await sendTargetedMemberMail({
+    title: payload.title ?? "",
+    body: payload.body ?? "",
+    emails: payload.emails ?? [],
+    actor,
+  });
+
+  if (!result.configured) {
+    return result.error || "E-mail niet geconfigureerd.";
+  }
+  if (result.error && result.sent === 0) {
+    return `Mail naar wachtrij mislukt: ${result.error}`;
+  }
+  return `Wachtrij-mail verstuurd naar ${result.sent}/${result.attempted} adres(sen).`;
 }

@@ -154,3 +154,20 @@ export type CommunityAgreement = {
   created_at: string;
   updated_at: string;
 };
+
+export type OutboundEmailKind = "broadcast" | "meeting" | "targeted";
+
+export type OutboundEmail = {
+  id: string;
+  kind: OutboundEmailKind;
+  subject: string;
+  body: string;
+  sent_by: string | null;
+  sent_by_name: string;
+  recipient_count: number;
+  recipients: { email: string; name: string }[];
+  sent_count: number;
+  failed_count: number;
+  error: string;
+  created_at: string;
+};

@@ -82,6 +82,7 @@ export async function POST(request: Request) {
       attendees: (body.attendees?.trim() ?? "").slice(0, 1000),
       body: (body.body?.trim() ?? "").slice(0, 20_000),
       actionTitles,
+      actor: admin,
     });
 
     return NextResponse.json({ id: meetingId, email }, { status: 201 });

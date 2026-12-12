@@ -1,17 +1,27 @@
 import { redirect } from "next/navigation";
 import { MemberBroadcastForm } from "@/components/member-broadcast-form";
+import { OutboundEmailsLog } from "@/components/outbound-emails-log";
 import { PageIntro } from "@/components/hint";
 import { UserForm } from "@/components/user-form";
 import { UsersAdmin } from "@/components/users-admin";
 import { getSessionUser } from "@/lib/auth";
-import { listPendingPasswordResets, listUsers } from "@/lib/queries";
+import { processPendingTargetedMail } from "@/lib/email";
+import {
+  listOutboundEmails,
+  listPendingPasswordResets,
+  listUsers,
+} from "@/lib/queries";
 
 export default async function UsersAdminPage() {
   const user = await getSessionUser();
   if (!user || user.role !== "admin") redirect("/");
-  const [users, resets] = await Promise.all([
+
+  const pendingNote = await processPendingTargetedMail(user);
+
+  const [users, resets, outbound] = await Promise.all([
     listUsers(),
     listPendingPasswordResets(),
+    listOutboundEmails(50),
   ]);
 
   return (
@@ -21,6 +31,12 @@ export default async function UsersAdminPage() {
         description="Accounts, rollen, vergrendelingen, laatste bezoek en wachtwoord-resets."
         hint="‘Laatst gezien’ is alleen voor admins: zo zie je of iemand nog meeleest. Bij elke andere gebruiker kun je ‘Nieuw wachtwoord’ zetten. Je eigen wachtwoord wijzig je niet hier."
       />
+
+      {pendingNote ? (
+        <p className="mb-6 rounded-xl border border-[var(--canopy)]/30 bg-[var(--canopy)]/8 px-4 py-3 text-sm text-[var(--canopy)]">
+          {pendingNote}
+        </p>
+      ) : null}
 
       <UsersAdmin
         users={users}
@@ -33,6 +49,7 @@ export default async function UsersAdminPage() {
       </div>
 
       <MemberBroadcastForm />
+      <OutboundEmailsLog emails={outbound} />
 
       <section className="mt-10 max-w-2xl rounded-2xl border border-border/80 bg-card/90 p-5 shadow-sm">
         <h2 className="font-heading text-lg font-semibold">Bronbestanden</h2>
