@@ -20,6 +20,18 @@ export const OPEN_COMMUNITY_CLAIMS: OpenCommunityClaim[] = [
     group: "expliciet",
   },
   {
+    id: "erlin-tom",
+    label: "Land Erlin roundabout (deel Tom)",
+    amountUsd: 800,
+    group: "overleg",
+  },
+  {
+    id: "erlin-michel",
+    label: "Land Erlin roundabout (deel Michel)",
+    amountUsd: 800,
+    group: "overleg",
+  },
+  {
     id: "extra-grond-niels",
     label: "Extra grond achter Veer + Niels (Niels)",
     amountUsd: 1400,
