@@ -43,7 +43,7 @@ export const OPEN_COMMUNITY_CLAIMS: OpenCommunityClaim[] = [
     amountEur: 13_800,
     group: "expliciet",
     detail:
-      "Aflossing vanaf 01-01-2027 door alle investeerders, binnen 24 maanden terugbetaald. Niet te compenseren met openstaande bedragen.",
+      "Aflossing vanaf 01-01-2027 door alle investeerders, binnen 24 maanden terugbetaald, inclusief 3% rente over het openstaande bedrag. Niet te compenseren met openstaande bedragen.",
   },
   {
     id: "extra-grond-niels",

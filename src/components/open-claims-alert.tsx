@@ -2,8 +2,10 @@ import Link from "next/link";
 import { money } from "@/lib/format";
 import type { OpenCommunityClaimBalance } from "@/lib/open-community-claims";
 import {
+  MARIUS_ANNUAL_INTEREST_RATE,
   MARIUS_INVESTOR_SCENARIOS,
   MARIUS_REPAYMENT_MONTHS,
+  mariusAmortizationTotals,
   monthlyRepaymentPerPerson,
   openCommunityClaimsRemainingTotal,
 } from "@/lib/open-community-claims";
@@ -12,23 +14,35 @@ function MariusMonthlyScenarios({ claim }: { claim: OpenCommunityClaimBalance })
   if (claim.id !== "marius-voorland" || claim.amountEur == null || claim.settled) {
     return null;
   }
+  const { totalInterest, totalPayment } = mariusAmortizationTotals(
+    claim.amountEur,
+    MARIUS_REPAYMENT_MONTHS,
+  );
+  const interestPct = Math.round(MARIUS_ANNUAL_INTEREST_RATE * 100);
   return (
-    <ul className="mt-1 space-y-0.5 text-[11px] leading-relaxed text-[#6b1a12]/80">
-      {MARIUS_INVESTOR_SCENARIOS.map((n) => {
-        const m = monthlyRepaymentPerPerson(
-          claim.amountEur!,
-          claim.amountUsd,
-          n,
-          MARIUS_REPAYMENT_MONTHS,
-        );
-        return (
-          <li key={n}>
-            {n} investeerders: {money(m.eur, "EUR")}/pp/mnd ≈ {money(m.usd)}
-            /pp/mnd
-          </li>
-        );
-      })}
-    </ul>
+    <div className="mt-1 space-y-1 text-[11px] leading-relaxed text-[#6b1a12]/80">
+      <p>
+        Hoofdsom {money(claim.amountEur, "EUR")} · rente ({interestPct}%){" "}
+        {money(totalInterest, "EUR")} · totaal {money(totalPayment, "EUR")} ·{" "}
+        {MARIUS_REPAYMENT_MONTHS} mnd
+      </p>
+      <ul className="space-y-0.5">
+        {MARIUS_INVESTOR_SCENARIOS.map((n) => {
+          const m = monthlyRepaymentPerPerson(
+            claim.amountEur!,
+            claim.amountUsd,
+            n,
+            MARIUS_REPAYMENT_MONTHS,
+          );
+          return (
+            <li key={n}>
+              {n} investeerders: {money(m.eur, "EUR")}/pp/mnd ≈ {money(m.usd)}
+              /pp/mnd
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 

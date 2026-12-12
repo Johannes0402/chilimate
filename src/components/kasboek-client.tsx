@@ -37,8 +37,10 @@ import {
 } from "@/lib/format";
 import {
   CLAIM_REPAYMENT_CATEGORY,
+  MARIUS_ANNUAL_INTEREST_RATE,
   MARIUS_INVESTOR_SCENARIOS,
   MARIUS_REPAYMENT_MONTHS,
+  mariusAmortizationTotals,
   monthlyRepaymentPerPerson,
   openCommunityClaimById,
   type OpenCommunityClaimBalance,
@@ -317,20 +319,40 @@ export function KasboekClient({
               </p>
               {selectedClaim.id === "marius-voorland" &&
               selectedClaim.amountEur != null
-                ? MARIUS_INVESTOR_SCENARIOS.map((n) => {
-                    const m = monthlyRepaymentPerPerson(
-                      selectedClaim.amountEur!,
-                      selectedClaim.amountUsd,
-                      n,
+                ? (() => {
+                    const totals = mariusAmortizationTotals(
+                      selectedClaim.amountEur,
                       MARIUS_REPAYMENT_MONTHS,
                     );
-                    return (
-                      <p key={n}>
-                        {n} investeerders: {money(m.eur, "EUR")}/pp/mnd ≈{" "}
-                        {money(m.usd)}/pp/mnd
-                      </p>
+                    const interestPct = Math.round(
+                      MARIUS_ANNUAL_INTEREST_RATE * 100,
                     );
-                  })
+                    return (
+                      <>
+                        <p>
+                          Hoofdsom {money(selectedClaim.amountEur, "EUR")} ·
+                          rente ({interestPct}%){" "}
+                          {money(totals.totalInterest, "EUR")} · totaal{" "}
+                          {money(totals.totalPayment, "EUR")} ·{" "}
+                          {MARIUS_REPAYMENT_MONTHS} mnd
+                        </p>
+                        {MARIUS_INVESTOR_SCENARIOS.map((n) => {
+                          const m = monthlyRepaymentPerPerson(
+                            selectedClaim.amountEur!,
+                            selectedClaim.amountUsd,
+                            n,
+                            MARIUS_REPAYMENT_MONTHS,
+                          );
+                          return (
+                            <p key={n}>
+                              {n} investeerders: {money(m.eur, "EUR")}/pp/mnd ≈{" "}
+                              {money(m.usd)}/pp/mnd
+                            </p>
+                          );
+                        })}
+                      </>
+                    );
+                  })()
                 : null}
             </div>
           ) : (
