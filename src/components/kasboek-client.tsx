@@ -37,6 +37,9 @@ import {
 } from "@/lib/format";
 import {
   CLAIM_REPAYMENT_CATEGORY,
+  MARIUS_INVESTOR_SCENARIOS,
+  MARIUS_REPAYMENT_MONTHS,
+  monthlyRepaymentPerPerson,
   openCommunityClaimById,
   type OpenCommunityClaimBalance,
 } from "@/lib/open-community-claims";
@@ -301,16 +304,35 @@ export function KasboekClient({
               Geen openstaande community-gelden meer.
             </p>
           ) : selectedClaim ? (
-            <p className="text-xs text-[#6b1a12]/90">
-              Nog open:{" "}
-              {selectedClaim.amountEur != null
-                ? `${money(selectedClaim.amountEur, "EUR")} ≈ ${money(selectedClaim.remainingUsd)}`
-                : `${money(selectedClaim.remainingUsd)} van ${money(selectedClaim.amountUsd)}`}
-              . Categorie wordt automatisch{" "}
-              <span className="font-medium">{CLAIM_REPAYMENT_CATEGORY}</span>.
-              {selectedClaim.detail ? ` ${selectedClaim.detail}` : ""} Pas na
-              goedkeuring daalt het dashboard-totaal.
-            </p>
+            <div className="space-y-1 text-xs text-[#6b1a12]/90">
+              <p>
+                Nog open:{" "}
+                {selectedClaim.amountEur != null
+                  ? `${money(selectedClaim.amountEur, "EUR")} ≈ ${money(selectedClaim.remainingUsd)}`
+                  : `${money(selectedClaim.remainingUsd)} van ${money(selectedClaim.amountUsd)}`}
+                . Categorie wordt automatisch{" "}
+                <span className="font-medium">{CLAIM_REPAYMENT_CATEGORY}</span>.
+                {selectedClaim.detail ? ` ${selectedClaim.detail}` : ""} Pas na
+                goedkeuring daalt het dashboard-totaal.
+              </p>
+              {selectedClaim.id === "marius-voorland" &&
+              selectedClaim.amountEur != null
+                ? MARIUS_INVESTOR_SCENARIOS.map((n) => {
+                    const m = monthlyRepaymentPerPerson(
+                      selectedClaim.amountEur!,
+                      selectedClaim.amountUsd,
+                      n,
+                      MARIUS_REPAYMENT_MONTHS,
+                    );
+                    return (
+                      <p key={n}>
+                        {n} investeerders: {money(m.eur, "EUR")}/pp/mnd ≈{" "}
+                        {money(m.usd)}/pp/mnd
+                      </p>
+                    );
+                  })
+                : null}
+            </div>
           ) : (
             <p className="text-xs text-muted-foreground">
               Optioneel: koppel deze boeking aan openstaande community-gelden.

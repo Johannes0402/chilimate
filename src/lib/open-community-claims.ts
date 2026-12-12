@@ -79,6 +79,23 @@ export const OPEN_COMMUNITY_CLAIMS: OpenCommunityClaim[] = [
 
 export const CLAIM_REPAYMENT_CATEGORY = "Afbetaling openstaande community-gelden";
 
+/** Marius loan: 24 months, show pp/month for these headcounts. */
+export const MARIUS_REPAYMENT_MONTHS = 24;
+export const MARIUS_INVESTOR_SCENARIOS = [4, 5, 6] as const;
+
+export function monthlyRepaymentPerPerson(
+  amountEur: number,
+  amountUsd: number,
+  investors: number,
+  months = MARIUS_REPAYMENT_MONTHS,
+) {
+  const denom = months * investors;
+  return {
+    eur: Math.round((amountEur / denom) * 100) / 100,
+    usd: Math.round((amountUsd / denom) * 100) / 100,
+  };
+}
+
 export function openCommunityClaimById(id: string) {
   return OPEN_COMMUNITY_CLAIMS.find((c) => c.id === id) ?? null;
 }

@@ -1,7 +1,36 @@
 import Link from "next/link";
 import { money } from "@/lib/format";
 import type { OpenCommunityClaimBalance } from "@/lib/open-community-claims";
-import { openCommunityClaimsRemainingTotal } from "@/lib/open-community-claims";
+import {
+  MARIUS_INVESTOR_SCENARIOS,
+  MARIUS_REPAYMENT_MONTHS,
+  monthlyRepaymentPerPerson,
+  openCommunityClaimsRemainingTotal,
+} from "@/lib/open-community-claims";
+
+function MariusMonthlyScenarios({ claim }: { claim: OpenCommunityClaimBalance }) {
+  if (claim.id !== "marius-voorland" || claim.amountEur == null || claim.settled) {
+    return null;
+  }
+  return (
+    <ul className="mt-1 space-y-0.5 text-[11px] leading-relaxed text-[#6b1a12]/80">
+      {MARIUS_INVESTOR_SCENARIOS.map((n) => {
+        const m = monthlyRepaymentPerPerson(
+          claim.amountEur!,
+          claim.amountUsd,
+          n,
+          MARIUS_REPAYMENT_MONTHS,
+        );
+        return (
+          <li key={n}>
+            {n} investeerders: {money(m.eur, "EUR")}/pp/mnd ≈ {money(m.usd)}
+            /pp/mnd
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
 
 function ClaimRow({ claim }: { claim: OpenCommunityClaimBalance }) {
   const progress =
@@ -36,9 +65,12 @@ function ClaimRow({ claim }: { claim: OpenCommunityClaimBalance }) {
         </span>
       </div>
       {claim.detail && !claim.settled ? (
-        <p className="text-[11px] leading-relaxed text-[#6b1a12]/80">
-          {claim.detail}
-        </p>
+        <div>
+          <p className="text-[11px] leading-relaxed text-[#6b1a12]/80">
+            {claim.detail}
+          </p>
+          <MariusMonthlyScenarios claim={claim} />
+        </div>
       ) : null}
       {claim.paidUsd > 0 && !claim.settled ? (
         <div className="space-y-1">
