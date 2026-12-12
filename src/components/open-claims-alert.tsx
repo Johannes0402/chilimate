@@ -173,8 +173,7 @@ export function OpenClaimsAlert({
 
       <p className="mt-4 border-t border-[#b42318]/25 pt-3 text-xs text-[#6b1a12]/85">
         Goedgekeurde afbetalingen in het kasboek verlagen dit overzicht
-        automatisch. EUR-bedragen (zoals Marius) tellen mee in het USD-totaal
-        via de live koers.
+        automatisch.
       </p>
     </section>
   );
