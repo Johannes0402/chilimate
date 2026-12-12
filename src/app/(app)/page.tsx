@@ -50,7 +50,10 @@ export default async function DashboardPage() {
   const dues = await communityDueStatus(dueSettings.startYear);
   const dueOpen = dues.filter((d) => d.status !== "betaald").length;
   const duePaid = dues.filter((d) => d.status === "betaald").length;
-  const claimBalances = openCommunityClaimBalances(claimPaid);
+  const claimBalances = openCommunityClaimBalances(
+    claimPaid,
+    dueSettings.fx.eurUsd,
+  );
 
   return (
     <div>

@@ -1,9 +1,14 @@
-/** Open community claims (not in baseline kasstand). Marius-lening is excluded (gedekt). */
+/** Open community claims (not in baseline kasstand). */
 export type OpenCommunityClaim = {
   id: string;
   label: string;
+  /** Canonical amount in USD (or EUR×FX when amountEur is set). */
   amountUsd: number;
+  /** When set, amountUsd is derived live from this EUR amount × FX. */
+  amountEur?: number;
   group: "expliciet" | "overleg";
+  /** Extra context under the label on the dashboard. */
+  detail?: string;
 };
 
 export type OpenCommunityClaimBalance = OpenCommunityClaim & {
@@ -30,6 +35,15 @@ export const OPEN_COMMUNITY_CLAIMS: OpenCommunityClaim[] = [
     label: "Land Erlin roundabout (deel Michel)",
     amountUsd: 800,
     group: "expliciet",
+  },
+  {
+    id: "marius-voorland",
+    label: "Lening Marius voorland",
+    amountUsd: 0,
+    amountEur: 15_000,
+    group: "expliciet",
+    detail:
+      "Aflossing vanaf 01-01-2027 door alle investeerders. Niet te compenseren met openstaande bedragen.",
   },
   {
     id: "extra-grond-niels",
@@ -69,19 +83,38 @@ export function openCommunityClaimById(id: string) {
   return OPEN_COMMUNITY_CLAIMS.find((c) => c.id === id) ?? null;
 }
 
-export function openCommunityClaimsTotalUsd() {
-  return OPEN_COMMUNITY_CLAIMS.reduce((sum, c) => sum + c.amountUsd, 0);
+export function claimAmountUsd(
+  claim: OpenCommunityClaim,
+  eurUsd = 1.1,
+): number {
+  if (claim.amountEur != null) {
+    return Math.round(claim.amountEur * eurUsd * 100) / 100;
+  }
+  return claim.amountUsd;
+}
+
+export function openCommunityClaimsTotalUsd(eurUsd = 1.1) {
+  return OPEN_COMMUNITY_CLAIMS.reduce(
+    (sum, c) => sum + claimAmountUsd(c, eurUsd),
+    0,
+  );
 }
 
 /** Apply approved (and optionally pending) repayments from the kasboek. */
 export function openCommunityClaimBalances(
   paidByClaimId: Record<string, number> = {},
+  eurUsd = 1.1,
 ): OpenCommunityClaimBalance[] {
   return OPEN_COMMUNITY_CLAIMS.map((claim) => {
+    const amountUsd = claimAmountUsd(claim, eurUsd);
     const paidUsd = Math.max(0, Number(paidByClaimId[claim.id] ?? 0) || 0);
-    const remainingUsd = Math.max(0, Math.round((claim.amountUsd - paidUsd) * 100) / 100);
+    const remainingUsd = Math.max(
+      0,
+      Math.round((amountUsd - paidUsd) * 100) / 100,
+    );
     return {
       ...claim,
+      amountUsd,
       paidUsd: Math.round(paidUsd * 100) / 100,
       remainingUsd,
       settled: remainingUsd <= 0.009,

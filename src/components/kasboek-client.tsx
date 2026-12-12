@@ -289,7 +289,9 @@ export function KasboekClient({
               <SelectItem value={NONE_CLAIM}>Geen — normale boeking</SelectItem>
               {openClaims.map((c) => (
                 <SelectItem key={c.id} value={c.id}>
-                  {c.label} · nog {money(c.remainingUsd)}
+                  {c.amountEur != null
+                    ? `${c.label} · ${money(c.amountEur, "EUR")} ≈ ${money(c.remainingUsd)}`
+                    : `${c.label} · nog ${money(c.remainingUsd)}`}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -300,10 +302,14 @@ export function KasboekClient({
             </p>
           ) : selectedClaim ? (
             <p className="text-xs text-[#6b1a12]/90">
-              Nog open: {money(selectedClaim.remainingUsd)} van{" "}
-              {money(selectedClaim.amountUsd)}. Categorie wordt automatisch{" "}
+              Nog open:{" "}
+              {selectedClaim.amountEur != null
+                ? `${money(selectedClaim.amountEur, "EUR")} ≈ ${money(selectedClaim.remainingUsd)}`
+                : `${money(selectedClaim.remainingUsd)} van ${money(selectedClaim.amountUsd)}`}
+              . Categorie wordt automatisch{" "}
               <span className="font-medium">{CLAIM_REPAYMENT_CATEGORY}</span>.
-              Pas na goedkeuring daalt het dashboard-totaal.
+              {selectedClaim.detail ? ` ${selectedClaim.detail}` : ""} Pas na
+              goedkeuring daalt het dashboard-totaal.
             </p>
           ) : (
             <p className="text-xs text-muted-foreground">

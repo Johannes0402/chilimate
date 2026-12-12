@@ -17,9 +17,10 @@ export default async function KasboekPage() {
     getFxRates(),
     claimRepaymentsPaidByClaimId(),
   ]);
-  const openClaims = openCommunityClaimBalances(claimPaid).filter(
-    (c) => !c.settled,
-  );
+  const openClaims = openCommunityClaimBalances(
+    claimPaid,
+    fxRates.eurUsd,
+  ).filter((c) => !c.settled);
 
   return (
     <div>

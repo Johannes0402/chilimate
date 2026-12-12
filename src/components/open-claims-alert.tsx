@@ -8,6 +8,10 @@ function ClaimRow({ claim }: { claim: OpenCommunityClaimBalance }) {
     claim.amountUsd > 0
       ? Math.min(100, Math.round((claim.paidUsd / claim.amountUsd) * 100))
       : 100;
+  const remainingLabel =
+    claim.amountEur != null
+      ? `${money(claim.amountEur, "EUR")} ≈ ${money(claim.remainingUsd)}`
+      : money(claim.remainingUsd);
 
   return (
     <li className="space-y-1.5">
@@ -28,9 +32,14 @@ function ClaimRow({ claim }: { claim: OpenCommunityClaimBalance }) {
               : "shrink-0 font-medium text-[#8f1d14]"
           }
         >
-          {claim.settled ? "Afbetaald" : money(claim.remainingUsd)}
+          {claim.settled ? "Afbetaald" : remainingLabel}
         </span>
       </div>
+      {claim.detail && !claim.settled ? (
+        <p className="text-[11px] leading-relaxed text-[#6b1a12]/80">
+          {claim.detail}
+        </p>
+      ) : null}
       {claim.paidUsd > 0 && !claim.settled ? (
         <div className="space-y-1">
           <div className="h-1.5 overflow-hidden rounded-full bg-[#b42318]/15">
@@ -163,9 +172,9 @@ export function OpenClaimsAlert({
       </div>
 
       <p className="mt-4 border-t border-[#b42318]/25 pt-3 text-xs text-[#6b1a12]/85">
-        Lening Marius voorland €15.000 + aflossing €150/mnd/pp
-        (Tom/Michel/Niels/Ferry) — huidige status onbekend. Goedgekeurde
-        afbetalingen in het kasboek verlagen dit overzicht automatisch.
+        Goedgekeurde afbetalingen in het kasboek verlagen dit overzicht
+        automatisch. EUR-bedragen (zoals Marius) tellen mee in het USD-totaal
+        via de live koers.
       </p>
     </section>
   );
