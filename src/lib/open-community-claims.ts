@@ -29,13 +29,13 @@ export const OPEN_COMMUNITY_CLAIMS: OpenCommunityClaim[] = [
     id: "erlin-tom",
     label: "Land Erlin roundabout (deel Tom)",
     amountUsd: 800,
-    group: "expliciet",
+    group: "overleg",
   },
   {
     id: "erlin-michel",
     label: "Land Erlin roundabout (deel Michel)",
     amountUsd: 800,
-    group: "expliciet",
+    group: "overleg",
   },
   {
     id: "extra-grond-niels",
