@@ -48,7 +48,7 @@ select * from (values
   (
     'agree-voorland-marius',
     'Voorland en lening Marius',
-    'Het voorland is gekocht met een lening van Marius van €15.000. Aflossing start op 01-01-2027 door alle investeerders en dient binnen 24 maanden volledig terugbetaald te zijn. Deze aflossing is niet te compenseren met openstaande community-bedragen.',
+    'Het voorland is gekocht met een lening van Marius van $15.000. Aflossing start op 01-01-2027 door alle investeerders en dient binnen 24 maanden volledig terugbetaald te zijn. Deze aflossing is niet te compenseren met openstaande community-bedragen.',
     60
   )
 ) as v(id, title, body, sort_order)

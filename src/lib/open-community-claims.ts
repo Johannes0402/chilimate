@@ -39,8 +39,7 @@ export const OPEN_COMMUNITY_CLAIMS: OpenCommunityClaim[] = [
   {
     id: "marius-voorland",
     label: "Lening Marius voorland",
-    amountUsd: 0,
-    amountEur: 15_000,
+    amountUsd: 15_000,
     group: "expliciet",
     detail:
       "Aflossing vanaf 01-01-2027 door alle investeerders, binnen 24 maanden terugbetaald. Niet te compenseren met openstaande bedragen.",
