@@ -142,6 +142,31 @@ function buildCsp(nonce: string) {
   ].join("; ");
 }
 
+function clearSessionCookie(response: NextResponse) {
+  response.cookies.set(COOKIE, "", {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: 0,
+  });
+}
+
+function withSecurityHeaders(response: NextResponse, nonce: string) {
+  response.headers.set("Content-Security-Policy", buildCsp(nonce));
+  response.headers.set("X-Content-Type-Options", "nosniff");
+  response.headers.set("X-Frame-Options", "DENY");
+  response.headers.set(
+    "Referrer-Policy",
+    "strict-origin-when-cross-origin",
+  );
+  response.headers.set(
+    "Permissions-Policy",
+    "camera=(), microphone=(), geolocation=()",
+  );
+  return response;
+}
+
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
@@ -167,51 +192,55 @@ export async function middleware(request: NextRequest) {
   const key = await secretKey();
   const token = request.cookies.get(COOKIE)?.value;
   let valid = false;
+  let tokenBroken = false;
   if (token && key) {
     try {
       await jwtVerify(token, key);
       valid = true;
     } catch {
       valid = false;
+      tokenBroken = true;
     }
+  } else if (token && !key) {
+    // AUTH_SECRET missing/misconfigured — cookie cannot be trusted.
+    tokenBroken = true;
   }
+
+  // Never bounce /login ↔ / here based on JWT alone. A cryptographically valid
+  // cookie can still be a dead session (epoch bump, inactive user, DB blip).
+  // The login page redirects home only after a full getSessionUser() check.
+  // App layouts clear the cookie when that check fails, which breaks the loop.
 
   if (!isPublic && !valid) {
     if (pathname.startsWith("/api/")) {
-      return NextResponse.json({ error: "Niet ingelogd." }, { status: 401 });
+      const response = NextResponse.json(
+        { error: "Niet ingelogd." },
+        { status: 401 },
+      );
+      if (tokenBroken || token) clearSessionCookie(response);
+      return response;
     }
     const url = request.nextUrl.clone();
     url.pathname = "/login";
-    const response = NextResponse.redirect(url);
-    response.headers.set("Content-Security-Policy", buildCsp(nonce));
-    response.headers.set("X-Content-Type-Options", "nosniff");
-    response.headers.set("X-Frame-Options", "DENY");
+    url.search = "";
+    const response = withSecurityHeaders(NextResponse.redirect(url), nonce);
+    if (tokenBroken || token) clearSessionCookie(response);
     return response;
   }
 
-  if ((pathname === "/login" || pathname === "/setup") && valid) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/";
-    const response = NextResponse.redirect(url);
-    response.headers.set("Content-Security-Policy", buildCsp(nonce));
+  if ((pathname === "/login" || pathname === "/setup") && tokenBroken) {
+    const response = withSecurityHeaders(
+      NextResponse.next({ request: { headers: requestHeaders } }),
+      nonce,
+    );
+    clearSessionCookie(response);
     return response;
   }
 
-  const response = NextResponse.next({
-    request: { headers: requestHeaders },
-  });
-  response.headers.set("Content-Security-Policy", buildCsp(nonce));
-  response.headers.set("X-Content-Type-Options", "nosniff");
-  response.headers.set("X-Frame-Options", "DENY");
-  response.headers.set(
-    "Referrer-Policy",
-    "strict-origin-when-cross-origin",
+  return withSecurityHeaders(
+    NextResponse.next({ request: { headers: requestHeaders } }),
+    nonce,
   );
-  response.headers.set(
-    "Permissions-Policy",
-    "camera=(), microphone=(), geolocation=()",
-  );
-  return response;
 }
 
 export const config = {

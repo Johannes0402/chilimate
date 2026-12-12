@@ -1,11 +1,20 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { BootWait } from "@/components/boot-wait";
 import { LoginForm } from "@/components/login-form";
-import { countUsers } from "@/lib/auth";
+import { countUsers, getSessionUser } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
 export default async function LoginPage() {
+  // Full session check (DB + epoch) — not JWT-only — so we never loop with middleware.
+  try {
+    const user = await getSessionUser();
+    if (user) redirect("/");
+  } catch {
+    // Fall through to the login form if auth/DB is briefly unavailable.
+  }
+
   let needsSetup = true;
   let bootError = false;
   try {

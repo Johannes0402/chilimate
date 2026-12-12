@@ -1,10 +1,17 @@
 import { redirect } from "next/navigation";
 import { AppNav } from "@/components/app-nav";
 import { MobileBottomNav } from "@/components/mobile-bottom-nav";
-import { getSessionUser, touchLastSeen } from "@/lib/auth";
+import {
+  clearSessionCookie,
+  getSessionUser,
+  touchLastSeen,
+} from "@/lib/auth";
 import { ensureSeeded } from "@/lib/seed";
+import { cookies } from "next/headers";
 
 export const dynamic = "force-dynamic";
+
+const SESSION_COOKIE = "chilimate_session";
 
 export default async function AppLayout({
   children,
@@ -12,8 +19,21 @@ export default async function AppLayout({
   children: React.ReactNode;
 }) {
   // cookies() first so the route is dynamic before any DB work at build time
+  const jar = await cookies();
+  const hadCookie = Boolean(jar.get(SESSION_COOKIE)?.value);
   const user = await getSessionUser();
-  if (!user) redirect("/login");
+  if (!user) {
+    // Dead session cookie + middleware JWT-only check previously caused
+    // / ↔ /login redirect loops (ERR_TOO_MANY_REDIRECTS). Drop the cookie.
+    if (hadCookie) {
+      try {
+        await clearSessionCookie();
+      } catch {
+        // Still send the user to login even if cookie clear fails.
+      }
+    }
+    redirect("/login");
+  }
   await ensureSeeded();
   // Admin-only engagement metric; updates at most every 5 minutes per user.
   void touchLastSeen(user.id);

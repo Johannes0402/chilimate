@@ -115,9 +115,20 @@ export async function setSessionCookie(token: string) {
   });
 }
 
+/** Same attributes as setSessionCookie so browsers actually drop the cookie. */
+export function sessionCookieClearOptions() {
+  return {
+    httpOnly: true,
+    sameSite: "lax" as const,
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: 0,
+  };
+}
+
 export async function clearSessionCookie() {
   const jar = await cookies();
-  jar.delete(COOKIE);
+  jar.set(COOKIE, "", sessionCookieClearOptions());
 }
 
 /**
