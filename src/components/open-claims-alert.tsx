@@ -163,7 +163,8 @@ export function OpenClaimsAlert({
       </div>
 
       <p className="mt-4 border-t border-[#b42318]/25 pt-3 text-xs text-[#6b1a12]/85">
-        Marius-lening voorland is hier niet meegenomen (gedekt). Goedgekeurde
+        Lening Marius voorland €15.000 + aflossing €150/mnd/pp
+        (Tom/Michel/Niels/Ferry) — huidige status onbekend. Goedgekeurde
         afbetalingen in het kasboek verlagen dit overzicht automatisch.
       </p>
     </section>
