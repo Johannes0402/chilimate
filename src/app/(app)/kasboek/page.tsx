@@ -26,7 +26,7 @@ export default async function KasboekPage() {
       <PageIntro
         title="Kasboek"
         description="Alles wat in of uit gaat: uit de community-kas of voorgeschoten door iemand. Koppel een boeking aan openstaande community-gelden om het rode dashboard-totaal te verlagen."
-        hint="Op telefoon: gebruik Boeken onderaan, vul bedrag + bon in, en dien in. Filter op ‘Te keuren’ voor openstaande bonnen. Goedkeuren doet altijd een andere admin. Bij afbetaling: kies eerst de openstaande community-gelden."
+        hint="Op telefoon: gebruik Boeken onderaan, vul bedrag + bon in, en dien in. Filter op ‘Te keuren’ voor openstaande bonnen. Goedkeuren doet altijd een andere admin. Betalingen boven $200: vink aan dat 2 medeinvesteerders akkoord zijn."
       />
       <KasboekClient
         user={user}

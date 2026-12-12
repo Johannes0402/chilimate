@@ -2,7 +2,7 @@
 
 import { apiRequest } from "@/lib/api-fetch";
 import { useRouter } from "next/navigation";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Hint } from "@/components/hint";
 import { Badge } from "@/components/ui/badge";
@@ -96,6 +96,7 @@ export function KasboekClient({
   const [description, setDescription] = useState("");
   const [receiptName, setReceiptName] = useState<string>("");
   const [showTips, setShowTips] = useState(false);
+  const [dualInvestorAck, setDualInvestorAck] = useState(false);
 
   const selectedClaim =
     claimId !== NONE_CLAIM
@@ -108,11 +109,22 @@ export function KasboekClient({
     return transactions.filter((t) => t.status === filter);
   }, [filter, transactions]);
 
-  const usdPreview = useMemo(() => {
+  const amountUsd = useMemo(() => {
     const amount = Number(amountDraft);
-    if (!Number.isFinite(amount) || amount <= 0 || currency === "USD") return null;
+    if (!Number.isFinite(amount) || amount <= 0) return null;
     return toUsd(amount, currency, fxRates);
   }, [amountDraft, currency, fxRates]);
+
+  const needsDualInvestorAck = amountUsd != null && amountUsd > 200;
+
+  useEffect(() => {
+    if (!needsDualInvestorAck) setDualInvestorAck(false);
+  }, [needsDualInvestorAck]);
+
+  const usdPreview = useMemo(() => {
+    if (amountUsd == null || currency === "USD") return null;
+    return amountUsd;
+  }, [amountUsd, currency]);
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -121,6 +133,12 @@ export function KasboekClient({
     const file = form.get("receipt");
     if (!(file instanceof File) || file.size === 0) {
       toast.error("Factuur of bon (PDF/foto) is verplicht.");
+      return;
+    }
+    if (needsDualInvestorAck && !dualInvestorAck) {
+      toast.error(
+        "Bevestig dat betalingen boven $200 door 2 medeinvesteerders zijn goedgekeurd.",
+      );
       return;
     }
 
@@ -154,6 +172,9 @@ export function KasboekClient({
     if (selectedClaim) {
       payload.set("claim_id", selectedClaim.id);
     }
+    if (needsDualInvestorAck) {
+      payload.set("dual_investor_ack", "1");
+    }
     payload.set("receipt", receipt, receipt.name);
 
     const result = await apiRequest<{ error?: string }>("/api/transactions", {
@@ -185,6 +206,7 @@ export function KasboekClient({
     setCategory(CATEGORIES[0]);
     setDirection("uit");
     setFunding("kas");
+    setDualInvestorAck(false);
     router.refresh();
   }
 
@@ -434,6 +456,24 @@ export function KasboekClient({
             />
           </div>
         </div>
+
+        {needsDualInvestorAck ? (
+          <label className="flex items-start gap-3 rounded-xl border border-[#c9844c]/45 bg-[#fff8f0] p-3 text-sm leading-relaxed">
+            <input
+              type="checkbox"
+              className="mt-1 size-4 shrink-0 accent-[var(--canopy)]"
+              checked={dualInvestorAck}
+              onChange={(e) => setDualInvestorAck(e.target.checked)}
+              required
+            />
+            <span>
+              Ik bevestig dat deze betaling van{" "}
+              <span className="font-medium">{money(amountUsd ?? 0)}</span>{" "}
+              (boven $200) is goedgekeurd door{" "}
+              <span className="font-medium">2 medeinvesteerders</span>.
+            </span>
+          </label>
+        ) : null}
 
         <div className="space-y-2 rounded-xl border border-dashed border-[var(--canopy)]/35 bg-[var(--canopy)]/5 p-3">
           <Label htmlFor="receipt">Factuur / bon (verplicht)</Label>

@@ -42,6 +42,7 @@ type TxBody = {
   paid_by_name?: string;
   transaction_date?: string;
   claim_id?: string | null;
+  dual_investor_ack?: boolean;
   receipt?: {
     filename?: string;
     mime?: string;
@@ -49,6 +50,12 @@ type TxBody = {
   };
   receiptFile?: File | null;
 };
+
+function truthyFormFlag(value: FormDataEntryValue | null) {
+  if (typeof value !== "string") return false;
+  const v = value.trim().toLowerCase();
+  return v === "1" || v === "true" || v === "yes" || v === "on";
+}
 
 async function readTransactionBody(request: Request): Promise<TxBody> {
   const limited = await requestWithLimitedBody(request, MAX_TX_BODY_BYTES);
@@ -66,6 +73,7 @@ async function readTransactionBody(request: Request): Promise<TxBody> {
       paid_by_name: String(form.get("paid_by_name") || "").slice(0, 120),
       transaction_date: String(form.get("transaction_date") || "").slice(0, 32),
       claim_id: String(form.get("claim_id") || "").slice(0, 80) || null,
+      dual_investor_ack: truthyFormFlag(form.get("dual_investor_ack")),
       receiptFile: receipt instanceof File ? receipt : null,
     };
   }
@@ -79,6 +87,7 @@ async function readTransactionBody(request: Request): Promise<TxBody> {
     paid_by_name: json.paid_by_name?.slice(0, 120),
     transaction_date: json.transaction_date?.slice(0, 32),
     claim_id: json.claim_id?.slice(0, 80) || null,
+    dual_investor_ack: Boolean(json.dual_investor_ack),
   };
 }
 
@@ -141,6 +150,15 @@ export async function POST(request: Request) {
     const rates = await getFxRates({ fresh: true });
     const fx = usdMultiplier(currency, rates);
     const amountUsd = toUsd(amount, currency, rates);
+    if (amountUsd > 200 && !body.dual_investor_ack) {
+      return NextResponse.json(
+        {
+          error:
+            "Betalingen boven $200 vereisen bevestiging: goedgekeurd door 2 medeinvesteerders.",
+        },
+        { status: 400 },
+      );
+    }
     const date = body.transaction_date || new Date().toISOString().slice(0, 10);
     const id = newId();
     const description =
