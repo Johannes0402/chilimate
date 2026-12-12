@@ -16,7 +16,7 @@ const OPEN_ITEMS = [
   "Michel: topsamenvatting sheet = $230, Revolut-inregel = $200 → geboekt $200 (Revolut). Corrigeer als $230 klopt.",
   "Tom: open posten zonder bedrag overgeslagen — 'deur rancho Tom' en 'afmaken vloer keuken Tom'.",
   "December-ronde $1500 per unit nog niet geboekt (alleen beleidsnoot in sheet).",
-  "Lening Marius voorland $15.000 — aflossing vanaf 01-01-2027 door alle investeerders binnen 24 maanden; niet te compenseren.",
+  "Lening Marius voorland €13.800 — aflossing vanaf 01-01-2027 door alle investeerders binnen 24 maanden; niet te compenseren. USD via live EUR-koers.",
   "Instap nieuwe mensen: €15.000 / 24 maanden + €2.500 / 12 maanden servicekosten is bevestigd en als target gezet (USD via actuele EUR-koers).",
 ].join("\n");
 
@@ -296,7 +296,7 @@ try {
      on conflict (key) do update set value = excluded.value`,
     [
       "notes_land_loan",
-      "Voorland gekocht met lening Marius $15.000. Aflossing vanaf 01-01-2027 door alle investeerders binnen 24 maanden; niet te compenseren. (Beleidsnoot uit nicarevolut.)",
+      "Voorland gekocht met lening Marius €13.800. Aflossing vanaf 01-01-2027 door alle investeerders binnen 24 maanden; niet te compenseren. USD via live EUR-koers. (Beleidsnoot uit nicarevolut.)",
     ],
   );
   await client.query(
