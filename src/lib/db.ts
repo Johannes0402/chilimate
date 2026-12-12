@@ -154,7 +154,31 @@ async function applyPendingMigrations(client: pg.PoolClient) {
   }
 }
 
-/** Apply SQL migrations at runtime if build-time migrate was skipped or incomplete. */
+async function migrationsFullyApplied(client: pg.PoolClient) {
+  const migrationsDir = path.join(process.cwd(), "migrations");
+  const files = (await readdir(migrationsDir).catch(() => []))
+    .filter((f) => f.endsWith(".sql"))
+    .sort();
+  if (files.length === 0) return true;
+  try {
+    const done = new Set(
+      (
+        await client.query<{ name: string }>(
+          "select name from schema_migrations",
+        )
+      ).rows.map((r) => r.name),
+    );
+    return files.every((f) => done.has(f));
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Apply SQL migrations at runtime if build-time migrate was skipped or incomplete.
+ * Uses try-lock + short waits so a stuck serverless connection can never
+ * block the whole app on pg_advisory_lock forever (ERR: BootWait loop).
+ */
 export async function ensureMigrations() {
   if (databaseUrl === "") {
     // PGlite applies migrations in startLocal.
@@ -164,15 +188,53 @@ export async function ensureMigrations() {
   migratePromise ??= (async () => {
     const p = await getPool();
     const client = await p.connect();
+    let locked = false;
     try {
-      await client.query("select pg_advisory_lock(7272741)");
+      await client.query("set lock_timeout = '3s'");
+      await client.query("set statement_timeout = '20s'");
+
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const tried = await client.query<{ ok: boolean }>(
+          "select pg_try_advisory_lock(7272741) as ok",
+        );
+        if (tried.rows[0]?.ok) {
+          locked = true;
+          break;
+        }
+        // Another instance holds the migrate lock — if schema is already
+        // current we can proceed; otherwise wait briefly and retry.
+        if (await migrationsFullyApplied(client)) {
+          globalForDb.__chilimateMigrated = true;
+          return;
+        }
+        await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
+      }
+
+      if (!locked) {
+        if (await migrationsFullyApplied(client)) {
+          globalForDb.__chilimateMigrated = true;
+          return;
+        }
+        throw new Error(
+          "Database-migratie is bezet of blijft hangen. Probeer over een paar seconden opnieuw.",
+        );
+      }
+
       await applyPendingMigrations(client);
       globalForDb.__chilimateMigrated = true;
     } finally {
       try {
-        await client.query("select pg_advisory_unlock(7272741)");
+        await client.query("reset lock_timeout");
+        await client.query("reset statement_timeout");
       } catch {
         // ignore
+      }
+      if (locked) {
+        try {
+          await client.query("select pg_advisory_unlock(7272741)");
+        } catch {
+          // ignore
+        }
       }
       client.release();
     }
