@@ -20,12 +20,6 @@ export const OPEN_COMMUNITY_CLAIMS: OpenCommunityClaim[] = [
     group: "expliciet",
   },
   {
-    id: "bos-achter-tom",
-    label: "Aanschaf bos achter Tom",
-    amountUsd: 2000,
-    group: "overleg",
-  },
-  {
     id: "erlin-tom",
     label: "Land Erlin roundabout (deel Tom)",
     amountUsd: 800,
