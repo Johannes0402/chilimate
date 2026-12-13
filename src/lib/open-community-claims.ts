@@ -23,6 +23,16 @@ export const OPEN_COMMUNITY_CLAIMS: OpenCommunityClaim[] = [
     label: "Terugbetaling Pieter + Duco",
     amountUsd: 6000,
     group: "expliciet",
+    detail:
+      "Mogelijk deel van $12.000 totaal. Uit te zoeken hoe dit zich verhoudt tot de retour-Tom-post.",
+  },
+  {
+    id: "pieter-duco-retour-tom",
+    label: "Retour Tom (Pieter + Duco)",
+    amountUsd: 6000,
+    group: "expliciet",
+    detail:
+      "Afgelost door Tom — Pieter + Duco $6.000 retour Tom? Uit te zoeken.",
   },
   {
     id: "erlin-tom",
