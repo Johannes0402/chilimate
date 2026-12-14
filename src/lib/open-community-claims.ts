@@ -76,13 +76,13 @@ export const OPEN_COMMUNITY_CLAIMS: OpenCommunityClaim[] = [
   {
     id: "extra-grond-tom-michel-tom",
     label: "Extra grond Bos Tom + Michel (deel Tom)",
-    amountUsd: 2000,
+    amountUsd: 3000,
     group: "overleg",
   },
   {
     id: "extra-grond-tom-michel-michel",
     label: "Extra grond Bos Tom + Michel (deel Michel)",
-    amountUsd: 2000,
+    amountUsd: 3000,
     group: "overleg",
   },
 ];
