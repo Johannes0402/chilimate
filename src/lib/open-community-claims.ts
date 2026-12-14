@@ -19,12 +19,18 @@ export type OpenCommunityClaimBalance = OpenCommunityClaim & {
 
 export const OPEN_COMMUNITY_CLAIMS: OpenCommunityClaim[] = [
   {
-    id: "pieter-duco",
-    label: "Terugbetaling Pieter + Duco",
-    amountUsd: 6000,
+    id: "pieter-duco-duco",
+    label: "Terugbetaling Duco",
+    amountUsd: 5000,
     group: "expliciet",
-    detail:
-      "Mogelijk deel van $12.000 totaal. Uit te zoeken hoe dit zich verhoudt tot de retour-Tom-post.",
+    detail: "Deel van totaal $7.000 (Duco $5.000 + Pieter $2.000).",
+  },
+  {
+    id: "pieter-duco-pieter",
+    label: "Terugbetaling Pieter",
+    amountUsd: 2000,
+    group: "expliciet",
+    detail: "Deel van totaal $7.000 (Duco $5.000 + Pieter $2.000).",
   },
   {
     id: "pieter-duco-retour-tom",
@@ -32,7 +38,7 @@ export const OPEN_COMMUNITY_CLAIMS: OpenCommunityClaim[] = [
     amountUsd: 6000,
     group: "expliciet",
     detail:
-      "Afgelost door Tom — Pieter + Duco $6.000 retour Tom? Uit te zoeken.",
+      "Afgelost door Tom — Pieter + Duco retour Tom? Uit te zoeken t.o.v. de $7.000-splitsing.",
   },
   {
     id: "erlin-tom",
