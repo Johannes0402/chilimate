@@ -3,8 +3,12 @@ import { AuthError, requireAdmin, requireUser } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { sendMeetingReportEmails } from "@/lib/email";
 import { newId } from "@/lib/ids";
+import {
+  consumePersistentRateLimit,
+  hashRateLimitPart,
+} from "@/lib/persistent-rate-limit";
 import { listMeetings } from "@/lib/queries";
-import { BodyTooLargeError, readJsonLimited } from "@/lib/request-meta";
+import { BodyTooLargeError, clientIp, readJsonLimited } from "@/lib/request-meta";
 import { ensureSeeded } from "@/lib/seed";
 
 export async function GET() {
@@ -75,15 +79,28 @@ export async function POST(request: Request) {
       );
     }
 
-    const email = await sendMeetingReportEmails({
-      meetingId,
-      title,
-      meetingDate,
-      attendees: (body.attendees?.trim() ?? "").slice(0, 1000),
-      body: (body.body?.trim() ?? "").slice(0, 20_000),
-      actionTitles,
-      actor: admin,
-    });
+    const mailLimit = await consumePersistentRateLimit(
+      `meeting-mail:${hashRateLimitPart(admin.id)}:${hashRateLimitPart(clientIp(request))}`,
+      8,
+      60 * 60 * 1000,
+    );
+    const email = mailLimit.ok
+      ? await sendMeetingReportEmails({
+          meetingId,
+          title,
+          meetingDate,
+          attendees: (body.attendees?.trim() ?? "").slice(0, 1000),
+          body: (body.body?.trim() ?? "").slice(0, 20_000),
+          actionTitles,
+          actor: admin,
+        })
+      : {
+          configured: true,
+          attempted: 0,
+          sent: 0,
+          failed: 0,
+          error: `Vergadering opgeslagen; e-mail overgeslagen (limiet, over ${mailLimit.retryAfterSec}s).`,
+        };
 
     return NextResponse.json({ id: meetingId, email }, { status: 201 });
   } catch (error) {

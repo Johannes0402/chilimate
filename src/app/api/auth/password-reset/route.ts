@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import { requestPasswordReset } from "@/lib/account-security";
 import { resolveAuthSecret } from "@/lib/auth";
-import { consumeRateLimit } from "@/lib/rate-limit";
+import {
+  consumePersistentRateLimit,
+  hashRateLimitPart,
+} from "@/lib/persistent-rate-limit";
 import {
   BodyTooLargeError,
   clientIp,
@@ -18,7 +21,11 @@ export async function POST(request: Request) {
     }
 
     const ip = clientIp(request);
-    const limited = consumeRateLimit(`pwreset:ip:${ip}`, 20, 15 * 60 * 1000);
+    const limited = await consumePersistentRateLimit(
+      `pwreset:ip:${hashRateLimitPart(ip)}`,
+      20,
+      15 * 60 * 1000,
+    );
     if (!limited.ok) {
       return NextResponse.json(
         { error: "Te veel aanvragen. Probeer later opnieuw." },

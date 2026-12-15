@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { AuthError, requireUser } from "@/lib/auth";
 import { sql } from "@/lib/db";
+import { safeDispositionFilename } from "@/lib/receipts";
 import { ensureSeeded } from "@/lib/seed";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -39,12 +40,14 @@ export async function GET(_request: Request, context: Ctx) {
       bytes = Buffer.from(row.data as ArrayBuffer);
     }
 
-    const filename = row.filename.replace(/"/g, "");
+    const filename = safeDispositionFilename(row.filename);
+    const mime = (row.mime_type || "application/octet-stream").toLowerCase();
+    const isImage = mime.startsWith("image/");
     return new NextResponse(Buffer.from(bytes), {
       status: 200,
       headers: {
-        "Content-Type": row.mime_type || "application/octet-stream",
-        "Content-Disposition": `inline; filename="${filename}"`,
+        "Content-Type": mime,
+        "Content-Disposition": `${isImage ? "inline" : "attachment"}; filename="${filename}"`,
         "Cache-Control": "private, no-store",
         "X-Content-Type-Options": "nosniff",
       },

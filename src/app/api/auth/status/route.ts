@@ -1,25 +1,16 @@
 import { NextResponse } from "next/server";
-import {
-  countUsers,
-  resolveAdminBootstrapEmail,
-  resolveAdminBootstrapPassword,
-  resolveAuthSecret,
-  resolveSetupBootstrapSecret,
-} from "@/lib/auth";
+import { countUsers, resolveAuthSecret } from "@/lib/auth";
+
 export async function GET() {
-  const bootstrapConfigured =
-    Boolean(resolveSetupBootstrapSecret()) &&
-    Boolean(resolveAdminBootstrapPassword()) &&
-    Boolean(resolveAdminBootstrapEmail());
   const payload = {
-    needsSetup: true as boolean,
+    needsSetup: false,
     authConfigured: Boolean(resolveAuthSecret()),
-    bootstrapConfigured,
   };
   try {
     payload.needsSetup = (await countUsers()) === 0;
-    return NextResponse.json(payload);
   } catch {
-    return NextResponse.json(payload);
+    // Keep defaults if DB is briefly unavailable.
   }
+  // Do not expose whether bootstrap secrets are present once setup is done.
+  return NextResponse.json(payload);
 }

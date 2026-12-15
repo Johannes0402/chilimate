@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 
-/** Tiny probe so we can tell when Grok has picked up the migrate cutover build. */
+/** Cutover probe retired — keep 410 so old scripts fail closed. */
 export async function GET() {
-  return NextResponse.json({ ok: true, migrate: 5 });
+  return NextResponse.json(
+    { error: "Data-migratie-eindpunten zijn uitgeschakeld." },
+    { status: 410 },
+  );
 }

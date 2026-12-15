@@ -14,7 +14,7 @@ import {
 } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { newId } from "@/lib/ids";
-import { consumeRateLimit } from "@/lib/rate-limit";
+import { consumePersistentRateLimit } from "@/lib/persistent-rate-limit";
 import { BodyTooLargeError, readJsonLimited } from "@/lib/request-meta";
 
 function secretsEqual(a: string, b: string) {
@@ -47,7 +47,11 @@ export async function POST(request: Request) {
       );
     }
 
-    const limited = consumeRateLimit("setup:global", 5, 60 * 60 * 1000);
+    const limited = await consumePersistentRateLimit(
+      "setup:global",
+      5,
+      60 * 60 * 1000,
+    );
     if (!limited.ok) {
       return NextResponse.json(
         { error: `Te veel pogingen. Probeer over ${limited.retryAfterSec}s.` },

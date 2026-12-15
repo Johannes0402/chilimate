@@ -116,6 +116,8 @@ function sameOriginMutation(request: NextRequest) {
   const site = request.headers.get("sec-fetch-site");
   const origin = request.headers.get("origin");
 
+  // Allow same-origin and none (non-browser / opaque). Other sites refused.
+  // SameSite=lax already blocks cross-site cookie POSTs from evil pages.
   if (site === "same-origin" || site === "none") {
     if (origin && origin !== "null") return originAllowed(request, origin);
     return true;

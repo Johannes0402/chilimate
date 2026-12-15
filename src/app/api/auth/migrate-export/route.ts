@@ -1,14 +1,25 @@
 import { NextResponse } from "next/server";
 import { AuthError, normalizeSecret } from "@/lib/auth";
 import {
+  isDataMigrateLocked,
   requireDataMigrateSecret,
 } from "@/lib/data-migrate-auth";
 import { exportDataDump } from "@/lib/migrate-data";
 import { BodyTooLargeError, readJsonLimited } from "@/lib/request-meta";
 import { ensureSeeded } from "@/lib/seed";
 
+async function refuseIfLocked() {
+  if (await isDataMigrateLocked()) {
+    throw new AuthError(
+      "Data-migratie is afgerond en vergrendeld. Dit eindpunt is uitgeschakeld.",
+      410,
+    );
+  }
+}
+
 async function runExport(request: Request, bodySecret?: string) {
   await ensureSeeded();
+  await refuseIfLocked();
   await requireDataMigrateSecret(request, bodySecret);
   const dump = await exportDataDump();
   return NextResponse.json(dump, {
@@ -18,7 +29,7 @@ async function runExport(request: Request, bodySecret?: string) {
   });
 }
 
-/** Header/Bearer only — no body, no query secrets. */
+/** Header/Bearer only — disabled after cutover lock. */
 export async function GET(request: Request) {
   try {
     return await runExport(request);
@@ -31,7 +42,6 @@ export async function GET(request: Request) {
   }
 }
 
-/** Small JSON body may carry migrateSecret when hosts strip custom headers. */
 export async function POST(request: Request) {
   try {
     let bodySecret = "";

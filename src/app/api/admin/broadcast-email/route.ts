@@ -4,12 +4,31 @@ import {
   sendBroadcastToMembers,
   sendTargetedMemberMail,
 } from "@/lib/email";
-import { BodyTooLargeError, readJsonLimited } from "@/lib/request-meta";
+import {
+  consumePersistentRateLimit,
+  hashRateLimitPart,
+} from "@/lib/persistent-rate-limit";
+import { BodyTooLargeError, clientIp, readJsonLimited } from "@/lib/request-meta";
 
 /** Admin-only: urgent message to all active members, or a targeted subset. */
 export async function POST(request: Request) {
   try {
     const admin = await requireAdmin();
+    const ip = clientIp(request);
+    const limited = await consumePersistentRateLimit(
+      `broadcast:${hashRateLimitPart(admin.id)}:${hashRateLimitPart(ip)}`,
+      5,
+      60 * 60 * 1000,
+    );
+    if (!limited.ok) {
+      return NextResponse.json(
+        {
+          error: `Te veel berichten. Probeer over ${limited.retryAfterSec}s.`,
+        },
+        { status: 429 },
+      );
+    }
+
     let body: { title?: string; body?: string; emails?: string[] };
     try {
       body = await readJsonLimited(request, 65_536);

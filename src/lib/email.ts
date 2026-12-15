@@ -394,13 +394,16 @@ export async function sendTargetedMemberMail(input: {
     };
   }
 
-  // Allow mailing an address even if not yet linked as a user row match —
-  // fall back to the raw address so new members still get the copy.
-  const found = new Set(recipients.map((r) => r.email.toLowerCase()));
-  for (const email of wanted) {
-    if (!found.has(email)) {
-      recipients.push({ email, name: email.split("@")[0] || email });
-    }
+  // Only active portal users — never an open relay to arbitrary addresses.
+  if (recipients.length === 0) {
+    return {
+      configured: true,
+      attempted: 0,
+      sent: 0,
+      failed: 0,
+      error:
+        "Geen actieve gebruiker met dit e-mailadres. Voeg eerst een account toe.",
+    };
   }
 
   const prepared = buildBroadcastEmail(title, body);

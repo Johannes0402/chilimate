@@ -25,11 +25,83 @@ export function mimeFromFilename(name: string) {
   return "";
 }
 
-function finalizeReceipt(filename: string, mime: string, buffer: Buffer) {
-  const cleanName = filename.replace(/[\\/]/g, "_").trim().slice(0, 180) || "bewijs";
-  const resolvedMime = (mime || mimeFromFilename(cleanName)).toLowerCase();
+/** Safe ASCII filename for Content-Disposition (no CR/LF/quotes). */
+export function safeDispositionFilename(name: string) {
+  const cleaned = name
+    .replace(/[\r\n"]/g, "")
+    .replace(/[\\/]/g, "_")
+    .replace(/[^A-Za-z0-9._-]+/g, "_")
+    .replace(/_+/g, "_")
+    .replace(/^[._-]+|[._-]+$/g, "")
+    .slice(0, 120);
+  return cleaned || "bewijs";
+}
 
-  if (!cleanName || !resolvedMime || !buffer.length) {
+function sniffReceiptMime(buffer: Buffer): ReceiptMime | null {
+  if (buffer.length < 12) return null;
+  // PDF
+  if (buffer.subarray(0, 5).toString("ascii") === "%PDF-") {
+    return "application/pdf";
+  }
+  // JPEG
+  if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
+    return "image/jpeg";
+  }
+  // PNG
+  if (
+    buffer[0] === 0x89 &&
+    buffer[1] === 0x50 &&
+    buffer[2] === 0x4e &&
+    buffer[3] === 0x47
+  ) {
+    return "image/png";
+  }
+  // WEBP: RIFF....WEBP
+  if (
+    buffer.subarray(0, 4).toString("ascii") === "RIFF" &&
+    buffer.subarray(8, 12).toString("ascii") === "WEBP"
+  ) {
+    return "image/webp";
+  }
+  // HEIC/HEIF (ISO BMFF) — ftyp box with heic/heif/mif1/msf1 brands
+  if (buffer.subarray(4, 8).toString("ascii") === "ftyp") {
+    const brand = buffer.subarray(8, 12).toString("ascii").toLowerCase();
+    if (
+      brand === "heic" ||
+      brand === "heif" ||
+      brand === "mif1" ||
+      brand === "msf1" ||
+      brand === "heim" ||
+      brand === "heis"
+    ) {
+      return brand.startsWith("heif") || brand === "mif1" || brand === "msf1"
+        ? "image/heif"
+        : "image/heic";
+    }
+  }
+  return null;
+}
+
+function finalizeReceipt(filename: string, mime: string, buffer: Buffer) {
+  const cleanName =
+    filename.replace(/[\\/\r\n"]/g, "_").trim().slice(0, 180) || "bewijs";
+  const sniffed = sniffReceiptMime(buffer);
+  if (!sniffed) {
+    return {
+      error: "Bestandstype niet herkend. Gebruik PDF, JPG, PNG of WEBP." as const,
+    };
+  }
+
+  const claimed = (mime || mimeFromFilename(cleanName)).toLowerCase();
+  // Allow claimed MIME to disagree only within the same sniffed family
+  // (e.g. heic vs heif); otherwise trust magic bytes.
+  const resolvedMime: ReceiptMime =
+    claimed === sniffed ||
+    (sniffed.startsWith("image/hei") && claimed.startsWith("image/hei"))
+      ? (isAllowedReceiptMime(claimed) ? claimed : sniffed)
+      : sniffed;
+
+  if (!cleanName || !buffer.length) {
     return { error: "Factuur of bon (PDF/foto) is verplicht." as const };
   }
   if (!isAllowedReceiptMime(resolvedMime)) {

@@ -1,7 +1,10 @@
 import { timingSafeEqual } from "node:crypto";
 import { AuthError, normalizeSecret } from "@/lib/auth";
 import { sql } from "@/lib/db";
-import { consumeRateLimit } from "@/lib/rate-limit";
+import {
+  consumePersistentRateLimit,
+  hashRateLimitPart,
+} from "@/lib/persistent-rate-limit";
 import { clientIp } from "@/lib/request-meta";
 
 const LOCK_KEY = "data_migrate_locked";
@@ -60,7 +63,11 @@ export async function requireDataMigrateSecret(
   bodySecret?: string,
 ): Promise<void> {
   const ip = clientIp(request);
-  const limited = consumeRateLimit(`data-migrate:${ip}`, 5, 15 * 60 * 1000);
+  const limited = await consumePersistentRateLimit(
+    `data-migrate:${hashRateLimitPart(ip)}`,
+    5,
+    15 * 60 * 1000,
+  );
   if (!limited.ok) {
     throw new AuthError(
       `Te veel migratiepogingen. Probeer over ${limited.retryAfterSec}s.`,
@@ -69,7 +76,10 @@ export async function requireDataMigrateSecret(
   }
 
   if (await isDataMigrateLocked()) {
-    throw new AuthError("Data-migratie is al afgerond en vergrendeld.", 403);
+    throw new AuthError(
+      "Data-migratie is afgerond en vergrendeld. Dit eindpunt is uitgeschakeld.",
+      410,
+    );
   }
 
   const expected = resolveDataMigrateSecrets();
