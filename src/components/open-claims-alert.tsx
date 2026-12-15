@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { MeerLezen } from "@/components/meer-lezen";
 import { money } from "@/lib/format";
 import type { OpenCommunityClaimBalance } from "@/lib/open-community-claims";
 import {
@@ -87,13 +88,11 @@ function ClaimRow({ claim }: { claim: OpenCommunityClaimBalance }) {
           {claim.settled ? "Afbetaald" : remainingLabel}
         </span>
       </div>
-      {claim.detail && !claim.settled ? (
-        <div>
-          <p className="text-[11px] leading-relaxed text-[#6b1a12]/80">
-            {claim.detail}
-          </p>
+      {!claim.settled && (claim.detail || claim.id === "marius-voorland") ? (
+        <MeerLezen className="text-[11px] leading-relaxed text-[#6b1a12]/80">
+          {claim.detail ? <p>{claim.detail}</p> : null}
           <MariusMonthlyScenarios claim={claim} />
-        </div>
+        </MeerLezen>
       ) : null}
       {claim.paidUsd > 0 && !claim.settled ? (
         <div className="space-y-1">
@@ -176,19 +175,21 @@ export function OpenClaimsAlert({
           >
             Openstaande community-gelden
           </h2>
-          <p className="mt-2 max-w-3xl text-sm leading-relaxed text-[#6b1a12]/90">
-            Dit zijn investeringen door uitstappende deelnemers én uitgaven door
-            individuele investeerders die (nog) niet via de community-kas zijn
-            verrekend. Afbetalingen boek je in het{" "}
-            <Link
-              href="/kasboek"
-              className="font-medium underline underline-offset-2"
-            >
-              kasboek
-            </Link>{" "}
-            onder “Openstaande community-gelden” — na goedkeuring daalt dit
-            rode totaal.
-          </p>
+          <MeerLezen className="mt-2 max-w-3xl text-sm leading-relaxed text-[#6b1a12]/90">
+            <p>
+              Dit zijn investeringen door uitstappende deelnemers én uitgaven
+              door individuele investeerders die (nog) niet via de community-kas
+              zijn verrekend. Afbetalingen boek je in het{" "}
+              <Link
+                href="/kasboek"
+                className="font-medium underline underline-offset-2"
+              >
+                kasboek
+              </Link>{" "}
+              onder “Openstaande community-gelden” — na goedkeuring daalt dit
+              rode totaal.
+            </p>
+          </MeerLezen>
         </div>
         <div className="rounded-xl border border-[#b42318]/35 bg-[#b42318]/10 px-4 py-3 text-right">
           <p className="text-xs font-medium uppercase tracking-wide text-[#b42318]">
