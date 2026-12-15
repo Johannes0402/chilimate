@@ -65,7 +65,6 @@ export default async function CommunityDuesPage({
           fx={settings.fx}
           status={status}
           investors={investors
-            .filter((i) => !i.display_name.toLowerCase().includes("open plek"))
             .map((i) => ({ id: i.id, display_name: i.display_name }))}
         />
       ) : null}

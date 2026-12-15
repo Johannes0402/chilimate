@@ -47,6 +47,12 @@ export async function getSetting(key: string) {
   return rows[0]?.value ?? null;
 }
 
+/** Fictional placeholder slots (e.g. open unit) — never show as real investors. */
+export function isPlaceholderInvestor(displayName: string) {
+  const n = displayName.toLowerCase();
+  return n.includes("open plek") || n.includes("nieuwe mensen");
+}
+
 export async function listInvestors(options?: { includeInactive?: boolean }) {
   await readyDb();
   const includeInactive = options?.includeInactive === true;
@@ -56,6 +62,8 @@ export async function listInvestors(options?: { includeInactive?: boolean }) {
      from investors i
      left join contributions c on c.investor_id = i.id
      where ($1::boolean or i.active = true)
+       and i.display_name not ilike '%open plek%'
+       and i.display_name not ilike '%nieuwe mensen%'
      group by i.id
      order by i.active desc, i.sort_order, i.display_name`,
     [includeInactive],
@@ -128,7 +136,11 @@ export async function claimRepaymentsPaidByClaimId() {
 export async function dashboardStats() {
   await readyDb();
   const [contrib] = await sql<{ total: string }>(
-    `select coalesce(sum(amount_usd), 0)::text as total from contributions`,
+    `select coalesce(sum(c.amount_usd), 0)::text as total
+     from contributions c
+     join investors i on i.id = c.investor_id
+     where i.display_name not ilike '%open plek%'
+       and i.display_name not ilike '%nieuwe mensen%'`,
   );
   const [cashIn] = await sql<{ total: string }>(
     `select coalesce(sum(amount_usd), 0)::text as total
@@ -314,7 +326,6 @@ export async function communityDueStatus(year: number): Promise<DueStatus[]> {
   const eurUsd = fx.eurUsd > 0 ? fx.eurUsd : 1.1;
 
   return investors
-    .filter((inv) => !inv.display_name.toLowerCase().includes("open plek"))
     .map((inv) => {
       const paidEur = payments
         .filter((p) => p.investor_id === inv.id)

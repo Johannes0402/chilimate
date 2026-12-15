@@ -155,18 +155,17 @@ try {
     console.log("Edje/Karuna already inactive or missing");
   }
 
-  // 2) Open unit: €15.000 capital / 24 months + €2.500 first-year dues / 12 months (USD via live FX in app)
+  // 2) "Nieuwe mensen (open plek)" is fictional — keep inactive / hidden
   const openPlek = investors.find((i) =>
-    i.display_name.toLowerCase().includes("nieuwe mensen"),
+    i.display_name.toLowerCase().includes("nieuwe mensen") ||
+    i.display_name.toLowerCase().includes("open plek"),
   );
   if (openPlek) {
-    const note =
-      "Instap 2026: €15.000 kapitaalinleg per huis/koppel binnen 24 maanden, plus €2.500 servicekosten in het 1e jaar (binnen 12 maanden). Target USD volgt live EUR/USD-koers.";
     await client.query(
-      "update investors set target_eur = 15000, notes = $2 where id = $1",
-      [openPlek.id, note.slice(0, 2000)],
+      "update investors set active = false where id = $1",
+      [openPlek.id],
     );
-    console.log("set Nieuwe mensen target_eur=15000");
+    console.log("deactivated fictional Nieuwe mensen (open plek)");
   }
 
   // Inconsistency flags on Ferry / Michel investor notes
