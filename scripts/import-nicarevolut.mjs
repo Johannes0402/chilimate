@@ -155,17 +155,26 @@ try {
     console.log("Edje/Karuna already inactive or missing");
   }
 
-  // 2) "Nieuwe mensen (open plek)" is fictional — keep inactive / hidden
+  // 2) "Nieuwe mensen (open plek)" is fictional — no real capital either
   const openPlek = investors.find((i) =>
     i.display_name.toLowerCase().includes("nieuwe mensen") ||
     i.display_name.toLowerCase().includes("open plek"),
   );
   if (openPlek) {
-    await client.query(
-      "update investors set active = false where id = $1",
+    const del = await client.query(
+      "delete from contributions where investor_id = $1",
       [openPlek.id],
     );
-    console.log("deactivated fictional Nieuwe mensen (open plek)");
+    await client.query(
+      `update investors
+       set active = false, target_usd = 0, target_eur = null,
+           notes = 'Fictieve open plek — geen echte inleg; verborgen.'
+       where id = $1`,
+      [openPlek.id],
+    );
+    console.log(
+      `removed fictional Nieuwe mensen (open plek); deleted ${del.rowCount} contribution(s)`,
+    );
   }
 
   // Inconsistency flags on Ferry / Michel investor notes
