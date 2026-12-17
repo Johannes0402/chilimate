@@ -15,7 +15,7 @@ export async function consumePersistentRateLimit(
     fail_count: number;
     window_started_at: string;
   }>(
-    "select fail_count, window_started_at from login_throttle where scope = $1",
+    "select fail_count, window_started_at from login_throttle where scope = $1::text",
     [safeScope],
   );
   const now = Date.now();
@@ -24,7 +24,7 @@ export async function consumePersistentRateLimit(
   if (!current) {
     await sql(
       `insert into login_throttle (scope, fail_count, window_started_at, locked_at, updated_at)
-       values ($1, 1, now(), null, now())
+       values ($1::text, 1, now(), null, now())
        on conflict (scope) do update set
          fail_count = 1,
          window_started_at = now(),
@@ -40,7 +40,7 @@ export async function consumePersistentRateLimit(
     await sql(
       `update login_throttle
        set fail_count = 1, window_started_at = now(), locked_at = null, updated_at = now()
-       where scope = $1`,
+       where scope = $1::text`,
       [safeScope],
     );
     return { ok: true };
@@ -54,13 +54,20 @@ export async function consumePersistentRateLimit(
     };
   }
 
+  const next = count + 1;
+  // Distinct placeholders + casts: reusing one $n as assigned int AND in a
+  // comparison made pooled Postgres fail with
+  // "inconsistent types deduced for parameter $2" on the 2nd create.
   await sql(
     `update login_throttle
-     set fail_count = $2,
-         locked_at = case when $2 >= $3 then coalesce(locked_at, now()) else locked_at end,
+     set fail_count = $2::int,
+         locked_at = case
+           when $3::int >= $4::int then coalesce(locked_at, now())
+           else locked_at
+         end,
          updated_at = now()
-     where scope = $1`,
-    [safeScope, count + 1, max],
+     where scope = $1::text`,
+    [safeScope, next, next, max],
   );
   return { ok: true };
 }
