@@ -175,16 +175,23 @@ export async function middleware(request: NextRequest) {
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-nonce", nonce);
 
+  const isCron = pathname.startsWith("/api/cron/");
   const isPublic =
     pathname === "/login" ||
     pathname === "/setup" ||
     pathname.startsWith("/api/auth/") ||
     pathname.startsWith("/api/health") ||
+    isCron ||
     pathname.startsWith("/_next") ||
     pathname === "/hero-ometepe.jpg" ||
     pathname === "/favicon.ico";
 
-  if (pathname.startsWith("/api/") && !sameOriginMutation(request)) {
+  // Cron uses Bearer CRON_SECRET (no browser Origin); skip CSRF for that path.
+  if (
+    pathname.startsWith("/api/") &&
+    !isCron &&
+    !sameOriginMutation(request)
+  ) {
     return NextResponse.json(
       { error: "Ongeldige herkomst van het verzoek." },
       { status: 403 },

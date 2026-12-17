@@ -447,6 +447,132 @@ export async function sendMeetingReportEmails(
   });
 }
 
+function formatEndsAt(value: string) {
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return value;
+  return new Intl.DateTimeFormat("nl-NL", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(d);
+}
+
+function buildProposalLiveEmail(input: {
+  proposalId: string;
+  title: string;
+  endsAt: string;
+}) {
+  const link = `${appOrigin()}/voorstellen/${input.proposalId}`;
+  const title = input.title.trim().slice(0, 200);
+  const endsLabel = formatEndsAt(input.endsAt);
+  const subject = `Nieuw voorstel: ${title}`;
+  const html = `
+    <div style="font-family:Georgia,serif;line-height:1.5;color:#1a1a1a">
+      <p>Er staat een nieuw voorstel klaar om op te stemmen in Chilamate.</p>
+      <p><strong>${escapeHtml(title)}</strong></p>
+      <p>Stemtermijn tot ${escapeHtml(endsLabel)}.</p>
+      <p><a href="${escapeHtml(link)}">Open het voorstel in het portaal</a></p>
+      <p style="color:#666;font-size:13px">Wie niet stemt, telt stilzwijgend als akkoord.</p>
+    </div>
+  `;
+  const text = [
+    "Er staat een nieuw voorstel klaar om op te stemmen in Chilamate.",
+    "",
+    title,
+    `Stemtermijn tot ${endsLabel}.`,
+    "",
+    link,
+    "",
+    "Wie niet stemt, telt stilzwijgend als akkoord.",
+  ].join("\n");
+  return { subject, html, text, bodyForLog: text };
+}
+
+function buildProposalReminderEmail(input: {
+  proposalId: string;
+  title: string;
+  endsAt: string;
+}) {
+  const link = `${appOrigin()}/voorstellen/${input.proposalId}`;
+  const title = input.title.trim().slice(0, 200);
+  const endsLabel = formatEndsAt(input.endsAt);
+  const subject = `Herinnering: stem op “${title}”`;
+  const html = `
+    <div style="font-family:Georgia,serif;line-height:1.5;color:#1a1a1a">
+      <p>Je hebt nog niet gestemd op dit voorstel. Halverwege de stemtermijn sturen we deze herinnering.</p>
+      <p><strong>${escapeHtml(title)}</strong></p>
+      <p>Stemtermijn tot ${escapeHtml(endsLabel)}.</p>
+      <p><a href="${escapeHtml(link)}">Stem nu in het portaal</a></p>
+      <p style="color:#666;font-size:13px">Wie niet stemt, telt stilzwijgend als akkoord.</p>
+    </div>
+  `;
+  const text = [
+    "Je hebt nog niet gestemd op dit voorstel.",
+    "",
+    title,
+    `Stemtermijn tot ${endsLabel}.`,
+    "",
+    link,
+    "",
+    "Wie niet stemt, telt stilzwijgend als akkoord.",
+  ].join("\n");
+  return { subject, html, text, bodyForLog: text };
+}
+
+/** Notify all active members that a proposal is live (title + link only). */
+export async function sendProposalLiveEmails(input: {
+  proposalId: string;
+  title: string;
+  endsAt: string;
+  actor?: SessionUser | null;
+}): Promise<MeetingMailResult> {
+  let recipients: MailRecipient[];
+  try {
+    recipients = await listActiveMailRecipients();
+  } catch (error) {
+    return {
+      configured: true,
+      attempted: 0,
+      sent: 0,
+      failed: 0,
+      error: error instanceof Error ? error.message : "Ontvangers laden mislukt.",
+    };
+  }
+
+  const prepared = buildProposalLiveEmail(input);
+  return sendPreparedMail({
+    kind: "proposal",
+    subject: prepared.subject,
+    html: prepared.html,
+    text: prepared.text,
+    bodyForLog: prepared.bodyForLog,
+    recipients,
+    actor: input.actor,
+  });
+}
+
+/** Reminder only to members who have not voted yet. */
+export async function sendProposalReminderEmails(input: {
+  proposalId: string;
+  title: string;
+  endsAt: string;
+  recipients: MailRecipient[];
+  actor?: SessionUser | null;
+}): Promise<MeetingMailResult> {
+  const prepared = buildProposalReminderEmail(input);
+  return sendPreparedMail({
+    kind: "proposal",
+    subject: prepared.subject,
+    html: prepared.html,
+    text: prepared.text,
+    bodyForLog: prepared.bodyForLog,
+    recipients: input.recipients,
+    actor: input.actor,
+  });
+}
+
 const PENDING_KEY = "pending_targeted_mail";
 
 /** One-shot queue processed when an admin opens Beheer (after deploy). */

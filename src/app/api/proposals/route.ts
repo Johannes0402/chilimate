@@ -1,0 +1,146 @@
+import { NextResponse } from "next/server";
+import { AuthError, requireUser } from "@/lib/auth";
+import { sql } from "@/lib/db";
+import { sendProposalLiveEmails } from "@/lib/email";
+import { newId } from "@/lib/ids";
+import {
+  consumePersistentRateLimit,
+  hashRateLimitPart,
+} from "@/lib/persistent-rate-limit";
+import { listProposals } from "@/lib/queries";
+import { BodyTooLargeError, clientIp, readJsonLimited } from "@/lib/request-meta";
+import { ensureSeeded } from "@/lib/seed";
+
+const CATEGORIES = new Set(["verbetering", "investering"]);
+
+export async function GET() {
+  try {
+    const user = await requireUser();
+    return NextResponse.json(await listProposals(user.id));
+  } catch (error) {
+    if (error instanceof AuthError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
+    return NextResponse.json({ error: "Laden mislukt." }, { status: 500 });
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    await ensureSeeded();
+    const user = await requireUser();
+
+    let body: {
+      title?: string;
+      body?: string;
+      category?: string;
+      voting_days?: number;
+      acknowledge_silent?: boolean;
+    };
+    try {
+      body = await readJsonLimited(request, 65_536);
+    } catch (error) {
+      if (error instanceof BodyTooLargeError) {
+        return NextResponse.json({ error: "Verzoek te groot." }, { status: 413 });
+      }
+      return NextResponse.json({ error: "Ongeldige invoer." }, { status: 400 });
+    }
+
+    const title = body.title?.trim().slice(0, 200);
+    const text = body.body?.trim().slice(0, 20_000);
+    const category = body.category?.trim();
+    const votingDays = Number(body.voting_days);
+
+    if (!title || !text) {
+      return NextResponse.json(
+        { error: "Titel en beschrijving zijn verplicht." },
+        { status: 400 },
+      );
+    }
+    if (!category || !CATEGORIES.has(category)) {
+      return NextResponse.json(
+        { error: "Kies verbetering of investering." },
+        { status: 400 },
+      );
+    }
+    if (!Number.isInteger(votingDays) || votingDays < 3 || votingDays > 30) {
+      return NextResponse.json(
+        { error: "Stemtermijn moet tussen 3 en 30 dagen liggen." },
+        { status: 400 },
+      );
+    }
+    if (!body.acknowledge_silent) {
+      return NextResponse.json(
+        {
+          error:
+            "Bevestig dat niet-stemmers stilzwijgend als akkoord tellen.",
+        },
+        { status: 400 },
+      );
+    }
+
+    const createLimit = await consumePersistentRateLimit(
+      `proposal-create:${hashRateLimitPart(user.id)}:${hashRateLimitPart(clientIp(request))}`,
+      10,
+      60 * 60 * 1000,
+    );
+    if (!createLimit.ok) {
+      return NextResponse.json(
+        {
+          error: `Te veel voorstellen. Probeer over ${createLimit.retryAfterSec}s opnieuw.`,
+        },
+        { status: 429 },
+      );
+    }
+
+    const id = newId();
+    const startsAt = new Date();
+    const endsAt = new Date(
+      startsAt.getTime() + votingDays * 24 * 60 * 60 * 1000,
+    );
+
+    await sql(
+      `insert into proposals
+        (id, author_id, title, body, category, voting_days, starts_at, ends_at, status)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,'open')`,
+      [
+        id,
+        user.id,
+        title,
+        text,
+        category,
+        votingDays,
+        startsAt.toISOString(),
+        endsAt.toISOString(),
+      ],
+    );
+
+    const mailLimit = await consumePersistentRateLimit(
+      `proposal-mail:${hashRateLimitPart(user.id)}:${hashRateLimitPart(clientIp(request))}`,
+      8,
+      60 * 60 * 1000,
+    );
+    const email = mailLimit.ok
+      ? await sendProposalLiveEmails({
+          proposalId: id,
+          title,
+          endsAt: endsAt.toISOString(),
+          actor: user,
+        })
+      : {
+          configured: true,
+          attempted: 0,
+          sent: 0,
+          failed: 0,
+          error: `Voorstel opgeslagen; e-mail overgeslagen (limiet, over ${mailLimit.retryAfterSec}s).`,
+        };
+
+    return NextResponse.json({ id, email }, { status: 201 });
+  } catch (error) {
+    if (error instanceof AuthError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
+    console.error("proposal create failed", error);
+    return NextResponse.json({ error: "Opslaan mislukt." }, { status: 500 });
+  }
+}

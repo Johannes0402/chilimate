@@ -1,0 +1,125 @@
+import Link from "next/link";
+import { PageIntro, Hint } from "@/components/hint";
+import { ProposalForm } from "@/components/proposal-form";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { getSessionUser } from "@/lib/auth";
+import { formatDateTime } from "@/lib/format";
+import { processProposalJobs } from "@/lib/proposal-jobs";
+import { listProposals } from "@/lib/queries";
+import type { Proposal } from "@/lib/types";
+
+function categoryLabel(category: Proposal["category"]) {
+  return category === "investering" ? "Investering" : "Verbetering";
+}
+
+function outcomeLabel(proposal: Proposal) {
+  if (proposal.status !== "closed") return null;
+  if (proposal.outcome === "aangenomen") return "Aangenomen";
+  if (proposal.outcome === "afgewezen") return "Afgewezen";
+  return "Gesloten";
+}
+
+function ProposalCard({ proposal }: { proposal: Proposal }) {
+  const outcome = outcomeLabel(proposal);
+  return (
+    <Link
+      href={`/voorstellen/${proposal.id}`}
+      className="rounded-2xl border bg-card/90 p-5 shadow-sm transition hover:border-[var(--canopy)]/40"
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge variant="outline">{categoryLabel(proposal.category)}</Badge>
+        {outcome ? (
+          <Badge
+            variant={
+              proposal.outcome === "aangenomen" ? "default" : "secondary"
+            }
+          >
+            {outcome}
+          </Badge>
+        ) : (
+          <Badge variant="secondary">Open</Badge>
+        )}
+        {proposal.my_choice ? (
+          <span className="text-xs text-muted-foreground">Jij hebt gestemd</span>
+        ) : proposal.status === "open" ? (
+          <span className="text-xs text-[var(--canopy)]">Nog niet gestemd</span>
+        ) : null}
+      </div>
+      <h2 className="font-heading mt-2 text-lg font-semibold">{proposal.title}</h2>
+      <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">
+        {proposal.body}
+      </p>
+      <p className="mt-3 text-xs text-muted-foreground">
+        {proposal.author_name ? `Door ${proposal.author_name} · ` : ""}
+        Stemtermijn tot {formatDateTime(proposal.ends_at)}
+        {typeof proposal.vote_count === "number"
+          ? ` · ${proposal.vote_count} stem${proposal.vote_count === 1 ? "" : "men"}`
+          : ""}
+      </p>
+      <Button variant="link" className="mt-2 h-auto px-0">
+        {proposal.status === "open" ? "Bekijk en stem →" : "Bekijk uitslag →"}
+      </Button>
+    </Link>
+  );
+}
+
+export default async function ProposalsPage() {
+  const user = await getSessionUser();
+  try {
+    await processProposalJobs();
+  } catch (error) {
+    console.error("proposal jobs (list page) failed", error);
+  }
+  const proposals = await listProposals(user?.id);
+  const open = proposals.filter((p) => p.status === "open");
+  const closed = proposals.filter((p) => p.status === "closed");
+
+  return (
+    <div>
+      <PageIntro
+        title="Voorstellen"
+        description="Dien een verbeter- of investeringsvoorstel in. Alle leden kunnen stemmen; niet stemmen telt stilzwijgend als akkoord."
+        hint="Bij Nee is een tegenvoorstel verplicht. Halverwege de termijn krijgen niet-stemmers een herinnering per e-mail."
+      />
+
+      <section>
+        <h2 className="font-heading text-xl font-semibold">Open</h2>
+        <div className="mt-3 grid gap-3 md:grid-cols-2">
+          {open.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              Geen openstaande voorstellen.
+            </p>
+          ) : (
+            open.map((proposal) => (
+              <ProposalCard key={proposal.id} proposal={proposal} />
+            ))
+          )}
+        </div>
+      </section>
+
+      <section className="mt-10">
+        <h2 className="font-heading text-xl font-semibold">Afgerond</h2>
+        <Hint>
+          Verlopen voorstellen blijven hier zichtbaar, inclusief uitslag en
+          tegenvoorstellen.
+        </Hint>
+        <div className="mt-3 grid gap-3 md:grid-cols-2">
+          {closed.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              Nog geen afgeronde voorstellen.
+            </p>
+          ) : (
+            closed.map((proposal) => (
+              <ProposalCard key={proposal.id} proposal={proposal} />
+            ))
+          )}
+        </div>
+      </section>
+
+      <div className="mt-10">
+        <ProposalForm />
+      </div>
+    </div>
+  );
+}

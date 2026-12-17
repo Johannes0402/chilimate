@@ -1,0 +1,140 @@
+"use client";
+
+import { apiRequest } from "@/lib/api-fetch";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { toast } from "sonner";
+import { Hint } from "@/components/hint";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import type { ProposalVoteChoice } from "@/lib/types";
+
+const CHOICES: Array<{
+  value: ProposalVoteChoice;
+  label: string;
+  help: string;
+}> = [
+  {
+    value: "ok",
+    label: "Ok / akkoord",
+    help: "Je steunt dit voorstel.",
+  },
+  {
+    value: "geen_mening",
+    label: "Geen mening",
+    help: "Telt als akkoord in de uitslag.",
+  },
+  {
+    value: "nee",
+    label: "Nee / tegen",
+    help: "Vereist een tegenvoorstel.",
+  },
+];
+
+export function ProposalVoteForm({
+  proposalId,
+  initialChoice,
+  initialCounter,
+}: {
+  proposalId: string;
+  initialChoice?: ProposalVoteChoice | null;
+  initialCounter?: string;
+}) {
+  const router = useRouter();
+  const [choice, setChoice] = useState<ProposalVoteChoice | "">(
+    initialChoice ?? "",
+  );
+  const [loading, setLoading] = useState(false);
+
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!choice) {
+      toast.error("Kies een stemoptie");
+      return;
+    }
+    setLoading(true);
+    const form = new FormData(e.currentTarget);
+    const result = await apiRequest<{ error?: string; choice?: string }>(
+      `/api/proposals/${proposalId}/vote`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          choice,
+          counter_proposal: form.get("counter_proposal"),
+        }),
+      },
+    );
+    setLoading(false);
+
+    if (result.networkError) {
+      toast.error("Netwerkfout — probeer opnieuw");
+      return;
+    }
+    if (!result.ok) {
+      toast.error(result.data.error || "Stemmen mislukt");
+      return;
+    }
+
+    toast.success(
+      initialChoice ? "Stem bijgewerkt" : "Stem opgeslagen — bedankt",
+    );
+    router.refresh();
+  }
+
+  return (
+    <form onSubmit={onSubmit} className="space-y-4">
+      <Hint>
+        Wie niet stemt vóór de deadline, telt stilzwijgend als akkoord. Je kunt
+        je stem wijzigen tot de termijn sluit.
+      </Hint>
+      <fieldset className="space-y-3">
+        <legend className="text-sm font-medium">Jouw stem</legend>
+        {CHOICES.map((option) => (
+          <label
+            key={option.value}
+            className="flex cursor-pointer items-start gap-3 rounded-xl border px-3 py-3 transition hover:border-[var(--canopy)]/40"
+          >
+            <input
+              type="radio"
+              name="choice"
+              value={option.value}
+              checked={choice === option.value}
+              onChange={() => setChoice(option.value)}
+              className="mt-1 size-4 accent-[var(--canopy)]"
+            />
+            <span>
+              <span className="block font-medium">{option.label}</span>
+              <span className="text-sm text-muted-foreground">
+                {option.help}
+              </span>
+            </span>
+          </label>
+        ))}
+      </fieldset>
+
+      {choice === "nee" ? (
+        <div className="space-y-2">
+          <Label htmlFor="counter_proposal">Tegenvoorstel</Label>
+          <Textarea
+            id="counter_proposal"
+            name="counter_proposal"
+            rows={4}
+            required
+            defaultValue={initialCounter ?? ""}
+            placeholder="Wat stel je in plaats hiervan voor?"
+          />
+        </div>
+      ) : null}
+
+      <Button type="submit" disabled={loading || !choice}>
+        {loading
+          ? "Bezig…"
+          : initialChoice
+            ? "Stem bijwerken"
+            : "Stem indienen"}
+      </Button>
+    </form>
+  );
+}

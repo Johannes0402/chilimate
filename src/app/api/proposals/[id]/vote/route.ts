@@ -1,0 +1,98 @@
+import { NextResponse } from "next/server";
+import { AuthError, requireUser } from "@/lib/auth";
+import { sql } from "@/lib/db";
+import { newId } from "@/lib/ids";
+import { processProposalJobs } from "@/lib/proposal-jobs";
+import {
+  getProposal,
+  isValidProposalChoice,
+} from "@/lib/queries";
+import { BodyTooLargeError, readJsonLimited } from "@/lib/request-meta";
+import { ensureSeeded } from "@/lib/seed";
+
+async function processJobsSafe() {
+  try {
+    await processProposalJobs();
+  } catch (error) {
+    console.error("proposal jobs (vote) failed", error);
+  }
+}
+
+export async function POST(
+  request: Request,
+  context: { params: Promise<{ id: string }> },
+) {
+  try {
+    await ensureSeeded();
+    const user = await requireUser();
+    const { id } = await context.params;
+
+    await processJobsSafe();
+
+    let body: {
+      choice?: string;
+      counter_proposal?: string;
+    };
+    try {
+      body = await readJsonLimited(request, 32_768);
+    } catch (error) {
+      if (error instanceof BodyTooLargeError) {
+        return NextResponse.json({ error: "Verzoek te groot." }, { status: 413 });
+      }
+      return NextResponse.json({ error: "Ongeldige invoer." }, { status: 400 });
+    }
+
+    if (!isValidProposalChoice(body.choice)) {
+      return NextResponse.json(
+        { error: "Kies Ok, Nee of Geen mening." },
+        { status: 400 },
+      );
+    }
+    const choice = body.choice;
+    const counter = (body.counter_proposal ?? "").trim().slice(0, 5_000);
+    if (choice === "nee" && !counter) {
+      return NextResponse.json(
+        { error: "Bij Nee is een tegenvoorstel verplicht." },
+        { status: 400 },
+      );
+    }
+
+    const proposal = await getProposal(id);
+    if (!proposal) {
+      return NextResponse.json({ error: "Voorstel niet gevonden." }, { status: 404 });
+    }
+    if (proposal.status !== "open") {
+      return NextResponse.json(
+        { error: "Dit voorstel is al gesloten." },
+        { status: 409 },
+      );
+    }
+    if (new Date(proposal.ends_at).getTime() <= Date.now()) {
+      await processJobsSafe();
+      return NextResponse.json(
+        { error: "De stemtermijn is verlopen." },
+        { status: 409 },
+      );
+    }
+
+    const voteId = newId();
+    await sql(
+      `insert into proposal_votes
+        (id, proposal_id, user_id, choice, counter_proposal, created_at, updated_at)
+       values ($1,$2,$3,$4,$5,now(),now())
+       on conflict (proposal_id, user_id) do update
+         set choice = excluded.choice,
+             counter_proposal = excluded.counter_proposal,
+             updated_at = now()`,
+      [voteId, id, user.id, choice, choice === "nee" ? counter : ""],
+    );
+
+    return NextResponse.json({ ok: true, choice });
+  } catch (error) {
+    if (error instanceof AuthError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
+    console.error("proposal vote failed", error);
+    return NextResponse.json({ error: "Stemmen mislukt." }, { status: 500 });
+  }
+}

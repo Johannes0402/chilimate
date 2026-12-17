@@ -14,6 +14,7 @@ import type { OutboundEmail } from "@/lib/types";
 function kindLabel(kind: OutboundEmail["kind"]) {
   if (kind === "broadcast") return "Alle leden";
   if (kind === "meeting") return "Vergaderverslag";
+  if (kind === "proposal") return "Voorstel";
   return "Gericht";
 }
 

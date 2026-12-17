@@ -9,6 +9,7 @@ Webportaal voor de Chilamate / New Earth community op Ometepe: gedeeld overzicht
 - **Jaarbijdrage** — vanaf 2026: **€2.500 / jaar** per investeerder (of **/12** maandelijks; USD via live koers)
 - **Kasboek** — leden dienen in, admins keuren goed
 - **Begroting** en **vergaderingen** met actiepunten
+- **Voorstellen** — leden dienen verbeter-/investeringsvoorstellen in; stemming (Ok / Geen mening / Nee+tegenvoorstel); niet stemmen = stilzwijgend akkoord; afgeronde voorstellen blijven zichtbaar
 - **Kompas** — gedeelde community-afspraken (toevoegen/aanpassen door admin)
 - **Gebruikersbeheer** (alleen admin)
 
@@ -54,6 +55,7 @@ Deploy via GitHub/`main` naar Vercel (`chilimate.com` / `www.chilimate.com`). Ze
 - `RESEND_API_KEY` — Resend API-key (verslagen + urgente mail aan alle leden)
 - `EMAIL_FROM` — geverifieerd from-adres, bijv. `noreply@mail.chilimate.com` (send-only)
 - `EMAIL_REPLY_TO` — optioneel; standaard `johannes0402@proton.me` (Reply-To)
+- `CRON_SECRET` — Bearer-token voor `/api/cron/proposals` (Vercel Cron; half-termijn-herinnering + auto-sluiten)
 
 ```bash
 npm run build
@@ -64,5 +66,5 @@ npm start
 
 | Rol | Mag |
 |---|---|
-| Lid | Alles zien, transacties indienen, actiepunten afvinken |
+| Lid | Alles zien, transacties indienen, actiepunten afvinken, voorstellen indienen/stemmen |
 | Admin | Goedkeuren, investeerders/inleg/jaarbijdrage/begroting/users/verslagen beheren |

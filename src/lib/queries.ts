@@ -13,6 +13,10 @@ import type {
   LedgerTransaction,
   Meeting,
   OutboundEmail,
+  Proposal,
+  ProposalTally,
+  ProposalVote,
+  ProposalVoteChoice,
 } from "./types";
 
 export async function readyDb() {
@@ -370,4 +374,98 @@ export async function listAgreements(options?: { includeInactive?: boolean }) {
      order by sort_order, title`,
     [includeInactive],
   );
+}
+
+export async function countActiveUsers() {
+  await readyDb();
+  const rows = await sql<{ n: string }>(
+    `select count(*)::text as n from users where active = true`,
+  );
+  return Number(rows[0]?.n ?? 0);
+}
+
+export async function listProposals(viewerId?: string | null) {
+  await readyDb();
+  return sql<Proposal>(
+    `select p.*,
+            u.name as author_name,
+            (select count(*)::int from proposal_votes v where v.proposal_id = p.id) as vote_count,
+            my.choice as my_choice
+     from proposals p
+     left join users u on u.id = p.author_id
+     left join proposal_votes my
+       on my.proposal_id = p.id and my.user_id = $1
+     order by
+       case when p.status = 'open' then 0 else 1 end,
+       p.ends_at desc,
+       p.created_at desc`,
+    [viewerId ?? null],
+  );
+}
+
+export async function getProposal(id: string, viewerId?: string | null) {
+  await readyDb();
+  const proposals = await sql<Proposal>(
+    `select p.*,
+            u.name as author_name,
+            (select count(*)::int from proposal_votes v where v.proposal_id = p.id) as vote_count,
+            my.choice as my_choice
+     from proposals p
+     left join users u on u.id = p.author_id
+     left join proposal_votes my
+       on my.proposal_id = p.id and my.user_id = $2
+     where p.id = $1
+     limit 1`,
+    [id, viewerId ?? null],
+  );
+  return proposals[0] ?? null;
+}
+
+export async function listProposalVotes(proposalId: string) {
+  await readyDb();
+  return sql<ProposalVote>(
+    `select v.*, u.name as voter_name
+     from proposal_votes v
+     join users u on u.id = v.user_id
+     where v.proposal_id = $1
+     order by v.updated_at desc`,
+    [proposalId],
+  );
+}
+
+export function tallyProposalVotes(
+  votes: ProposalVote[],
+  activeMembers: number,
+): ProposalTally {
+  let ok = 0;
+  let nee = 0;
+  let geen_mening = 0;
+  for (const vote of votes) {
+    if (vote.choice === "ok") ok += 1;
+    else if (vote.choice === "nee") nee += 1;
+    else if (vote.choice === "geen_mening") geen_mening += 1;
+  }
+  const voted = ok + nee + geen_mening;
+  const stilzwijgend = Math.max(0, activeMembers - voted);
+  return {
+    ok,
+    nee,
+    geen_mening,
+    stilzwijgend,
+    active_members: activeMembers,
+    voted,
+    akkoord_total: ok + geen_mening + stilzwijgend,
+  };
+}
+
+export function proposalOutcomeFromTally(
+  tally: ProposalTally,
+): "aangenomen" | "afgewezen" {
+  return tally.akkoord_total > tally.nee ? "aangenomen" : "afgewezen";
+}
+
+export function isValidProposalChoice(
+  value: unknown,
+): value is ProposalVoteChoice {
+  return value === "ok" || value === "nee" || value === "geen_mening";
 }

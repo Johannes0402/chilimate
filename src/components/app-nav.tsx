@@ -24,6 +24,7 @@ const links = [
   { href: "/begroting", label: "Begroting" },
   { href: "/kompas", label: "Kompas" },
   { href: "/vergaderingen", label: "Vergaderingen" },
+  { href: "/voorstellen", label: "Voorstellen" },
 ];
 
 export function AppNav({ user }: { user: SessionUser }) {

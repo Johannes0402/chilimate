@@ -8,6 +8,7 @@ import {
   Compass,
   Home,
   MoreHorizontal,
+  ScrollText,
   Users,
   Wallet,
 } from "lucide-react";
@@ -30,6 +31,7 @@ const memberMoreItems = [
   { href: "/begroting", label: "Begroting", icon: BookOpen },
   { href: "/kompas", label: "Kompas", icon: Compass },
   { href: "/vergaderingen", label: "Vergaderingen", icon: BookOpen },
+  { href: "/voorstellen", label: "Voorstellen", icon: ScrollText },
 ];
 
 const adminMoreItem = {

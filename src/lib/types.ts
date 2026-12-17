@@ -155,7 +155,52 @@ export type CommunityAgreement = {
   updated_at: string;
 };
 
-export type OutboundEmailKind = "broadcast" | "meeting" | "targeted";
+export type ProposalCategory = "verbetering" | "investering";
+export type ProposalStatus = "open" | "closed";
+export type ProposalOutcome = "aangenomen" | "afgewezen";
+export type ProposalVoteChoice = "ok" | "nee" | "geen_mening";
+
+export type Proposal = {
+  id: string;
+  author_id: string | null;
+  author_name?: string | null;
+  title: string;
+  body: string;
+  category: ProposalCategory;
+  voting_days: number;
+  starts_at: string;
+  ends_at: string;
+  status: ProposalStatus;
+  outcome: ProposalOutcome | null;
+  reminder_sent_at: string | null;
+  created_at: string;
+  vote_count?: number;
+  my_choice?: ProposalVoteChoice | null;
+};
+
+export type ProposalVote = {
+  id: string;
+  proposal_id: string;
+  user_id: string;
+  voter_name?: string;
+  choice: ProposalVoteChoice;
+  counter_proposal: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type ProposalTally = {
+  ok: number;
+  nee: number;
+  geen_mening: number;
+  stilzwijgend: number;
+  active_members: number;
+  voted: number;
+  /** ok + geen_mening + stilzwijgend */
+  akkoord_total: number;
+};
+
+export type OutboundEmailKind = "broadcast" | "meeting" | "targeted" | "proposal";
 
 export type OutboundEmail = {
   id: string;
