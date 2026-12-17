@@ -389,10 +389,13 @@ export async function listProposals(viewerId?: string | null) {
   return sql<Proposal>(
     `select p.*,
             u.name as author_name,
+            parent.title as parent_title,
             (select count(*)::int from proposal_votes v where v.proposal_id = p.id) as vote_count,
+            (select count(*)::int from proposals c where c.parent_proposal_id = p.id) as child_count,
             my.choice as my_choice
      from proposals p
      left join users u on u.id = p.author_id
+     left join proposals parent on parent.id = p.parent_proposal_id
      left join proposal_votes my
        on my.proposal_id = p.id and my.user_id = $1
      order by
@@ -408,10 +411,15 @@ export async function getProposal(id: string, viewerId?: string | null) {
   const proposals = await sql<Proposal>(
     `select p.*,
             u.name as author_name,
+            ou.name as outcome_set_by_name,
+            parent.title as parent_title,
             (select count(*)::int from proposal_votes v where v.proposal_id = p.id) as vote_count,
+            (select count(*)::int from proposals c where c.parent_proposal_id = p.id) as child_count,
             my.choice as my_choice
      from proposals p
      left join users u on u.id = p.author_id
+     left join users ou on ou.id = p.outcome_set_by
+     left join proposals parent on parent.id = p.parent_proposal_id
      left join proposal_votes my
        on my.proposal_id = p.id and my.user_id = $2
      where p.id = $1
@@ -419,6 +427,18 @@ export async function getProposal(id: string, viewerId?: string | null) {
     [id, viewerId ?? null],
   );
   return proposals[0] ?? null;
+}
+
+export async function listChildProposals(parentId: string) {
+  await readyDb();
+  return sql<Proposal>(
+    `select p.*, u.name as author_name
+     from proposals p
+     left join users u on u.id = p.author_id
+     where p.parent_proposal_id = $1
+     order by p.created_at desc`,
+    [parentId],
+  );
 }
 
 export async function listProposalVotes(proposalId: string) {

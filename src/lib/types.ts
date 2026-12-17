@@ -160,6 +160,8 @@ export type ProposalStatus = "open" | "closed";
 export type ProposalOutcome = "aangenomen" | "afgewezen";
 export type ProposalVoteChoice = "ok" | "nee" | "geen_mening";
 
+export type ProposalOutcomeSource = "auto" | "admin";
+
 export type Proposal = {
   id: string;
   author_id: string | null;
@@ -172,10 +174,18 @@ export type Proposal = {
   ends_at: string;
   status: ProposalStatus;
   outcome: ProposalOutcome | null;
+  outcome_source: ProposalOutcomeSource | null;
+  outcome_set_by: string | null;
+  outcome_set_by_name?: string | null;
+  outcome_set_at: string | null;
+  parent_proposal_id: string | null;
+  parent_title?: string | null;
+  source_vote_id: string | null;
   reminder_sent_at: string | null;
   created_at: string;
   vote_count?: number;
   my_choice?: ProposalVoteChoice | null;
+  child_count?: number;
 };
 
 export type ProposalVote = {

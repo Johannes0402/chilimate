@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Hint } from "@/components/hint";
+import { ProposalAdminActions } from "@/components/proposal-admin-actions";
 import { ProposalVoteForm } from "@/components/proposal-vote-form";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -10,6 +11,7 @@ import { processProposalJobs } from "@/lib/proposal-jobs";
 import {
   countActiveUsers,
   getProposal,
+  listChildProposals,
   listProposalVotes,
   tallyProposalVotes,
 } from "@/lib/queries";
@@ -42,9 +44,11 @@ export default async function ProposalDetailPage({
   const proposal = await getProposal(id, user?.id);
   if (!proposal) notFound();
 
-  const [votes, activeMembers] = await Promise.all([
+  const isAdmin = user?.role === "admin";
+  const [votes, activeMembers, children] = await Promise.all([
     listProposalVotes(id),
     countActiveUsers(),
+    listChildProposals(id),
   ]);
   const myVote = votes.find((v) => v.user_id === user?.id) ?? null;
   const isOpen =
@@ -79,6 +83,9 @@ export default async function ProposalDetailPage({
         ) : (
           <Badge variant="secondary">Open voor stemming</Badge>
         )}
+        {proposal.outcome_source === "admin" ? (
+          <Badge variant="outline">Door admin vastgesteld</Badge>
+        ) : null}
       </div>
 
       <h1 className="font-heading mt-2 text-3xl font-semibold">
@@ -89,6 +96,25 @@ export default async function ProposalDetailPage({
         Stemtermijn tot {formatDateTime(proposal.ends_at)} (
         {proposal.voting_days} dagen)
       </p>
+      {proposal.parent_proposal_id ? (
+        <p className="mt-2 text-sm">
+          Vervolg op:{" "}
+          <Link
+            href={`/voorstellen/${proposal.parent_proposal_id}`}
+            className="underline underline-offset-2"
+          >
+            {proposal.parent_title || "vorig voorstel"}
+          </Link>
+        </p>
+      ) : null}
+      {proposal.outcome_source === "admin" && proposal.outcome_set_by_name ? (
+        <p className="mt-1 text-xs text-muted-foreground">
+          Uitslag vastgesteld door {proposal.outcome_set_by_name}
+          {proposal.outcome_set_at
+            ? ` · ${formatDateTime(proposal.outcome_set_at)}`
+            : ""}
+        </p>
+      ) : null}
 
       <article className="mt-6 whitespace-pre-wrap rounded-2xl border bg-card/90 p-5 text-sm leading-relaxed shadow-sm">
         {proposal.body}
@@ -114,8 +140,9 @@ export default async function ProposalDetailPage({
         <section className="mt-6 rounded-2xl border bg-card/90 p-5 shadow-sm">
           <h2 className="font-heading text-xl font-semibold">Uitslag</h2>
           <Hint>
-            Ok, Geen mening en stilzwijgend akkoord tellen samen als steun. Bij
-            gelijkspel of meer Nee is het voorstel afgewezen.
+            Ok, Geen mening en stilzwijgend akkoord tellen samen als steun. Een
+            admin kan de ronde formeel aangenomen of afgewezen verklaren zonder
+            stemmen te wijzigen.
           </Hint>
           {tally ? (
             <ul className="mt-4 grid gap-2 text-sm sm:grid-cols-2">
@@ -150,9 +177,7 @@ export default async function ProposalDetailPage({
                     key={vote.id}
                     className="rounded-xl border bg-background/60 px-3 py-3 text-sm"
                   >
-                    <p className="font-medium">
-                      {vote.voter_name || "Lid"}
-                    </p>
+                    <p className="font-medium">{vote.voter_name || "Lid"}</p>
                     <p className="mt-1 whitespace-pre-wrap text-muted-foreground">
                       {vote.counter_proposal}
                     </p>
@@ -163,6 +188,34 @@ export default async function ProposalDetailPage({
           ) : null}
         </section>
       )}
+
+      {children.length > 0 ? (
+        <section className="mt-6 rounded-2xl border bg-card/90 p-5 shadow-sm">
+          <h2 className="font-heading text-lg font-semibold">
+            Vervolgrondes
+          </h2>
+          <ul className="mt-3 space-y-2 text-sm">
+            {children.map((child) => (
+              <li key={child.id}>
+                <Link
+                  href={`/voorstellen/${child.id}`}
+                  className="underline underline-offset-2"
+                >
+                  {child.title}
+                </Link>
+                <span className="text-muted-foreground">
+                  {" "}
+                  · {child.status === "open" ? "open" : child.outcome || "gesloten"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {isAdmin ? (
+        <ProposalAdminActions proposal={proposal} neeVotes={neeVotes} />
+      ) : null}
     </div>
   );
 }

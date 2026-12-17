@@ -42,7 +42,11 @@ async function closeProposal(proposal: Proposal) {
   const outcome = proposalOutcomeFromTally(tally);
   await sql(
     `update proposals
-     set status = 'closed', outcome = $2
+     set status = 'closed',
+         outcome = $2,
+         outcome_source = 'auto',
+         outcome_set_by = null,
+         outcome_set_at = now()
      where id = $1 and status = 'open'`,
     [proposal.id, outcome],
   );
