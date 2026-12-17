@@ -98,7 +98,7 @@ export default async function ProposalsPage() {
       <PageIntro
         title="Voorstellen"
         description="Dien een verbeter- of investeringsvoorstel in. Stemmen gaat per investeerder-unit (zoals Ferry/Yashodra = één stem). Niet stemmen telt stilzwijgend als akkoord."
-        hint="Partners in één unit delen één stem — geen dubbele stemmen. Bij Nee is een tegenvoorstel verplicht. Halverwege krijgen units die nog niet stemden een herinnering."
+        hint="Partners in één unit delen één stem — geen dubbele stemmen. Bij Ok kun je optioneel een opmerking meegeven. Bij Nee is een tegenvoorstel verplicht. Halverwege krijgen units die nog niet stemden een herinnering."
       />
 
       {!hasVoteRight && user?.role === "admin" ? (

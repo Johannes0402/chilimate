@@ -18,7 +18,7 @@ const CHOICES: Array<{
   {
     value: "ok",
     label: "Ok / akkoord",
-    help: "Je steunt dit voorstel.",
+    help: "Je steunt dit voorstel. Optioneel kun je een opmerking meegeven.",
   },
   {
     value: "geen_mening",
@@ -36,12 +36,14 @@ export function ProposalVoteForm({
   proposalId,
   initialChoice,
   initialCounter,
+  initialComment,
   unitName,
   previewOnly = false,
 }: {
   proposalId: string;
   initialChoice?: ProposalVoteChoice | null;
   initialCounter?: string;
+  initialComment?: string;
   unitName?: string;
   /** Admin/builder view without stemrecht — full UI, submit blocked. */
   previewOnly?: boolean;
@@ -72,6 +74,7 @@ export function ProposalVoteForm({
         body: JSON.stringify({
           choice,
           counter_proposal: form.get("counter_proposal"),
+          comment: form.get("comment"),
         }),
       },
     );
@@ -106,7 +109,8 @@ export function ProposalVoteForm({
             : "Stemmen gaat per investeerder-unit, niet per login."}{" "}
           Wie als unit niet stemt vóór de deadline, telt stilzwijgend als
           akkoord. Tot de deadline mag iemand uit de unit de unitstem nog
-          bijwerken.
+          bijwerken. Bij Ok mag je optioneel een opmerking of vraag
+          toevoegen.
         </Hint>
       )}
       <fieldset className="space-y-3">
@@ -135,6 +139,23 @@ export function ProposalVoteForm({
           </label>
         ))}
       </fieldset>
+
+      {choice === "ok" ? (
+        <div className="space-y-2">
+          <Label htmlFor="comment">Opmerking (optioneel)</Label>
+          <Textarea
+            id="comment"
+            name="comment"
+            rows={3}
+            defaultValue={initialComment ?? ""}
+            placeholder="Akkoord, maar ik heb nog een vraag of kanttekening…"
+          />
+          <p className="text-xs text-muted-foreground">
+            Handig als je instemt, maar nog vragen of opmerkingen hebt. Telt
+            niet als tegenstem.
+          </p>
+        </div>
+      ) : null}
 
       {choice === "nee" ? (
         <div className="space-y-2">

@@ -63,6 +63,9 @@ export default async function ProposalDetailPage({
     ? tallyProposalVotes(votes, activeUnits)
     : null;
   const neeVotes = votes.filter((v) => v.choice === "nee");
+  const okComments = votes.filter(
+    (v) => v.choice === "ok" && (v.comment ?? "").trim().length > 0,
+  );
 
   return (
     <div className="max-w-3xl">
@@ -156,12 +159,18 @@ export default async function ProposalDetailPage({
                 : ""}
             </p>
           ) : null}
+          {myVote?.choice === "ok" && myVote.comment?.trim() ? (
+            <p className="mt-1 text-sm text-muted-foreground">
+              Jouw opmerking: {myVote.comment}
+            </p>
+          ) : null}
           <div className="mt-4">
             {membership ? (
               <ProposalVoteForm
                 proposalId={proposal.id}
                 initialChoice={myVote?.choice}
                 initialCounter={myVote?.counter_proposal}
+                initialComment={myVote?.comment}
                 unitName={membership.investor_name ?? undefined}
               />
             ) : isAdmin ? (
@@ -201,6 +210,30 @@ export default async function ProposalDetailPage({
                 {tally.active_units} investeerder-units
               </li>
             </ul>
+          ) : null}
+
+          {okComments.length > 0 ? (
+            <div className="mt-6">
+              <h3 className="font-heading text-lg font-semibold">
+                Opmerkingen bij akkoord
+              </h3>
+              <ul className="mt-3 space-y-3">
+                {okComments.map((vote) => (
+                  <li
+                    key={vote.id}
+                    className="rounded-xl border bg-background/60 px-3 py-3 text-sm"
+                  >
+                    <p className="font-medium">
+                      {vote.investor_name || "Unit"}
+                      {vote.voter_name ? ` · via ${vote.voter_name}` : ""}
+                    </p>
+                    <p className="mt-1 whitespace-pre-wrap text-muted-foreground">
+                      {vote.comment}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </div>
           ) : null}
 
           {neeVotes.length > 0 ? (

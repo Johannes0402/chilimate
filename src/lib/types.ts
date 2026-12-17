@@ -197,6 +197,7 @@ export type ProposalVote = {
   voter_name?: string;
   choice: ProposalVoteChoice;
   counter_proposal: string;
+  comment: string;
   created_at: string;
   updated_at: string;
 };

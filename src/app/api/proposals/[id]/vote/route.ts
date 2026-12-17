@@ -33,6 +33,7 @@ export async function POST(
     let body: {
       choice?: string;
       counter_proposal?: string;
+      comment?: string;
     };
     try {
       body = await readJsonLimited(request, 32_768);
@@ -51,6 +52,7 @@ export async function POST(
     }
     const choice = body.choice;
     const counter = (body.counter_proposal ?? "").trim().slice(0, 5_000);
+    const comment = (body.comment ?? "").trim().slice(0, 5_000);
     if (choice === "nee" && !counter) {
       return NextResponse.json(
         { error: "Bij Nee is een tegenvoorstel verplicht." },
@@ -90,12 +92,13 @@ export async function POST(
     const voteId = newId();
     await sql(
       `insert into proposal_votes
-        (id, proposal_id, user_id, investor_id, choice, counter_proposal, created_at, updated_at)
-       values ($1::text, $2::text, $3::text, $4::text, $5::text, $6::text, now(), now())
+        (id, proposal_id, user_id, investor_id, choice, counter_proposal, comment, created_at, updated_at)
+       values ($1::text, $2::text, $3::text, $4::text, $5::text, $6::text, $7::text, now(), now())
        on conflict (proposal_id, investor_id) do update
          set user_id = excluded.user_id,
              choice = excluded.choice,
              counter_proposal = excluded.counter_proposal,
+             comment = excluded.comment,
              updated_at = now()`,
       [
         voteId,
@@ -104,6 +107,7 @@ export async function POST(
         membership.investor_id,
         choice,
         choice === "nee" ? counter : "",
+        choice === "ok" ? comment : "",
       ],
     );
 
