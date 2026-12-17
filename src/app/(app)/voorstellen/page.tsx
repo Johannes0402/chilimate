@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { getSessionUser } from "@/lib/auth";
 import { formatDateTime } from "@/lib/format";
 import { processProposalJobs } from "@/lib/proposal-jobs";
-import { listProposals } from "@/lib/queries";
+import { getInvestorMembership, listProposals } from "@/lib/queries";
 import type { Proposal } from "@/lib/types";
 
 function categoryLabel(category: Proposal["category"]) {
@@ -20,7 +20,13 @@ function outcomeLabel(proposal: Proposal) {
   return "Gesloten";
 }
 
-function ProposalCard({ proposal }: { proposal: Proposal }) {
+function ProposalCard({
+  proposal,
+  hasVoteRight,
+}: {
+  proposal: Proposal;
+  hasVoteRight: boolean;
+}) {
   const outcome = outcomeLabel(proposal);
   return (
     <Link
@@ -43,7 +49,11 @@ function ProposalCard({ proposal }: { proposal: Proposal }) {
         {proposal.my_choice ? (
           <span className="text-xs text-muted-foreground">Jij hebt gestemd</span>
         ) : proposal.status === "open" ? (
-          <span className="text-xs text-[var(--canopy)]">Nog niet gestemd</span>
+          hasVoteRight ? (
+            <span className="text-xs text-[var(--canopy)]">Nog niet gestemd</span>
+          ) : (
+            <span className="text-xs text-muted-foreground">Geen stemrecht</span>
+          )
         ) : null}
       </div>
       <h2 className="font-heading mt-2 text-lg font-semibold">{proposal.title}</h2>
@@ -58,7 +68,11 @@ function ProposalCard({ proposal }: { proposal: Proposal }) {
           : ""}
       </p>
       <Button variant="link" className="mt-2 h-auto px-0">
-        {proposal.status === "open" ? "Bekijk en stem →" : "Bekijk uitslag →"}
+        {proposal.status === "open"
+          ? hasVoteRight
+            ? "Bekijk en stem →"
+            : "Bekijk voorstel →"
+          : "Bekijk uitslag →"}
       </Button>
     </Link>
   );
@@ -71,7 +85,11 @@ export default async function ProposalsPage() {
   } catch (error) {
     console.error("proposal jobs (list page) failed", error);
   }
-  const proposals = await listProposals(user?.id);
+  const [proposals, membership] = await Promise.all([
+    listProposals(user?.id),
+    user ? getInvestorMembership(user.id) : Promise.resolve(null),
+  ]);
+  const hasVoteRight = Boolean(membership);
   const open = proposals.filter((p) => p.status === "open");
   const closed = proposals.filter((p) => p.status === "closed");
 
@@ -83,6 +101,14 @@ export default async function ProposalsPage() {
         hint="Partners in één unit delen één stem — geen dubbele stemmen. Bij Nee is een tegenvoorstel verplicht. Halverwege krijgen units die nog niet stemden een herinnering."
       />
 
+      {!hasVoteRight && user?.role === "admin" ? (
+        <p className="mb-6 rounded-xl border border-dashed px-4 py-3 text-sm text-muted-foreground">
+          Je bent admin zonder investeerder-unit: je hebt geen stemrecht, maar
+          kunt alles bekijken (inclusief voorvertoning van het stembiljet) en
+          admin-acties doen.
+        </p>
+      ) : null}
+
       <section>
         <h2 className="font-heading text-xl font-semibold">Open</h2>
         <div className="mt-3 grid gap-3 md:grid-cols-2">
@@ -92,7 +118,11 @@ export default async function ProposalsPage() {
             </p>
           ) : (
             open.map((proposal) => (
-              <ProposalCard key={proposal.id} proposal={proposal} />
+              <ProposalCard
+                key={proposal.id}
+                proposal={proposal}
+                hasVoteRight={hasVoteRight}
+              />
             ))
           )}
         </div>
@@ -111,7 +141,11 @@ export default async function ProposalsPage() {
             </p>
           ) : (
             closed.map((proposal) => (
-              <ProposalCard key={proposal.id} proposal={proposal} />
+              <ProposalCard
+                key={proposal.id}
+                proposal={proposal}
+                hasVoteRight={hasVoteRight}
+              />
             ))
           )}
         </div>

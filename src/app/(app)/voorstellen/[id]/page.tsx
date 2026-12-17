@@ -136,6 +136,12 @@ export default async function ProposalDetailPage({
             <p className="mt-2 text-sm text-muted-foreground">
               Jouw unit: <strong>{membership.investor_name}</strong>
             </p>
+          ) : isAdmin ? (
+            <p className="mt-2 text-sm text-muted-foreground">
+              Je bent admin zonder investeerder-unit: je hebt{" "}
+              <strong>geen stemrecht</strong>, maar ziet hier wel het volledige
+              stembiljet (voorvertoning).
+            </p>
           ) : (
             <p className="mt-2 text-sm text-amber-800 dark:text-amber-200">
               Je account is niet gekoppeld aan een investeerder-unit. Stemmen
@@ -157,6 +163,11 @@ export default async function ProposalDetailPage({
                 initialChoice={myVote?.choice}
                 initialCounter={myVote?.counter_proposal}
                 unitName={membership.investor_name ?? undefined}
+              />
+            ) : isAdmin ? (
+              <ProposalVoteForm
+                proposalId={proposal.id}
+                previewOnly
               />
             ) : null}
           </div>

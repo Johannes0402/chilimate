@@ -37,11 +37,14 @@ export function ProposalVoteForm({
   initialChoice,
   initialCounter,
   unitName,
+  previewOnly = false,
 }: {
   proposalId: string;
   initialChoice?: ProposalVoteChoice | null;
   initialCounter?: string;
   unitName?: string;
+  /** Admin/builder view without stemrecht — full UI, submit blocked. */
+  previewOnly?: boolean;
 }) {
   const router = useRouter();
   const [choice, setChoice] = useState<ProposalVoteChoice | "">(
@@ -51,6 +54,10 @@ export function ProposalVoteForm({
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (previewOnly) {
+      toast.message("Geen stemrecht — dit is alleen een voorvertoning.");
+      return;
+    }
     if (!choice) {
       toast.error("Kies een stemoptie");
       return;
@@ -87,15 +94,25 @@ export function ProposalVoteForm({
 
   return (
     <form onSubmit={onSubmit} className="space-y-4">
-      <Hint>
-        {unitName
-          ? `Dit is de stem van unit “${unitName}”. Partners in dezelfde unit delen één stem.`
-          : "Stemmen gaat per investeerder-unit, niet per login."}{" "}
-        Wie als unit niet stemt vóór de deadline, telt stilzwijgend als akkoord.
-        Tot de deadline mag iemand uit de unit de unitstem nog bijwerken.
-      </Hint>
+      {previewOnly ? (
+        <p className="rounded-xl border border-dashed px-3 py-2 text-sm text-muted-foreground">
+          Voorvertoning (admin): je hebt geen stemrecht. Je mag het biljet
+          doorklikken om te zien hoe het werkt; indienen is uitgeschakeld.
+        </p>
+      ) : (
+        <Hint>
+          {unitName
+            ? `Dit is de stem van unit “${unitName}”. Partners in dezelfde unit delen één stem.`
+            : "Stemmen gaat per investeerder-unit, niet per login."}{" "}
+          Wie als unit niet stemt vóór de deadline, telt stilzwijgend als
+          akkoord. Tot de deadline mag iemand uit de unit de unitstem nog
+          bijwerken.
+        </Hint>
+      )}
       <fieldset className="space-y-3">
-        <legend className="text-sm font-medium">Jouw stem</legend>
+        <legend className="text-sm font-medium">
+          {previewOnly ? "Stembiljet (voorbeeld)" : "Jouw stem"}
+        </legend>
         {CHOICES.map((option) => (
           <label
             key={option.value}
@@ -126,19 +143,21 @@ export function ProposalVoteForm({
             id="counter_proposal"
             name="counter_proposal"
             rows={4}
-            required
+            required={!previewOnly}
             defaultValue={initialCounter ?? ""}
             placeholder="Wat stel je in plaats hiervan voor?"
           />
         </div>
       ) : null}
 
-      <Button type="submit" disabled={loading || !choice}>
-        {loading
-          ? "Bezig…"
-          : initialChoice
-            ? "Stem bijwerken"
-            : "Stem indienen"}
+      <Button type="submit" disabled={previewOnly || loading || !choice}>
+        {previewOnly
+          ? "Geen stemrecht"
+          : loading
+            ? "Bezig…"
+            : initialChoice
+              ? "Stem bijwerken"
+              : "Stem indienen"}
       </Button>
     </form>
   );
