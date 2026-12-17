@@ -91,7 +91,7 @@ export async function POST(
     await sql(
       `insert into proposal_votes
         (id, proposal_id, user_id, investor_id, choice, counter_proposal, created_at, updated_at)
-       values ($1,$2,$3,$4,$5,$6,now(),now())
+       values ($1::text, $2::text, $3::text, $4::text, $5::text, $6::text, now(), now())
        on conflict (proposal_id, investor_id) do update
          set user_id = excluded.user_id,
              choice = excluded.choice,

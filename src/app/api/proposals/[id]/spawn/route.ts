@@ -119,7 +119,11 @@ export async function POST(
       `insert into proposals
         (id, author_id, title, body, category, voting_days, starts_at, ends_at,
          status, parent_proposal_id, source_vote_id)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,'open',$9,$10)`,
+       values (
+         $1::text, $2::text, $3::text, $4::text, $5::text,
+         $6::int, $7::timestamptz, $8::timestamptz, 'open',
+         $9::text, $10::text
+       )`,
       [
         childId,
         admin.id,

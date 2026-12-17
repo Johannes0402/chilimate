@@ -100,10 +100,15 @@ export async function POST(request: Request) {
     );
 
     try {
+      // Explicit casts: pooled Postgres can error with
+      // "inconsistent types deduced for parameter $N" on untyped params.
       await sql(
         `insert into proposals
           (id, author_id, title, body, category, voting_days, starts_at, ends_at, status)
-         values ($1,$2,$3,$4,$5,$6,$7,$8,'open')`,
+         values (
+           $1::text, $2::text, $3::text, $4::text, $5::text,
+           $6::int, $7::timestamptz, $8::timestamptz, 'open'
+         )`,
         [
           id,
           user.id,

@@ -4,5 +4,6 @@
       "path": "/api/cron/proposals",
       "schedule": "0 8 * * *"
     }
-  ]
+  ],
+  "ignoreCommand": "bash -c 'if [ \"$VERCEL_GIT_COMMIT_REF\" = \"main\" ]; then exit 1; else echo \"Skip preview build (non-main)\"; exit 0; fi'"
 }
