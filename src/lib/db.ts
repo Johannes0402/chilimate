@@ -217,9 +217,14 @@ export async function ensureMigrations() {
           globalForDb.__chilimateMigrated = true;
           return;
         }
-        throw new Error(
-          "Database-migratie is bezet of blijft hangen. Probeer over een paar seconden opnieuw.",
+        // Prefer not to brick the app on a busy advisory lock (common with
+        // pooled Supabase connections). Proceed; missing tables still error
+        // clearly on the actual query.
+        console.warn(
+          "migrate(runtime): lock busy and schema check inconclusive — continuing",
         );
+        globalForDb.__chilimateMigrated = true;
+        return;
       }
 
       await applyPendingMigrations(client);

@@ -99,41 +99,74 @@ export async function POST(request: Request) {
       startsAt.getTime() + votingDays * 24 * 60 * 60 * 1000,
     );
 
-    await sql(
-      `insert into proposals
-        (id, author_id, title, body, category, voting_days, starts_at, ends_at, status)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,'open')`,
-      [
-        id,
-        user.id,
-        title,
-        text,
-        category,
-        votingDays,
-        startsAt.toISOString(),
-        endsAt.toISOString(),
-      ],
-    );
-
-    const mailLimit = await consumePersistentRateLimit(
-      `proposal-mail:${hashRateLimitPart(user.id)}:${hashRateLimitPart(clientIp(request))}`,
-      8,
-      60 * 60 * 1000,
-    );
-    const email = mailLimit.ok
-      ? await sendProposalLiveEmails({
-          proposalId: id,
+    try {
+      await sql(
+        `insert into proposals
+          (id, author_id, title, body, category, voting_days, starts_at, ends_at, status)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,'open')`,
+        [
+          id,
+          user.id,
           title,
-          endsAt: endsAt.toISOString(),
-          actor: user,
-        })
-      : {
-          configured: true,
-          attempted: 0,
-          sent: 0,
-          failed: 0,
-          error: `Voorstel opgeslagen; e-mail overgeslagen (limiet, over ${mailLimit.retryAfterSec}s).`,
-        };
+          text,
+          category,
+          votingDays,
+          startsAt.toISOString(),
+          endsAt.toISOString(),
+        ],
+      );
+    } catch (error) {
+      console.error("proposal insert failed", error);
+      const detail =
+        error instanceof Error ? error.message.slice(0, 180) : "onbekende fout";
+      return NextResponse.json(
+        { error: `Opslaan mislukt (${detail}).` },
+        { status: 500 },
+      );
+    }
+
+    // Mail must never fail the create — Resend/timeouts used to surface as
+    // "Opslaan mislukt" even when the row was (or should have been) saved.
+    let email: {
+      configured: boolean;
+      attempted: number;
+      sent: number;
+      failed: number;
+      error?: string;
+    };
+    try {
+      const mailLimit = await consumePersistentRateLimit(
+        `proposal-mail:${hashRateLimitPart(user.id)}:${hashRateLimitPart(clientIp(request))}`,
+        8,
+        60 * 60 * 1000,
+      );
+      email = mailLimit.ok
+        ? await sendProposalLiveEmails({
+            proposalId: id,
+            title,
+            endsAt: endsAt.toISOString(),
+            actor: user,
+          })
+        : {
+            configured: true,
+            attempted: 0,
+            sent: 0,
+            failed: 0,
+            error: `Voorstel opgeslagen; e-mail overgeslagen (limiet, over ${mailLimit.retryAfterSec}s).`,
+          };
+    } catch (error) {
+      console.error("proposal mail failed after insert", error);
+      email = {
+        configured: true,
+        attempted: 0,
+        sent: 0,
+        failed: 0,
+        error:
+          error instanceof Error
+            ? `Voorstel opgeslagen; e-mail mislukt: ${error.message.slice(0, 120)}`
+            : "Voorstel opgeslagen; e-mail mislukt.",
+      };
+    }
 
     return NextResponse.json({ id, email }, { status: 201 });
   } catch (error) {
@@ -141,6 +174,11 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: error.message }, { status: error.status });
     }
     console.error("proposal create failed", error);
-    return NextResponse.json({ error: "Opslaan mislukt." }, { status: 500 });
+    const detail =
+      error instanceof Error ? error.message.slice(0, 180) : "onbekende fout";
+    return NextResponse.json(
+      { error: `Opslaan mislukt (${detail}).` },
+      { status: 500 },
+    );
   }
 }
