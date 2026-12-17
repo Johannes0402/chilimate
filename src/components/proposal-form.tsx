@@ -79,7 +79,9 @@ export function ProposalForm() {
       <h2 className="font-heading text-lg font-semibold">Nieuw voorstel</h2>
       <Hint>
         Alle actieve leden krijgen een e-mail met alleen de titel en een link.
-        Wie niet stemt, telt stilzwijgend als akkoord.
+        Stemmen: één stem per investeerder-unit (koppels zoals Ferry/Yashodra
+        tellen als één). Units die niet stemmen, tellen stilzwijgend als
+        akkoord.
       </Hint>
       <div className="grid gap-3 md:grid-cols-2">
         <div className="space-y-2">
@@ -134,8 +136,8 @@ export function ProposalForm() {
           required
         />
         <span>
-          Ik begrijp dat leden die niet stemmen stilzwijgend als{" "}
-          <strong>akkoord</strong> tellen.
+          Ik begrijp: één stem per investeerder-unit, en units die niet stemmen
+          tellen stilzwijgend als <strong>akkoord</strong>.
         </span>
       </label>
       <Button type="submit" disabled={loading}>

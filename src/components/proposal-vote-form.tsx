@@ -36,10 +36,12 @@ export function ProposalVoteForm({
   proposalId,
   initialChoice,
   initialCounter,
+  unitName,
 }: {
   proposalId: string;
   initialChoice?: ProposalVoteChoice | null;
   initialCounter?: string;
+  unitName?: string;
 }) {
   const router = useRouter();
   const [choice, setChoice] = useState<ProposalVoteChoice | "">(
@@ -86,8 +88,11 @@ export function ProposalVoteForm({
   return (
     <form onSubmit={onSubmit} className="space-y-4">
       <Hint>
-        Wie niet stemt vóór de deadline, telt stilzwijgend als akkoord. Je kunt
-        je stem wijzigen tot de termijn sluit.
+        {unitName
+          ? `Dit is de stem van unit “${unitName}”. Partners in dezelfde unit delen één stem.`
+          : "Stemmen gaat per investeerder-unit, niet per login."}{" "}
+        Wie als unit niet stemt vóór de deadline, telt stilzwijgend als akkoord.
+        Tot de deadline mag iemand uit de unit de unitstem nog bijwerken.
       </Hint>
       <fieldset className="space-y-3">
         <legend className="text-sm font-medium">Jouw stem</legend>

@@ -4,6 +4,7 @@ import { sql } from "@/lib/db";
 import { newId } from "@/lib/ids";
 import { processProposalJobs } from "@/lib/proposal-jobs";
 import {
+  getInvestorMembership,
   getProposal,
   isValidProposalChoice,
 } from "@/lib/queries";
@@ -57,6 +58,17 @@ export async function POST(
       );
     }
 
+    const membership = await getInvestorMembership(user.id);
+    if (!membership) {
+      return NextResponse.json(
+        {
+          error:
+            "Je account is niet gekoppeld aan een investeerder-unit. Vraag een admin om je te koppelen (één stem per unit, bijv. Ferry/Yashodra).",
+        },
+        { status: 403 },
+      );
+    }
+
     const proposal = await getProposal(id);
     if (!proposal) {
       return NextResponse.json({ error: "Voorstel niet gevonden." }, { status: 404 });
@@ -78,16 +90,28 @@ export async function POST(
     const voteId = newId();
     await sql(
       `insert into proposal_votes
-        (id, proposal_id, user_id, choice, counter_proposal, created_at, updated_at)
-       values ($1,$2,$3,$4,$5,now(),now())
-       on conflict (proposal_id, user_id) do update
-         set choice = excluded.choice,
+        (id, proposal_id, user_id, investor_id, choice, counter_proposal, created_at, updated_at)
+       values ($1,$2,$3,$4,$5,$6,now(),now())
+       on conflict (proposal_id, investor_id) do update
+         set user_id = excluded.user_id,
+             choice = excluded.choice,
              counter_proposal = excluded.counter_proposal,
              updated_at = now()`,
-      [voteId, id, user.id, choice, choice === "nee" ? counter : ""],
+      [
+        voteId,
+        id,
+        user.id,
+        membership.investor_id,
+        choice,
+        choice === "nee" ? counter : "",
+      ],
     );
 
-    return NextResponse.json({ ok: true, choice });
+    return NextResponse.json({
+      ok: true,
+      choice,
+      investor_name: membership.investor_name,
+    });
   } catch (error) {
     if (error instanceof AuthError) {
       return NextResponse.json({ error: error.message }, { status: error.status });

@@ -9,7 +9,8 @@ import { getSessionUser } from "@/lib/auth";
 import { formatDateTime } from "@/lib/format";
 import { processProposalJobs } from "@/lib/proposal-jobs";
 import {
-  countActiveUsers,
+  countActiveInvestorUnits,
+  getInvestorMembership,
   getProposal,
   listChildProposals,
   listProposalVotes,
@@ -45,18 +46,21 @@ export default async function ProposalDetailPage({
   if (!proposal) notFound();
 
   const isAdmin = user?.role === "admin";
-  const [votes, activeMembers, children] = await Promise.all([
+  const membership = user ? await getInvestorMembership(user.id) : null;
+  const [votes, activeUnits, children] = await Promise.all([
     listProposalVotes(id),
-    countActiveUsers(),
+    countActiveInvestorUnits(),
     listChildProposals(id),
   ]);
-  const myVote = votes.find((v) => v.user_id === user?.id) ?? null;
+  const myVote = membership
+    ? (votes.find((v) => v.investor_id === membership.investor_id) ?? null)
+    : null;
   const isOpen =
     proposal.status === "open" &&
     new Date(proposal.ends_at).getTime() > Date.now();
   const showTally = !isOpen;
   const tally = showTally
-    ? tallyProposalVotes(votes, activeMembers)
+    ? tallyProposalVotes(votes, activeUnits)
     : null;
   const neeVotes = votes.filter((v) => v.choice === "nee");
 
@@ -123,26 +127,48 @@ export default async function ProposalDetailPage({
       {isOpen ? (
         <section className="mt-6 rounded-2xl border bg-card/90 p-5 shadow-sm">
           <h2 className="font-heading text-xl font-semibold">Stemmen</h2>
+          <Hint>
+            Één stem per investeerder-unit (zoals op Investeerders). Partners
+            in één unit (bijv. Ferry/Yashodra) delen die stem — als de een
+            gestemd heeft, is dat de stem van jullie unit.
+          </Hint>
+          {membership ? (
+            <p className="mt-2 text-sm text-muted-foreground">
+              Jouw unit: <strong>{membership.investor_name}</strong>
+            </p>
+          ) : (
+            <p className="mt-2 text-sm text-amber-800 dark:text-amber-200">
+              Je account is niet gekoppeld aan een investeerder-unit. Stemmen
+              kan pas nadat een admin je koppelt onder Beheer.
+            </p>
+          )}
           {myVote ? (
             <p className="mt-2 text-sm text-muted-foreground">
-              Je huidige stem: <strong>{choiceLabel(myVote.choice)}</strong>
+              Unitstem: <strong>{choiceLabel(myVote.choice)}</strong>
+              {myVote.voter_name
+                ? ` (uitgebracht door ${myVote.voter_name})`
+                : ""}
             </p>
           ) : null}
           <div className="mt-4">
-            <ProposalVoteForm
-              proposalId={proposal.id}
-              initialChoice={myVote?.choice}
-              initialCounter={myVote?.counter_proposal}
-            />
+            {membership ? (
+              <ProposalVoteForm
+                proposalId={proposal.id}
+                initialChoice={myVote?.choice}
+                initialCounter={myVote?.counter_proposal}
+                unitName={membership.investor_name ?? undefined}
+              />
+            ) : null}
           </div>
         </section>
       ) : (
         <section className="mt-6 rounded-2xl border bg-card/90 p-5 shadow-sm">
           <h2 className="font-heading text-xl font-semibold">Uitslag</h2>
           <Hint>
-            Ok, Geen mening en stilzwijgend akkoord tellen samen als steun. Een
-            admin kan de ronde formeel aangenomen of afgewezen verklaren zonder
-            stemmen te wijzigen.
+            Telling per investeerder-unit (niet per login). Ok, Geen mening en
+            stilzwijgend akkoord tellen samen als steun. Een admin kan de ronde
+            formeel aangenomen of afgewezen verklaren zonder stemmen te
+            wijzigen.
           </Hint>
           {tally ? (
             <ul className="mt-4 grid gap-2 text-sm sm:grid-cols-2">
@@ -161,7 +187,7 @@ export default async function ProposalDetailPage({
               <li className="rounded-xl border px-3 py-2 sm:col-span-2">
                 Steun totaal (Ok + geen mening + stilzwijgend):{" "}
                 <strong>{tally.akkoord_total}</strong> van{" "}
-                {tally.active_members} actieve leden
+                {tally.active_units} investeerder-units
               </li>
             </ul>
           ) : null}
@@ -177,7 +203,10 @@ export default async function ProposalDetailPage({
                     key={vote.id}
                     className="rounded-xl border bg-background/60 px-3 py-3 text-sm"
                   >
-                    <p className="font-medium">{vote.voter_name || "Lid"}</p>
+                    <p className="font-medium">
+                      {vote.investor_name || "Unit"}
+                      {vote.voter_name ? ` · via ${vote.voter_name}` : ""}
+                    </p>
                     <p className="mt-1 whitespace-pre-wrap text-muted-foreground">
                       {vote.counter_proposal}
                     </p>

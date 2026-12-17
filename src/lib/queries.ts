@@ -13,6 +13,7 @@ import type {
   LedgerTransaction,
   Meeting,
   OutboundEmail,
+  InvestorMember,
   Proposal,
   ProposalTally,
   ProposalVote,
@@ -384,6 +385,45 @@ export async function countActiveUsers() {
   return Number(rows[0]?.n ?? 0);
 }
 
+/** Active investor units that cast/receive a vote (denominator for stilzwijgend). */
+export async function countActiveInvestorUnits() {
+  await readyDb();
+  const rows = await sql<{ n: string }>(
+    `select count(*)::text as n from investors
+     where active = true
+       and lower(display_name) not like '%nieuwe mensen%'
+       and lower(display_name) not like '%open plek%'`,
+  );
+  return Number(rows[0]?.n ?? 0);
+}
+
+export async function getInvestorMembership(userId: string) {
+  await readyDb();
+  const rows = await sql<InvestorMember>(
+    `select m.user_id, m.investor_id, u.name as user_name, u.email as user_email,
+            i.display_name as investor_name
+     from investor_members m
+     join users u on u.id = m.user_id
+     join investors i on i.id = m.investor_id
+     where m.user_id = $1
+     limit 1`,
+    [userId],
+  );
+  return rows[0] ?? null;
+}
+
+export async function listInvestorMembers() {
+  await readyDb();
+  return sql<InvestorMember>(
+    `select m.user_id, m.investor_id, u.name as user_name, u.email as user_email,
+            i.display_name as investor_name
+     from investor_members m
+     join users u on u.id = m.user_id
+     join investors i on i.id = m.investor_id
+     order by i.sort_order, i.display_name, u.name`,
+  );
+}
+
 export async function listProposals(viewerId?: string | null) {
   await readyDb();
   return sql<Proposal>(
@@ -396,8 +436,9 @@ export async function listProposals(viewerId?: string | null) {
      from proposals p
      left join users u on u.id = p.author_id
      left join proposals parent on parent.id = p.parent_proposal_id
+     left join investor_members im on im.user_id = $1
      left join proposal_votes my
-       on my.proposal_id = p.id and my.user_id = $1
+       on my.proposal_id = p.id and my.investor_id = im.investor_id
      order by
        case when p.status = 'open' then 0 else 1 end,
        p.ends_at desc,
@@ -420,8 +461,9 @@ export async function getProposal(id: string, viewerId?: string | null) {
      left join users u on u.id = p.author_id
      left join users ou on ou.id = p.outcome_set_by
      left join proposals parent on parent.id = p.parent_proposal_id
+     left join investor_members im on im.user_id = $2
      left join proposal_votes my
-       on my.proposal_id = p.id and my.user_id = $2
+       on my.proposal_id = p.id and my.investor_id = im.investor_id
      where p.id = $1
      limit 1`,
     [id, viewerId ?? null],
@@ -444,9 +486,10 @@ export async function listChildProposals(parentId: string) {
 export async function listProposalVotes(proposalId: string) {
   await readyDb();
   return sql<ProposalVote>(
-    `select v.*, u.name as voter_name
+    `select v.*, u.name as voter_name, i.display_name as investor_name
      from proposal_votes v
      join users u on u.id = v.user_id
+     join investors i on i.id = v.investor_id
      where v.proposal_id = $1
      order by v.updated_at desc`,
     [proposalId],
@@ -455,7 +498,7 @@ export async function listProposalVotes(proposalId: string) {
 
 export function tallyProposalVotes(
   votes: ProposalVote[],
-  activeMembers: number,
+  activeUnits: number,
 ): ProposalTally {
   let ok = 0;
   let nee = 0;
@@ -466,13 +509,13 @@ export function tallyProposalVotes(
     else if (vote.choice === "geen_mening") geen_mening += 1;
   }
   const voted = ok + nee + geen_mening;
-  const stilzwijgend = Math.max(0, activeMembers - voted);
+  const stilzwijgend = Math.max(0, activeUnits - voted);
   return {
     ok,
     nee,
     geen_mening,
     stilzwijgend,
-    active_members: activeMembers,
+    active_units: activeUnits,
     voted,
     akkoord_total: ok + geen_mening + stilzwijgend,
   };

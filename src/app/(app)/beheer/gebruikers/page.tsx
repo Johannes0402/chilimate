@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { InvestorMembersAdmin } from "@/components/investor-members-admin";
 import { MemberBroadcastForm } from "@/components/member-broadcast-form";
 import { OutboundEmailsLog } from "@/components/outbound-emails-log";
 import { PageIntro } from "@/components/hint";
@@ -7,6 +8,8 @@ import { UsersAdmin } from "@/components/users-admin";
 import { getSessionUser } from "@/lib/auth";
 import { processPendingTargetedMail } from "@/lib/email";
 import {
+  listInvestorMembers,
+  listInvestors,
   listOutboundEmails,
   listPendingPasswordResets,
   listUsers,
@@ -18,10 +21,12 @@ export default async function UsersAdminPage() {
 
   const pendingNote = await processPendingTargetedMail(user);
 
-  const [users, resets, outbound] = await Promise.all([
+  const [users, resets, outbound, investors, members] = await Promise.all([
     listUsers(),
     listPendingPasswordResets(),
     listOutboundEmails(50),
+    listInvestors(),
+    listInvestorMembers(),
   ]);
 
   return (
@@ -47,6 +52,12 @@ export default async function UsersAdminPage() {
       <div className="mt-8">
         <UserForm />
       </div>
+
+      <InvestorMembersAdmin
+        users={users}
+        investors={investors}
+        members={members}
+      />
 
       <MemberBroadcastForm />
       <OutboundEmailsLog emails={outbound} />

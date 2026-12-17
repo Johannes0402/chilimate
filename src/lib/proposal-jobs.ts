@@ -1,7 +1,7 @@
 import { sql } from "@/lib/db";
 import { sendProposalReminderEmails } from "@/lib/email";
 import {
-  countActiveUsers,
+  countActiveInvestorUnits,
   listProposalVotes,
   proposalOutcomeFromTally,
   readyDb,
@@ -34,11 +34,11 @@ async function listOpenProposals() {
 }
 
 async function closeProposal(proposal: Proposal) {
-  const [votes, activeMembers] = await Promise.all([
+  const [votes, activeUnits] = await Promise.all([
     listProposalVotes(proposal.id),
-    countActiveUsers(),
+    countActiveInvestorUnits(),
   ]);
-  const tally = tallyProposalVotes(votes, activeMembers);
+  const tally = tallyProposalVotes(votes, activeUnits);
   const outcome = proposalOutcomeFromTally(tally);
   await sql(
     `update proposals
@@ -55,14 +55,18 @@ async function closeProposal(proposal: Proposal) {
 
 async function sendRemindersFor(proposal: Proposal) {
   await readyDb();
+  // Remind active members of investor units that have not cast a unit vote yet.
   const nonVoters = await sql<{ email: string; name: string }>(
-    `select u.email, u.name
-     from users u
+    `select distinct u.email, u.name
+     from investor_members m
+     join users u on u.id = m.user_id
+     join investors i on i.id = m.investor_id
      where u.active = true
+       and i.active = true
        and coalesce(trim(u.email), '') <> ''
        and not exists (
          select 1 from proposal_votes v
-         where v.proposal_id = $1 and v.user_id = u.id
+         where v.proposal_id = $1 and v.investor_id = m.investor_id
        )
      order by u.name`,
     [proposal.id],

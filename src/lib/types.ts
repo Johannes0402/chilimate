@@ -192,6 +192,8 @@ export type ProposalVote = {
   id: string;
   proposal_id: string;
   user_id: string;
+  investor_id: string;
+  investor_name?: string;
   voter_name?: string;
   choice: ProposalVoteChoice;
   counter_proposal: string;
@@ -199,12 +201,21 @@ export type ProposalVote = {
   updated_at: string;
 };
 
+export type InvestorMember = {
+  user_id: string;
+  investor_id: string;
+  user_name?: string;
+  user_email?: string;
+  investor_name?: string;
+};
+
 export type ProposalTally = {
   ok: number;
   nee: number;
   geen_mening: number;
   stilzwijgend: number;
-  active_members: number;
+  /** Active investor units (not portal logins). */
+  active_units: number;
   voted: number;
   /** ok + geen_mening + stilzwijgend */
   akkoord_total: number;

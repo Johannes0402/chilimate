@@ -79,8 +79,8 @@ export default async function ProposalsPage() {
     <div>
       <PageIntro
         title="Voorstellen"
-        description="Dien een verbeter- of investeringsvoorstel in. Alle leden kunnen stemmen; niet stemmen telt stilzwijgend als akkoord."
-        hint="Bij Nee is een tegenvoorstel verplicht. Halverwege de termijn krijgen niet-stemmers een herinnering per e-mail."
+        description="Dien een verbeter- of investeringsvoorstel in. Stemmen gaat per investeerder-unit (zoals Ferry/Yashodra = één stem). Niet stemmen telt stilzwijgend als akkoord."
+        hint="Partners in één unit delen één stem — geen dubbele stemmen. Bij Nee is een tegenvoorstel verplicht. Halverwege krijgen units die nog niet stemden een herinnering."
       />
 
       <section>
