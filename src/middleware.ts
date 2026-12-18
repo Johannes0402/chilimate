@@ -152,6 +152,13 @@ function clearSessionCookie(response: NextResponse) {
     path: "/",
     maxAge: 0,
   });
+  response.cookies.set("chilimate_vault", "", {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: 0,
+  });
 }
 
 function withSecurityHeaders(response: NextResponse, nonce: string) {

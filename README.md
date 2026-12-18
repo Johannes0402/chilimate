@@ -11,6 +11,8 @@ Webportaal voor de Chilamate / New Earth community op Ometepe: gedeeld overzicht
 - **Begroting** en **vergaderingen** met actiepunten
 - **Voorstellen** — leden dienen verbeter-/investeringsvoorstellen in; stemming per investeerder-unit (Ok of Geen mening, beide met optionele opmerking; Geen mening telt als akkoord; Nee+tegenvoorstel; niet anoniem; koppels zoals Ferry/Yashodra = 1 stem); niet stemmen = stilzwijgend akkoord; deadlines in Amsterdamse tijd; afgeronde voorstellen blijven zichtbaar; admin kan uitslag formeel aangenomen/afgewezen verklaren (zonder stemmen te wijzigen) of een nieuwe ronde starten vanuit een tegenvoorstel; als alle units hebben gestemd kan een admin de ronde direct afronden zonder op de einddatum te wachten; na een aangenomen ronde kiest een admin of de afspraak ook in het Kompas komt; account↔unit-koppeling onder Beheer
 - **Kompas** — gedeelde community-afspraken (toevoegen/aanpassen door admin)
+- **Weetjes** — live wisselkoersen, Nicaraguaanse landmaten en vaste Ometepe-feiten
+- **Kluis** — landgoeddocumenten achter het gewone login plus een gedeeld kluiswachtwoord; leden openen en downloaden, admins uploaden, verwijderen en zetten het wachtwoord
 - **Gebruikersbeheer** (alleen admin)
 
 ## Lokaal starten
@@ -66,5 +68,5 @@ npm start
 
 | Rol | Mag |
 |---|---|
-| Lid | Alles zien, transacties indienen, actiepunten afvinken, voorstellen indienen/stemmen |
-| Admin | Goedkeuren, investeerders/inleg/jaarbijdrage/begroting/users/verslagen beheren |
+| Lid | Alles zien, transacties indienen, actiepunten afvinken, voorstellen indienen/stemmen, weetjes bekijken, kluis openen en documenten downloaden |
+| Admin | Goedkeuren, investeerders/inleg/jaarbijdrage/begroting/users/verslagen beheren, kluisdocumenten uploaden en verwijderen, kluiswachtwoord zetten |

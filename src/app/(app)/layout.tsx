@@ -8,6 +8,7 @@ import {
 } from "@/lib/auth";
 import { hasPendingUnitVote } from "@/lib/queries";
 import { ensureSeeded } from "@/lib/seed";
+import { clearVaultUnlockCookie } from "@/lib/vault";
 import { cookies } from "next/headers";
 
 export const dynamic = "force-dynamic";
@@ -29,6 +30,7 @@ export default async function AppLayout({
     if (hadCookie) {
       try {
         await clearSessionCookie();
+        await clearVaultUnlockCookie();
       } catch {
         // Still send the user to login even if cookie clear fails.
       }

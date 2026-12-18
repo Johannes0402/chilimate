@@ -25,6 +25,8 @@ const links = [
   { href: "/kompas", label: "Kompas" },
   { href: "/vergaderingen", label: "Vergaderingen" },
   { href: "/voorstellen", label: "Voorstellen" },
+  { href: "/weetjes", label: "Weetjes" },
+  { href: "/kluis", label: "Kluis" },
 ];
 
 export function AppNav({
@@ -92,12 +94,12 @@ export function AppNav({
 
   return (
     <header className="sticky top-0 z-40 border-b border-border/70 bg-[color-mix(in_oklab,var(--background)_88%,transparent)] backdrop-blur-md">
-      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4">
+      <div className="mx-auto flex min-h-14 max-w-6xl items-center justify-between gap-3 px-4 py-2">
         <div className="flex items-center gap-3">
           <Link href="/" className="font-heading text-lg font-semibold tracking-tight text-[var(--canopy)]">
             Chilamate
           </Link>
-          <nav className="hidden items-center gap-1 md:flex">{navLinks}</nav>
+          <nav className="hidden flex-wrap items-center gap-1 md:flex">{navLinks}</nav>
         </div>
         <div className="flex items-center gap-2">
           <div className="hidden text-right sm:block">

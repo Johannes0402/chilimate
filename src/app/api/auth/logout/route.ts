@@ -4,6 +4,7 @@ import {
   clearSessionCookie,
   getSessionUser,
 } from "@/lib/auth";
+import { clearVaultUnlockCookie } from "@/lib/vault";
 
 export async function POST() {
   const user = await getSessionUser();
@@ -15,5 +16,6 @@ export async function POST() {
     }
   }
   await clearSessionCookie();
+  await clearVaultUnlockCookie();
   return NextResponse.json({ ok: true });
 }

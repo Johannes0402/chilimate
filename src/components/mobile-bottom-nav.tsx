@@ -8,6 +8,8 @@ import {
   Compass,
   Home,
   MoreHorizontal,
+  Lock,
+  Lightbulb,
   ScrollText,
   Users,
   Wallet,
@@ -32,6 +34,8 @@ const memberMoreItems = [
   { href: "/kompas", label: "Kompas", icon: Compass },
   { href: "/vergaderingen", label: "Vergaderingen", icon: BookOpen },
   { href: "/voorstellen", label: "Voorstellen", icon: ScrollText },
+  { href: "/weetjes", label: "Weetjes", icon: Lightbulb },
+  { href: "/kluis", label: "Kluis", icon: Lock },
 ];
 
 const adminMoreItem = {
