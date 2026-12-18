@@ -16,7 +16,7 @@ const heading = Fraunces({
 export const metadata: Metadata = {
   title: "Chilamate · investeerdersportaal",
   description:
-    "Transparant overzicht van inleg, kas, begroting en vergaderingen voor de Chilamate community op Ometepe.",
+    "Transparant overzicht van inleg, kas, voorstellen, begroting en vergaderingen voor de Chilamate community op Ometepe.",
 };
 
 export const viewport: Viewport = {
