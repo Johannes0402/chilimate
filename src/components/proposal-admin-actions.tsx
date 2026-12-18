@@ -14,14 +14,43 @@ import type { Proposal, ProposalVote } from "@/lib/types";
 export function ProposalAdminActions({
   proposal,
   neeVotes,
+  allVotesIn = false,
+  missingVotes = 0,
 }: {
   proposal: Proposal;
   neeVotes: ProposalVote[];
+  allVotesIn?: boolean;
+  missingVotes?: number;
 }) {
   const router = useRouter();
-  const [busy, setBusy] = useState<"aangenomen" | "afgewezen" | null>(null);
+  const [busy, setBusy] = useState<"aangenomen" | "afgewezen" | "close" | null>(
+    null,
+  );
   const [spawnVoteId, setSpawnVoteId] = useState<string | null>(null);
   const [spawnLoading, setSpawnLoading] = useState(false);
+
+  async function closeNow() {
+    setBusy("close");
+    const result = await apiRequest<{ error?: string; outcome?: string }>(
+      `/api/proposals/${proposal.id}/close`,
+      { method: "POST" },
+    );
+    setBusy(null);
+    if (result.networkError) {
+      toast.error("Netwerkfout — probeer opnieuw");
+      return;
+    }
+    if (!result.ok) {
+      toast.error(result.data.error || "Afronden mislukt");
+      return;
+    }
+    toast.success(
+      result.data.outcome === "afgewezen"
+        ? "Ronde afgerond: afgewezen"
+        : "Ronde afgerond: aangenomen",
+    );
+    router.refresh();
+  }
 
   async function setOutcome(outcome: "aangenomen" | "afgewezen") {
     setBusy(outcome);
@@ -90,10 +119,38 @@ export function ProposalAdminActions({
     <section className="mt-6 rounded-2xl border border-[var(--canopy)]/25 bg-card/90 p-5 shadow-sm">
       <h2 className="font-heading text-xl font-semibold">Admin</h2>
       <Hint>
-        Je wijzigt geen individuele stemmen. Je kunt de ronde wel formeel
-        aangenomen of afgewezen verklaren, of een nieuwe ronde starten op basis
-        van een tegenvoorstel.
+        Je wijzigt geen individuele stemmen. Als alle units hebben gestemd, kun
+        je de ronde direct afronden. Dan hoeft niemand tot de einddatum te
+        wachten. Je kunt de ronde ook formeel aangenomen of afgewezen verklaren,
+        of een nieuwe ronde starten op basis van een tegenvoorstel.
       </Hint>
+
+      {proposal.status === "open" ? (
+        <div className="mt-4 rounded-xl border bg-background/70 px-3 py-3 text-sm">
+          {allVotesIn ? (
+            <>
+              <p>
+                Alle investeerder-units hebben gestemd. Je kunt de ronde nu
+                afronden. De uitslag volgt de telling.
+              </p>
+              <Button
+                type="button"
+                className="mt-3"
+                disabled={busy !== null}
+                onClick={() => closeNow()}
+              >
+                {busy === "close" ? "Bezig…" : "Ronde nu afronden"}
+              </Button>
+            </>
+          ) : (
+            <p className="text-muted-foreground">
+              Nog {missingVotes} unit{missingVotes === 1 ? "" : "s"}{" "}
+              {missingVotes === 1 ? "heeft" : "hebben"} niet gestemd. Afronden
+              zonder wachten kan zodra alle stemmen binnen zijn.
+            </p>
+          )}
+        </div>
+      ) : null}
 
       <div className="mt-4 flex flex-wrap gap-2">
         <Button

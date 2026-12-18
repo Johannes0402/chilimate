@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Hint } from "@/components/hint";
 import { ProposalAdminActions } from "@/components/proposal-admin-actions";
+import { ProposalKompasChoice } from "@/components/proposal-kompas-choice";
 import { ProposalVoteBoard } from "@/components/proposal-vote-board";
 import { ProposalVoteForm } from "@/components/proposal-vote-form";
 import { Badge } from "@/components/ui/badge";
@@ -69,6 +70,9 @@ export default async function ProposalDetailPage({
   const tally = showTally
     ? tallyProposalVotes(votes, activeUnits)
     : null;
+  const votedUnitIds = new Set(votes.map((vote) => vote.investor_id));
+  const missingVotes = units.filter((unit) => !votedUnitIds.has(unit.id)).length;
+  const allVotesIn = units.length > 0 && missingVotes === 0;
   const neeVotes = votes.filter((v) => v.choice === "nee");
   const supportComments = votes.filter(
     (v) =>
@@ -160,6 +164,12 @@ export default async function ProposalDetailPage({
               kan pas nadat een admin je koppelt onder Beheer.
             </p>
           )}
+          {isOpen && allVotesIn ? (
+            <p className="mt-2 text-sm">
+              Alle units hebben gestemd. Een admin kan de ronde nu afronden,
+              zonder te wachten tot de einddatum.
+            </p>
+          ) : null}
           {myVote ? (
             <p className="mt-2 text-sm text-muted-foreground">
               Unitstem: <strong>{choiceLabel(myVote.choice)}</strong>
@@ -242,6 +252,9 @@ export default async function ProposalDetailPage({
               </p>
             ) : (
               <p className="mt-1 text-muted-foreground">
+                {proposal.outcome_set_by_name
+                  ? `${proposal.outcome_set_by_name} heeft de ronde afgerond omdat alle stemmen binnen waren. `
+                  : ""}
                 Op basis van de telling is dit voorstel{" "}
                 {proposal.outcome === "aangenomen"
                   ? "aangenomen"
@@ -345,8 +358,32 @@ export default async function ProposalDetailPage({
         </section>
       ) : null}
 
+      {proposal.status === "closed" &&
+      proposal.outcome === "aangenomen" &&
+      proposal.kompas_choice === "recorded" &&
+      !isAdmin ? (
+        <p className="mt-6 text-sm">
+          Deze afspraak staat in het{" "}
+          <Link href="/kompas" className="underline underline-offset-2">
+            Kompas
+          </Link>
+          .
+        </p>
+      ) : null}
+
       {isAdmin ? (
-        <ProposalAdminActions proposal={proposal} neeVotes={neeVotes} />
+        <ProposalAdminActions
+          proposal={proposal}
+          neeVotes={neeVotes}
+          allVotesIn={allVotesIn}
+          missingVotes={missingVotes}
+        />
+      ) : null}
+
+      {isAdmin &&
+      proposal.status === "closed" &&
+      proposal.outcome === "aangenomen" ? (
+        <ProposalKompasChoice proposal={proposal} />
       ) : null}
     </div>
   );

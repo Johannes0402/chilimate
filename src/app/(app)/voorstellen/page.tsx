@@ -7,6 +7,7 @@ import { getSessionUser } from "@/lib/auth";
 import { formatAmsterdamDeadline } from "@/lib/format";
 import { processProposalJobs } from "@/lib/proposal-jobs";
 import {
+  countActiveInvestorUnits,
   getInvestorMembership,
   listAllProposalVoteSummaries,
   listProposals,
@@ -35,11 +36,17 @@ function ProposalCard({
   proposal,
   hasVoteRight,
   voteLines,
+  activeUnits,
 }: {
   proposal: Proposal;
   hasVoteRight: boolean;
   voteLines?: ProposalVoteSummary[];
+  activeUnits: number;
 }) {
+  const allVotesIn =
+    proposal.status === "open" &&
+    activeUnits > 0 &&
+    (proposal.vote_count ?? 0) >= activeUnits;
   const outcome = outcomeLabel(proposal);
   return (
     <Link
@@ -84,6 +91,11 @@ function ProposalCard({
           ? ` · ${proposal.vote_count} stem${proposal.vote_count === 1 ? "" : "men"}`
           : ""}
       </p>
+      {allVotesIn ? (
+        <p className="mt-2 text-xs text-[var(--canopy)]">
+          Alle stemmen zijn binnen. Een admin kan de ronde nu afronden.
+        </p>
+      ) : null}
       {voteLines && voteLines.length > 0 ? (
         <ul className="mt-2 space-y-1 text-xs text-muted-foreground">
           {voteLines.map((line) => (
@@ -114,10 +126,11 @@ export default async function ProposalsPage() {
     console.error("proposal jobs (list page) failed", error);
   }
   const isAdmin = user?.role === "admin";
-  const [proposals, membership, voteSummaries] = await Promise.all([
+  const [proposals, membership, voteSummaries, activeUnits] = await Promise.all([
     listProposals(user?.id),
     user ? getInvestorMembership(user.id) : Promise.resolve(null),
     listAllProposalVoteSummaries(),
+    countActiveInvestorUnits(),
   ]);
   const hasVoteRight = Boolean(membership);
   const votesByProposal = new Map<string, ProposalVoteSummary[]>();
@@ -174,6 +187,7 @@ export default async function ProposalsPage() {
                 voteLines={
                   isAdmin ? votesByProposal.get(proposal.id) : undefined
                 }
+                activeUnits={activeUnits}
               />
             ))
           )}
@@ -198,6 +212,7 @@ export default async function ProposalsPage() {
                 proposal={proposal}
                 hasVoteRight={hasVoteRight}
                 voteLines={votesByProposal.get(proposal.id)}
+                activeUnits={activeUnits}
               />
             ))
           )}

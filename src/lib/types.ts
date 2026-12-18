@@ -161,6 +161,7 @@ export type ProposalOutcome = "aangenomen" | "afgewezen";
 export type ProposalVoteChoice = "ok" | "nee" | "geen_mening";
 
 export type ProposalOutcomeSource = "auto" | "admin";
+export type ProposalKompasChoice = "recorded" | "skipped";
 
 export type Proposal = {
   id: string;
@@ -182,6 +183,8 @@ export type Proposal = {
   parent_title?: string | null;
   source_vote_id: string | null;
   reminder_sent_at: string | null;
+  kompas_choice: ProposalKompasChoice | null;
+  kompas_agreement_id: string | null;
   created_at: string;
   vote_count?: number;
   my_choice?: ProposalVoteChoice | null;
