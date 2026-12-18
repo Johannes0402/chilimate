@@ -41,7 +41,10 @@ export async function POST(request: Request) {
     if (!password || !(await vaultPasswordMatches(password))) {
       await recordVaultFailure(user.id);
       return NextResponse.json(
-        { error: "Kluiswachtwoord klopt niet." },
+        {
+          error:
+            "Kluiswachtwoord klopt niet. Gebruik het gedeelde kluiswachtwoord, niet je persoonlijke inlogwachtwoord.",
+        },
         { status: 401 },
       );
     }

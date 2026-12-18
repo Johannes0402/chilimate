@@ -21,6 +21,14 @@ export default async function KluisPage() {
         hint="Elk lid kan openen en downloaden. Alleen een admin voegt documenten toe of haalt ze weg."
       />
       <section className="mb-6 rounded-2xl border bg-card/90 p-5 shadow-sm">
+        <h2 className="font-heading text-lg font-semibold">Welk wachtwoord</h2>
+        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+          Het wachtwoord van de kluis is niet je persoonlijke inlogwachtwoord.
+          Het is een apart, gedeeld kluiswachtwoord. Dat wachtwoord kun je
+          ontvangen via Johannes.
+        </p>
+      </section>
+      <section className="mb-6 rounded-2xl border bg-card/90 p-5 shadow-sm">
         <h2 className="font-heading text-lg font-semibold">Wat mag erin</h2>
         <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
           <li>Toegestaan: PDF, JPG, PNG, WEBP en HEIC.</li>

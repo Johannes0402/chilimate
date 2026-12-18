@@ -76,12 +76,13 @@ export function VaultPanel({
         <div>
           <h2 className="font-heading text-xl font-semibold">Kluis op slot</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Vul het gedeelde kluiswachtwoord in. Na een goed wachtwoord blijft
-            de kluis 30 minuten open.
+            Vul het gedeelde kluiswachtwoord in, niet je persoonlijke
+            inlogwachtwoord. Heb je het kluiswachtwoord nog niet, vraag het dan
+            aan Johannes. Na een goed wachtwoord blijft de kluis 30 minuten open.
           </p>
         </div>
         <div className="space-y-2">
-          <Label htmlFor="vault-password">Kluiswachtwoord</Label>
+          <Label htmlFor="vault-password">Gedeeld kluiswachtwoord</Label>
           <Input
             id="vault-password"
             type="password"
