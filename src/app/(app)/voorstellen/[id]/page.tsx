@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Hint } from "@/components/hint";
 import { ProposalAdminActions } from "@/components/proposal-admin-actions";
+import { ProposalVoteBoard } from "@/components/proposal-vote-board";
 import { ProposalVoteForm } from "@/components/proposal-vote-form";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -12,6 +13,7 @@ import {
   countActiveInvestorUnits,
   getInvestorMembership,
   getProposal,
+  listActiveInvestorUnits,
   listChildProposals,
   listProposalVotes,
   tallyProposalVotes,
@@ -47,10 +49,11 @@ export default async function ProposalDetailPage({
 
   const isAdmin = user?.role === "admin";
   const membership = user ? await getInvestorMembership(user.id) : null;
-  const [votes, activeUnits, children] = await Promise.all([
+  const [votes, activeUnits, children, units] = await Promise.all([
     listProposalVotes(id),
     countActiveInvestorUnits(),
     listChildProposals(id),
+    listActiveInvestorUnits(),
   ]);
   const myVote = membership
     ? (votes.find((v) => v.investor_id === membership.investor_id) ?? null)
@@ -58,6 +61,7 @@ export default async function ProposalDetailPage({
   const isOpen =
     proposal.status === "open" &&
     new Date(proposal.ends_at).getTime() > Date.now();
+  const showVoteBoard = isAdmin || !isOpen;
   const showTally = !isOpen;
   const tally = showTally
     ? tallyProposalVotes(votes, activeUnits)
@@ -260,6 +264,21 @@ export default async function ProposalDetailPage({
             </div>
           ) : null}
         </section>
+      )}
+
+      {showVoteBoard ? (
+        <ProposalVoteBoard
+          units={units}
+          votes={votes}
+          isOpen={isOpen}
+          audience={isAdmin && isOpen ? "admin" : "investors"}
+        />
+      ) : (
+        <p className="mt-6 text-sm text-muted-foreground">
+          Tijdens de open stemronde zie je alleen of jouw unit al gestemd
+          heeft. Wie wat stemde, wordt zichtbaar na afronden — admins zien
+          het al tijdens de ronde.
+        </p>
       )}
 
       {children.length > 0 ? (

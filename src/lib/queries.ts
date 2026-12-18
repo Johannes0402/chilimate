@@ -397,6 +397,17 @@ export async function countActiveInvestorUnits() {
   return Number(rows[0]?.n ?? 0);
 }
 
+export async function listActiveInvestorUnits() {
+  await readyDb();
+  return sql<{ id: string; display_name: string }>(
+    `select id, display_name from investors
+     where active = true
+       and lower(display_name) not like '%nieuwe mensen%'
+       and lower(display_name) not like '%open plek%'
+     order by sort_order, display_name`,
+  );
+}
+
 export async function getInvestorMembership(userId: string) {
   await readyDb();
   const rows = await sql<InvestorMember>(
@@ -493,6 +504,27 @@ export async function listProposalVotes(proposalId: string) {
      where v.proposal_id = $1
      order by v.updated_at desc`,
     [proposalId],
+  );
+}
+
+export type ProposalVoteSummary = {
+  proposal_id: string;
+  investor_name: string;
+  voter_name: string;
+  choice: ProposalVoteChoice;
+};
+
+export async function listAllProposalVoteSummaries() {
+  await readyDb();
+  return sql<ProposalVoteSummary>(
+    `select v.proposal_id,
+            i.display_name as investor_name,
+            u.name as voter_name,
+            v.choice
+     from proposal_votes v
+     join users u on u.id = v.user_id
+     join investors i on i.id = v.investor_id
+     order by i.sort_order, i.display_name`,
   );
 }
 

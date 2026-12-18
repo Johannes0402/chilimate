@@ -6,8 +6,19 @@ import { Button } from "@/components/ui/button";
 import { getSessionUser } from "@/lib/auth";
 import { formatDateTime } from "@/lib/format";
 import { processProposalJobs } from "@/lib/proposal-jobs";
-import { getInvestorMembership, listProposals } from "@/lib/queries";
+import {
+  getInvestorMembership,
+  listAllProposalVoteSummaries,
+  listProposals,
+  type ProposalVoteSummary,
+} from "@/lib/queries";
 import type { Proposal } from "@/lib/types";
+
+function choiceShort(choice: ProposalVoteSummary["choice"]) {
+  if (choice === "ok") return "Ok";
+  if (choice === "geen_mening") return "Geen mening";
+  return "Nee";
+}
 
 function categoryLabel(category: Proposal["category"]) {
   return category === "investering" ? "Investering" : "Verbetering";
@@ -23,9 +34,11 @@ function outcomeLabel(proposal: Proposal) {
 function ProposalCard({
   proposal,
   hasVoteRight,
+  voteLines,
 }: {
   proposal: Proposal;
   hasVoteRight: boolean;
+  voteLines?: ProposalVoteSummary[];
 }) {
   const outcome = outcomeLabel(proposal);
   return (
@@ -67,6 +80,16 @@ function ProposalCard({
           ? ` · ${proposal.vote_count} stem${proposal.vote_count === 1 ? "" : "men"}`
           : ""}
       </p>
+      {voteLines && voteLines.length > 0 ? (
+        <ul className="mt-2 space-y-1 text-xs text-muted-foreground">
+          {voteLines.map((line) => (
+            <li key={`${line.proposal_id}-${line.investor_name}`}>
+              {line.investor_name}: {choiceShort(line.choice)}
+              {line.voter_name ? ` (${line.voter_name})` : ""}
+            </li>
+          ))}
+        </ul>
+      ) : null}
       <Button variant="link" className="mt-2 h-auto px-0">
         {proposal.status === "open"
           ? hasVoteRight
@@ -85,11 +108,19 @@ export default async function ProposalsPage() {
   } catch (error) {
     console.error("proposal jobs (list page) failed", error);
   }
-  const [proposals, membership] = await Promise.all([
+  const isAdmin = user?.role === "admin";
+  const [proposals, membership, voteSummaries] = await Promise.all([
     listProposals(user?.id),
     user ? getInvestorMembership(user.id) : Promise.resolve(null),
+    listAllProposalVoteSummaries(),
   ]);
   const hasVoteRight = Boolean(membership);
+  const votesByProposal = new Map<string, ProposalVoteSummary[]>();
+  for (const line of voteSummaries) {
+    const list = votesByProposal.get(line.proposal_id) ?? [];
+    list.push(line);
+    votesByProposal.set(line.proposal_id, list);
+  }
   const open = proposals.filter((p) => p.status === "open");
   const closed = proposals.filter((p) => p.status === "closed");
 
@@ -122,6 +153,9 @@ export default async function ProposalsPage() {
                 key={proposal.id}
                 proposal={proposal}
                 hasVoteRight={hasVoteRight}
+                voteLines={
+                  isAdmin ? votesByProposal.get(proposal.id) : undefined
+                }
               />
             ))
           )}
@@ -145,6 +179,7 @@ export default async function ProposalsPage() {
                 key={proposal.id}
                 proposal={proposal}
                 hasVoteRight={hasVoteRight}
+                voteLines={votesByProposal.get(proposal.id)}
               />
             ))
           )}
