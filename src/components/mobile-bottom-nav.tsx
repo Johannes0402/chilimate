@@ -25,15 +25,15 @@ import {
 const primaryItems = [
   { href: "/", label: "Home", icon: Home },
   { href: "/kasboek", label: "Boeken", icon: Wallet, primary: true },
-  { href: "/community-bijdrage", label: "Bijdrage", icon: BookOpen },
+  { href: "/voorstellen", label: "Voorstellen", icon: ScrollText },
 ];
 
 const memberMoreItems = [
   { href: "/investeerders", label: "Investeerders", icon: Users },
+  { href: "/community-bijdrage", label: "Jaarbijdrage", icon: BookOpen },
   { href: "/begroting", label: "Begroting", icon: BookOpen },
   { href: "/kompas", label: "Kompas", icon: Compass },
   { href: "/vergaderingen", label: "Vergaderingen", icon: BookOpen },
-  { href: "/voorstellen", label: "Voorstellen", icon: ScrollText },
   { href: "/weetjes", label: "Weetjes", icon: Lightbulb },
   { href: "/kluis", label: "Kluis", icon: Lock },
 ];
@@ -80,7 +80,7 @@ export function MobileBottomNav({
                 <Link
                   href={item.href}
                   className={cn(
-                    "flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl px-1.5 py-1.5 text-xs transition-colors",
+                    "flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-[11px] leading-tight transition-colors sm:text-xs",
                     item.primary
                       ? active
                         ? "bg-[var(--canopy)] text-white"
@@ -90,8 +90,16 @@ export function MobileBottomNav({
                         : "text-muted-foreground",
                   )}
                 >
-                  <Icon className="size-5" aria-hidden />
+                  <span className="relative">
+                    <Icon className="size-5" aria-hidden />
+                    {item.href === "/voorstellen" && pendingUnitVote ? (
+                      <span className="absolute -right-1 -top-0.5 size-2 rounded-full bg-[var(--canopy)]" />
+                    ) : null}
+                  </span>
                   <span>{item.label}</span>
+                  {item.href === "/voorstellen" && pendingUnitVote ? (
+                    <span className="sr-only">Nog stemmen</span>
+                  ) : null}
                 </Link>
               </li>
             );
@@ -100,9 +108,7 @@ export function MobileBottomNav({
             <button
               type="button"
               onClick={() => setMoreOpen(true)}
-              aria-label={
-                pendingUnitVote ? "Meer, nog stemmen" : "Meer"
-              }
+              aria-label="Meer"
               className={cn(
                 "flex min-h-12 w-full flex-col items-center justify-center gap-0.5 rounded-xl px-1.5 py-1.5 text-xs transition-colors",
                 moreActive
@@ -110,12 +116,7 @@ export function MobileBottomNav({
                   : "text-muted-foreground",
               )}
             >
-              <span className="relative">
-                <MoreHorizontal className="size-5" aria-hidden />
-                {pendingUnitVote ? (
-                  <span className="absolute -right-1 -top-0.5 size-2 rounded-full bg-[var(--canopy)]" />
-                ) : null}
-              </span>
+              <MoreHorizontal className="size-5" aria-hidden />
               <span>Meer</span>
             </button>
           </li>
@@ -145,11 +146,6 @@ export function MobileBottomNav({
                 >
                   <Icon className="size-5 shrink-0" aria-hidden />
                   {item.label}
-                  {item.href === "/voorstellen" && pendingUnitVote ? (
-                    <span className="ml-auto text-xs text-[var(--canopy)]">
-                      Nog stemmen
-                    </span>
-                  ) : null}
                 </Link>
               );
             })}
