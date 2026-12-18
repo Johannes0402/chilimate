@@ -20,6 +20,19 @@ export default async function KluisPage() {
         description="Tekeningen, aankoopstukken en andere landgoeddocumenten, achter het gedeelde kluiswachtwoord."
         hint="Elk lid kan openen en downloaden. Alleen een admin voegt documenten toe of haalt ze weg."
       />
+      <section className="mb-6 rounded-2xl border bg-card/90 p-5 shadow-sm">
+        <h2 className="font-heading text-lg font-semibold">Wat mag erin</h2>
+        <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+          <li>Toegestaan: PDF, JPG, PNG, WEBP en HEIC.</li>
+          <li>Een PDF mag maximaal 4 MB zijn. Grotere PDF’s worden niet verkleind.</li>
+          <li>
+            Een foto mag tot 25 MB zijn. Is die groter dan 4 MB, dan wordt hij
+            verkleind tot hij in de kluis past. Een foto die al binnen 4 MB valt,
+            blijft ongewijzigd.
+          </li>
+          <li>Een Apple-foto (HEIC) wordt omgezet naar JPG.</li>
+        </ul>
+      </section>
       <VaultPanel
         isAdmin={user?.role === "admin"}
         configured={configured}

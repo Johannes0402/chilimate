@@ -206,7 +206,7 @@ export async function parseVaultFile(file: File) {
   if ("error" in parsed) {
     const message =
       parsed.error === "Bijlage mag maximaal 4 MB zijn."
-        ? "Een document mag maximaal 4 MB zijn."
+        ? "Een PDF mag maximaal 4 MB zijn. Een foto moet na verkleinen binnen 4 MB vallen."
         : parsed.error === "Factuur of bon (PDF/foto) is verplicht."
           ? "Kies een PDF of foto."
           : parsed.error ===

@@ -545,7 +545,8 @@ export function KasboekClient({
             onChange={(e) => setReceiptName(e.target.files?.[0]?.name ?? "")}
           />
           <p className="text-xs text-muted-foreground">
-            Op telefoon: kies foto of maak er één. PDF mag ook.
+            Op telefoon: kies foto of maak er één. Foto maximaal 25 MB, daarna
+            verkleind. PDF maximaal 4 MB.
             {receiptName ? ` · gekozen: ${receiptName}` : ""}
           </p>
         </div>

@@ -2,6 +2,7 @@
 
 import { apiRequest } from "@/lib/api-fetch";
 import { formatAmsterdamDateTime } from "@/lib/format";
+import { prepareVaultFile } from "@/lib/prepare-vault-file";
 import type { VaultDocument, VaultKind } from "@/lib/vault-types";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -15,8 +16,6 @@ const KIND_LABEL: Record<VaultKind, string> = {
   aankoop: "Aankoop",
   overig: "Overig",
 };
-
-const MAX_BYTES = 4 * 1024 * 1024;
 
 function formatSize(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
@@ -148,34 +147,61 @@ function UploadForm() {
   const [title, setTitle] = useState("");
   const [kind, setKind] = useState<VaultKind>("tekening");
   const [file, setFile] = useState<File | null>(null);
+  const [fileKey, setFileKey] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState("");
+  const [error, setError] = useState("");
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (!file) {
+      setError("Kies een PDF of foto.");
       toast.error("Kies een PDF of foto.");
       return;
     }
-    if (file.size > MAX_BYTES) {
-      toast.error("Een document mag maximaal 4 MB zijn.");
+    setError("");
+    setBusy(true);
+    setStatus("Bestand controleren…");
+    let prepared: File;
+    try {
+      prepared = await prepareVaultFile(file);
+    } catch (prepareError) {
+      const message =
+        prepareError instanceof Error
+          ? prepareError.message
+          : "Bestand verwerken mislukt.";
+      setBusy(false);
+      setStatus("");
+      setError(message);
+      toast.error(message);
       return;
+    }
+    if (prepared.size !== file.size || prepared.type !== file.type) {
+      setStatus(
+        `Verkleind van ${formatSize(file.size)} naar ${formatSize(prepared.size)}.`,
+      );
+    } else {
+      setStatus("Bestand blijft ongewijzigd.");
     }
     const form = new FormData();
     form.set("title", title);
     form.set("kind", kind);
-    form.set("file", file);
-    setBusy(true);
+    form.set("file", prepared);
     const result = await apiRequest<{ error?: string }>("/api/vault/documents", {
       method: "POST",
       body: form,
     });
     setBusy(false);
+    setStatus("");
     if (!result.ok) {
-      toast.error(result.data.error || "Uploaden mislukt.");
+      const message = result.data.error || "Uploaden mislukt.";
+      setError(message);
+      toast.error(message);
       return;
     }
     setTitle("");
     setFile(null);
+    setFileKey((key) => key + 1);
     toast.success("Document opgeslagen.");
     router.refresh();
   }
@@ -211,13 +237,30 @@ function UploadForm() {
         </div>
       </div>
       <div className="space-y-2">
-        <Label htmlFor="vault-file">Bestand (PDF, JPG, PNG, WEBP of HEIC, max. 4 MB)</Label>
+        <Label htmlFor="vault-file">Bestand</Label>
         <Input
+          key={fileKey}
           id="vault-file"
           type="file"
           accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,application/pdf,image/jpeg,image/png,image/webp,image/heic,image/heif"
-          onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? "vault-file-error" : "vault-file-help"}
+          onChange={(e) => {
+            setError("");
+            setFile(e.target.files?.[0] ?? null);
+          }}
         />
+        <p id="vault-file-help" className="text-sm text-muted-foreground">
+          PDF maximaal 4 MB. Foto maximaal 25 MB; boven 4 MB wordt de foto
+          verkleind. JPG, PNG, WEBP en HEIC zijn toegestaan.
+          {file ? ` Gekozen: ${file.name} (${formatSize(file.size)}).` : ""}
+        </p>
+        {status ? <p className="text-sm text-muted-foreground">{status}</p> : null}
+        {error ? (
+          <p id="vault-file-error" className="text-sm text-destructive" role="alert">
+            {error}
+          </p>
+        ) : null}
       </div>
       <Button type="submit" disabled={busy || !title.trim() || !file}>
         {busy ? "Bezig…" : "Opslaan in de kluis"}

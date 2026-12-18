@@ -42,7 +42,7 @@ export async function POST(request: Request) {
     }
     if (contentLengthTooLarge(request, MAX_BODY)) {
       return NextResponse.json(
-        { error: "Een document mag maximaal 4 MB zijn." },
+        { error: "Een PDF mag maximaal 4 MB zijn. Een foto moet na verkleinen binnen 4 MB vallen." },
         { status: 413 },
       );
     }
@@ -54,7 +54,7 @@ export async function POST(request: Request) {
     } catch (error) {
       if (error instanceof BodyTooLargeError) {
         return NextResponse.json(
-          { error: "Een document mag maximaal 4 MB zijn." },
+          { error: "Een PDF mag maximaal 4 MB zijn. Een foto moet na verkleinen binnen 4 MB vallen." },
           { status: 413 },
         );
       }
