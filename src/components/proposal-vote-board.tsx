@@ -1,9 +1,9 @@
-import { formatDateTime } from "@/lib/format";
+import { formatAmsterdamDateTime } from "@/lib/format";
 import type { ProposalVote, ProposalVoteChoice } from "@/lib/types";
 
 function choiceLabel(choice: ProposalVoteChoice | "stilzwijgend" | "open") {
   if (choice === "ok") return "Ok / akkoord";
-  if (choice === "geen_mening") return "Geen mening";
+  if (choice === "geen_mening") return "Geen mening (telt als akkoord)";
   if (choice === "nee") return "Nee / tegen";
   if (choice === "stilzwijgend") return "Stilzwijgend akkoord";
   return "Nog niet gestemd";
@@ -51,7 +51,7 @@ export function ProposalVoteBoard({
                 <p className="mt-1 text-muted-foreground">
                   Uitgebracht door {vote.voter_name || "lid"}
                   {vote.updated_at
-                    ? ` · ${formatDateTime(vote.updated_at)}`
+                    ? ` · ${formatAmsterdamDateTime(vote.updated_at)} (Amsterdamse tijd)`
                     : ""}
                 </p>
               ) : (
@@ -61,7 +61,8 @@ export function ProposalVoteBoard({
                     : "Geen actieve stem vóór de deadline — telt als akkoord."}
                 </p>
               )}
-              {vote?.choice === "ok" && vote.comment?.trim() ? (
+              {(vote?.choice === "ok" || vote?.choice === "geen_mening") &&
+              vote.comment?.trim() ? (
                 <p className="mt-2 whitespace-pre-wrap text-muted-foreground">
                   Opmerking: {vote.comment}
                 </p>

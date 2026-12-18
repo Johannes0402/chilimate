@@ -44,7 +44,7 @@ export default async function LoginPage() {
           </h1>
           <p className="mt-4 text-base leading-relaxed text-white/85 md:text-lg">
             Het gedeelde overzicht voor investeerders: kas, inleg, jaarbijdrage,
-            begroting en vergaderingen — zonder Excel-chaos.
+            voorstellen, begroting en vergaderingen — zonder Excel-chaos.
           </p>
         </div>
 

@@ -41,7 +41,13 @@ const adminMoreItem = {
 };
 
 /** Compact mobile dock. Hidden from md up — desktop keeps the top nav. */
-export function MobileBottomNav({ isAdmin = false }: { isAdmin?: boolean }) {
+export function MobileBottomNav({
+  isAdmin = false,
+  pendingUnitVote = false,
+}: {
+  isAdmin?: boolean;
+  pendingUnitVote?: boolean;
+}) {
   const pathname = usePathname();
   const [moreOpen, setMoreOpen] = useState(false);
 
@@ -90,6 +96,9 @@ export function MobileBottomNav({ isAdmin = false }: { isAdmin?: boolean }) {
             <button
               type="button"
               onClick={() => setMoreOpen(true)}
+              aria-label={
+                pendingUnitVote ? "Meer, nog stemmen" : "Meer"
+              }
               className={cn(
                 "flex min-h-12 w-full flex-col items-center justify-center gap-0.5 rounded-xl px-1.5 py-1.5 text-xs transition-colors",
                 moreActive
@@ -97,7 +106,12 @@ export function MobileBottomNav({ isAdmin = false }: { isAdmin?: boolean }) {
                   : "text-muted-foreground",
               )}
             >
-              <MoreHorizontal className="size-5" aria-hidden />
+              <span className="relative">
+                <MoreHorizontal className="size-5" aria-hidden />
+                {pendingUnitVote ? (
+                  <span className="absolute -right-1 -top-0.5 size-2 rounded-full bg-[var(--canopy)]" />
+                ) : null}
+              </span>
               <span>Meer</span>
             </button>
           </li>
@@ -127,6 +141,11 @@ export function MobileBottomNav({ isAdmin = false }: { isAdmin?: boolean }) {
                 >
                   <Icon className="size-5 shrink-0" aria-hidden />
                   {item.label}
+                  {item.href === "/voorstellen" && pendingUnitVote ? (
+                    <span className="ml-auto text-xs text-[var(--canopy)]">
+                      Nog stemmen
+                    </span>
+                  ) : null}
                 </Link>
               );
             })}

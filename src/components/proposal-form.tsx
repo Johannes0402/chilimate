@@ -124,8 +124,8 @@ export function ProposalForm() {
           required
         />
         <p className="text-xs text-muted-foreground">
-          Minimaal 3, maximaal 30 dagen. Halverwege krijgen niet-stemmers een
-          herinnering.
+          Minimaal 3, maximaal 30 dagen. De termijn eindigt in Amsterdamse
+          tijd. Halverwege krijgen niet-stemmers een herinnering.
         </p>
       </div>
       <label className="flex items-start gap-2 text-sm leading-relaxed">

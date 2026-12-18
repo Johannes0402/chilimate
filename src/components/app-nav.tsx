@@ -27,7 +27,13 @@ const links = [
   { href: "/voorstellen", label: "Voorstellen" },
 ];
 
-export function AppNav({ user }: { user: SessionUser }) {
+export function AppNav({
+  user,
+  pendingUnitVote = false,
+}: {
+  user: SessionUser;
+  pendingUnitVote?: boolean;
+}) {
   const pathname = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -58,6 +64,12 @@ export function AppNav({ user }: { user: SessionUser }) {
             )}
           >
             {link.label}
+            {link.href === "/voorstellen" && pendingUnitVote ? (
+              <span className="ml-1.5 inline-flex items-center">
+                <span className="inline-block size-2 rounded-full bg-[var(--canopy)] align-middle" />
+                <span className="sr-only">Nog stemmen</span>
+              </span>
+            ) : null}
           </Link>
         );
       })}

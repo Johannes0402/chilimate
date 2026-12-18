@@ -450,13 +450,15 @@ export async function sendMeetingReportEmails(
 function formatEndsAt(value: string) {
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return value;
-  return new Intl.DateTimeFormat("nl-NL", {
+  const stamp = new Intl.DateTimeFormat("nl-NL", {
+    timeZone: "Europe/Amsterdam",
     day: "numeric",
     month: "long",
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
   }).format(d);
+  return `${stamp} (Amsterdamse tijd)`;
 }
 
 function buildProposalLiveEmail(input: {

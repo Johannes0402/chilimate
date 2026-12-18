@@ -15,21 +15,29 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { getSessionUser } from "@/lib/auth";
-import { money, formatDate, num } from "@/lib/format";
+import { money, formatAmsterdamDeadline, formatDate, num } from "@/lib/format";
 import { openCommunityClaimBalances } from "@/lib/open-community-claims";
+import { processProposalJobs } from "@/lib/proposal-jobs";
 import {
   claimRepaymentsPaidByClaimId,
   communityDueStatus,
   dashboardStats,
   getCommunityDueSettings,
   getCommunityName,
+  getInvestorMembership,
   listMeetings,
+  listProposals,
   listTransactions,
   spendingByCategory,
 } from "@/lib/queries";
 
 export default async function DashboardPage() {
   const user = await getSessionUser();
+  try {
+    await processProposalJobs();
+  } catch (error) {
+    console.error("proposal jobs (dashboard) failed", error);
+  }
   const [
     stats,
     communityName,
@@ -38,6 +46,8 @@ export default async function DashboardPage() {
     meetings,
     dueSettings,
     claimPaid,
+    proposals,
+    membership,
   ] = await Promise.all([
     dashboardStats(),
     getCommunityName(),
@@ -46,7 +56,11 @@ export default async function DashboardPage() {
     listMeetings(),
     getCommunityDueSettings(),
     claimRepaymentsPaidByClaimId(),
+    listProposals(user?.id),
+    user ? getInvestorMembership(user.id) : Promise.resolve(null),
   ]);
+  const openProposals = proposals.filter((proposal) => proposal.status === "open");
+  const hasVoteRight = Boolean(membership);
   const dues = await communityDueStatus(dueSettings.startYear);
   const dueOpen = dues.filter((d) => d.status !== "betaald").length;
   const duePaid = dues.filter((d) => d.status === "betaald").length;
@@ -61,6 +75,50 @@ export default async function DashboardPage() {
         communityName={communityName}
         userName={user?.name ?? "investeerder"}
       />
+
+      {openProposals.length > 0 ? (
+        <section className="mb-8 rounded-2xl border border-[var(--canopy)]/30 bg-card/90 p-5 shadow-sm">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="font-heading text-xl font-semibold">
+                Open stemrondes
+              </h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Niet stemmen telt stilzwijgend als akkoord. Deadlines staan in
+                Amsterdamse tijd.
+              </p>
+            </div>
+            <Button asChild variant="outline">
+              <Link href="/voorstellen">Alle voorstellen</Link>
+            </Button>
+          </div>
+          <ul className="mt-4 space-y-3">
+            {openProposals.map((proposal) => {
+              const unitVoted = Boolean(proposal.my_choice);
+              return (
+                <li key={proposal.id}>
+                  <Link
+                    href={`/voorstellen/${proposal.id}`}
+                    className="block rounded-xl border border-border/70 bg-background/60 px-3 py-3 transition hover:border-[var(--canopy)]/40"
+                  >
+                    <p className="font-medium">{proposal.title}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Stemtermijn tot {formatAmsterdamDeadline(proposal.ends_at)}
+                    </p>
+                    <p className="mt-1 text-sm">
+                      {hasVoteRight
+                        ? unitVoted
+                          ? "Jullie unit heeft gestemd"
+                          : "Jullie unit moet nog stemmen"
+                        : "Je hebt geen stemrecht"}
+                    </p>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
 
       <div className="mb-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard

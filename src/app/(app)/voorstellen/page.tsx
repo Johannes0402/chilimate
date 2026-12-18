@@ -4,7 +4,7 @@ import { ProposalForm } from "@/components/proposal-form";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { getSessionUser } from "@/lib/auth";
-import { formatDateTime } from "@/lib/format";
+import { formatAmsterdamDeadline } from "@/lib/format";
 import { processProposalJobs } from "@/lib/proposal-jobs";
 import {
   getInvestorMembership,
@@ -16,7 +16,7 @@ import type { Proposal } from "@/lib/types";
 
 function choiceShort(choice: ProposalVoteSummary["choice"]) {
   if (choice === "ok") return "Ok";
-  if (choice === "geen_mening") return "Geen mening";
+  if (choice === "geen_mening") return "Geen mening (telt als akkoord)";
   return "Nee";
 }
 
@@ -60,10 +60,14 @@ function ProposalCard({
           <Badge variant="secondary">Open</Badge>
         )}
         {proposal.my_choice ? (
-          <span className="text-xs text-muted-foreground">Jij hebt gestemd</span>
+          <span className="text-xs text-muted-foreground">
+            Jullie unit heeft gestemd
+          </span>
         ) : proposal.status === "open" ? (
           hasVoteRight ? (
-            <span className="text-xs text-[var(--canopy)]">Nog niet gestemd</span>
+            <span className="text-xs text-[var(--canopy)]">
+              Jullie unit heeft nog niet gestemd
+            </span>
           ) : (
             <span className="text-xs text-muted-foreground">Geen stemrecht</span>
           )
@@ -75,7 +79,7 @@ function ProposalCard({
       </p>
       <p className="mt-3 text-xs text-muted-foreground">
         {proposal.author_name ? `Door ${proposal.author_name} · ` : ""}
-        Stemtermijn tot {formatDateTime(proposal.ends_at)}
+        Stemtermijn tot {formatAmsterdamDeadline(proposal.ends_at)}
         {typeof proposal.vote_count === "number"
           ? ` · ${proposal.vote_count} stem${proposal.vote_count === 1 ? "" : "men"}`
           : ""}
@@ -86,6 +90,7 @@ function ProposalCard({
             <li key={`${line.proposal_id}-${line.investor_name}`}>
               {line.investor_name}: {choiceShort(line.choice)}
               {line.voter_name ? ` (${line.voter_name})` : ""}
+              {line.comment?.trim() ? ` — ${line.comment.trim()}` : ""}
             </li>
           ))}
         </ul>
@@ -128,15 +133,28 @@ export default async function ProposalsPage() {
     <div>
       <PageIntro
         title="Voorstellen"
-        description="Dien een verbeter- of investeringsvoorstel in. Stemmen gaat per investeerder-unit (zoals Ferry/Yashodra = één stem). Niet stemmen telt stilzwijgend als akkoord."
-        hint="Partners in één unit delen één stem — geen dubbele stemmen. Bij Ok kun je optioneel een opmerking meegeven. Bij Nee is een tegenvoorstel verplicht. Halverwege krijgen units die nog niet stemden een herinnering."
+        description="Dien een verbeter- of investeringsvoorstel in. Stemmen gaat per investeerder-unit (zoals Ferry/Yashodra = één stem). Niet stemmen telt stilzwijgend als akkoord. Geen mening telt ook als akkoord."
+        hint="Partners in één unit delen één stem — geen dubbele stemmen. Bij Ok en bij Geen mening kun je optioneel een opmerking meegeven. Bij Nee is een tegenvoorstel verplicht. Halverwege krijgen units die nog niet stemden een herinnering. Deadlines staan in Amsterdamse tijd."
       />
+
+      <p className="mb-6 text-sm">
+        <a href="#nieuw-voorstel" className="underline underline-offset-2">
+          Voorstel indienen
+        </a>
+      </p>
 
       {!hasVoteRight && user?.role === "admin" ? (
         <p className="mb-6 rounded-xl border border-dashed px-4 py-3 text-sm text-muted-foreground">
           Je bent admin zonder investeerder-unit: je hebt geen stemrecht, maar
           kunt alles bekijken (inclusief voorvertoning van het stembiljet) en
           admin-acties doen.
+        </p>
+      ) : null}
+
+      {!hasVoteRight && user && user.role !== "admin" ? (
+        <p className="mb-6 rounded-xl border border-dashed px-4 py-3 text-sm text-muted-foreground">
+          Je account hoort niet bij een investeerder-unit, dus je hebt geen
+          stemrecht. Je kunt voorstellen wel lezen.
         </p>
       ) : null}
 
@@ -186,7 +204,7 @@ export default async function ProposalsPage() {
         </div>
       </section>
 
-      <div className="mt-10">
+      <div className="mt-10" id="nieuw-voorstel">
         <ProposalForm />
       </div>
     </div>

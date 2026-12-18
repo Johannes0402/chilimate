@@ -22,8 +22,8 @@ const CHOICES: Array<{
   },
   {
     value: "geen_mening",
-    label: "Geen mening",
-    help: "Telt als akkoord in de uitslag.",
+    label: "Geen mening (telt als akkoord)",
+    help: "Dit telt als steun. Optioneel kun je een opmerking meegeven.",
   },
   {
     value: "nee",
@@ -109,13 +109,13 @@ export function ProposalVoteForm({
             : "Stemmen gaat per investeerder-unit, niet per login."}{" "}
           Wie als unit niet stemt vóór de deadline, telt stilzwijgend als
           akkoord. Tot de deadline mag iemand uit de unit de unitstem nog
-          bijwerken. Bij Ok mag je optioneel een opmerking of vraag
-          toevoegen.
+          bijwerken. Bij Ok en bij Geen mening mag je optioneel een
+          opmerking of vraag toevoegen. Geen mening telt als akkoord.
         </Hint>
       )}
       <fieldset className="space-y-3">
         <legend className="text-sm font-medium">
-          {previewOnly ? "Stembiljet (voorbeeld)" : "Jouw stem"}
+          {previewOnly ? "Stembiljet (voorbeeld)" : "Stem van jullie unit"}
         </legend>
         {CHOICES.map((option) => (
           <label
@@ -140,7 +140,7 @@ export function ProposalVoteForm({
         ))}
       </fieldset>
 
-      {choice === "ok" ? (
+      {choice === "ok" || choice === "geen_mening" ? (
         <div className="space-y-2">
           <Label htmlFor="comment">Opmerking (optioneel)</Label>
           <Textarea
@@ -148,11 +148,16 @@ export function ProposalVoteForm({
             name="comment"
             rows={3}
             defaultValue={initialComment ?? ""}
-            placeholder="Akkoord, maar ik heb nog een vraag of kanttekening…"
+            placeholder={
+              choice === "geen_mening"
+                ? "Geen mening, maar ik heb nog een vraag of kanttekening…"
+                : "Akkoord, maar ik heb nog een vraag of kanttekening…"
+            }
           />
           <p className="text-xs text-muted-foreground">
-            Handig als je instemt, maar nog vragen of opmerkingen hebt. Telt
-            niet als tegenstem.
+            {choice === "geen_mening"
+              ? "Geen mening telt als akkoord. Een opmerking verandert die telling niet."
+              : "Handig als je instemt, maar nog vragen of opmerkingen hebt. Telt niet als tegenstem."}
           </p>
         </div>
       ) : null}

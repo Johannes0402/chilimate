@@ -107,7 +107,7 @@ export async function POST(
         membership.investor_id,
         choice,
         choice === "nee" ? counter : "",
-        choice === "ok" ? comment : "",
+        choice === "ok" || choice === "geen_mening" ? comment : "",
       ],
     );
 

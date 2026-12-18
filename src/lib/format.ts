@@ -64,6 +64,8 @@ export function formatDate(value: string | Date | null | undefined) {
   }).format(d);
 }
 
+export const AMSTERDAM_TIME_ZONE = "Europe/Amsterdam";
+
 /** Absolute date+time for admin activity views. */
 export function formatDateTime(value: string | Date | null | undefined) {
   if (!value) return "Nog niet gezien";
@@ -76,6 +78,31 @@ export function formatDateTime(value: string | Date | null | undefined) {
     hour: "2-digit",
     minute: "2-digit",
   }).format(d);
+}
+
+/** Vote deadlines and ballot times, always in Amsterdam time. */
+export function formatAmsterdamDateTime(
+  value: string | Date | null | undefined,
+) {
+  if (!value) return "—";
+  const d = typeof value === "string" ? new Date(value) : value;
+  if (Number.isNaN(d.getTime())) return "—";
+  return new Intl.DateTimeFormat("nl-NL", {
+    timeZone: AMSTERDAM_TIME_ZONE,
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(d);
+}
+
+export function formatAmsterdamDeadline(
+  value: string | Date | null | undefined,
+) {
+  const stamp = formatAmsterdamDateTime(value);
+  if (stamp === "—") return stamp;
+  return `${stamp} (Amsterdamse tijd)`;
 }
 
 /** Short relative label (admin-only engagement cue). */

@@ -7,7 +7,10 @@ import { ProposalVoteForm } from "@/components/proposal-vote-form";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { getSessionUser } from "@/lib/auth";
-import { formatDateTime } from "@/lib/format";
+import {
+  formatAmsterdamDateTime,
+  formatAmsterdamDeadline,
+} from "@/lib/format";
 import { processProposalJobs } from "@/lib/proposal-jobs";
 import {
   countActiveInvestorUnits,
@@ -25,7 +28,7 @@ function categoryLabel(category: string) {
 
 function choiceLabel(choice: string) {
   if (choice === "ok") return "Ok / akkoord";
-  if (choice === "geen_mening") return "Geen mening";
+  if (choice === "geen_mening") return "Geen mening (telt als akkoord)";
   if (choice === "nee") return "Nee / tegen";
   return choice;
 }
@@ -67,8 +70,10 @@ export default async function ProposalDetailPage({
     ? tallyProposalVotes(votes, activeUnits)
     : null;
   const neeVotes = votes.filter((v) => v.choice === "nee");
-  const okComments = votes.filter(
-    (v) => v.choice === "ok" && (v.comment ?? "").trim().length > 0,
+  const supportComments = votes.filter(
+    (v) =>
+      (v.choice === "ok" || v.choice === "geen_mening") &&
+      (v.comment ?? "").trim().length > 0,
   );
 
   return (
@@ -104,7 +109,7 @@ export default async function ProposalDetailPage({
       </h1>
       <p className="mt-2 text-sm text-muted-foreground">
         {proposal.author_name ? `Ingediend door ${proposal.author_name} · ` : ""}
-        Stemtermijn tot {formatDateTime(proposal.ends_at)} (
+        Stemtermijn tot {formatAmsterdamDeadline(proposal.ends_at)} (
         {proposal.voting_days} dagen)
       </p>
       {proposal.parent_proposal_id ? (
@@ -122,7 +127,7 @@ export default async function ProposalDetailPage({
         <p className="mt-1 text-xs text-muted-foreground">
           Uitslag vastgesteld door {proposal.outcome_set_by_name}
           {proposal.outcome_set_at
-            ? ` · ${formatDateTime(proposal.outcome_set_at)}`
+            ? ` · ${formatAmsterdamDateTime(proposal.outcome_set_at)} (Amsterdamse tijd)`
             : ""}
         </p>
       ) : null}
@@ -163,9 +168,10 @@ export default async function ProposalDetailPage({
                 : ""}
             </p>
           ) : null}
-          {myVote?.choice === "ok" && myVote.comment?.trim() ? (
+          {(myVote?.choice === "ok" || myVote?.choice === "geen_mening") &&
+          myVote.comment?.trim() ? (
             <p className="mt-1 text-sm text-muted-foreground">
-              Jouw opmerking: {myVote.comment}
+              Opmerking van jullie unit: {myVote.comment}
             </p>
           ) : null}
           <div className="mt-4">
@@ -190,9 +196,9 @@ export default async function ProposalDetailPage({
           <h2 className="font-heading text-xl font-semibold">Uitslag</h2>
           <Hint>
             Telling per investeerder-unit (niet per login). Ok, Geen mening en
-            stilzwijgend akkoord tellen samen als steun. Een admin kan de ronde
-            formeel aangenomen of afgewezen verklaren zonder stemmen te
-            wijzigen.
+            stilzwijgend akkoord tellen samen als steun. Geen mening telt als
+            akkoord. Een admin kan de ronde formeel aangenomen of afgewezen
+            verklaren zonder stemmen te wijzigen.
           </Hint>
           {tally ? (
             <ul className="mt-4 grid gap-2 text-sm sm:grid-cols-2">
@@ -200,7 +206,8 @@ export default async function ProposalDetailPage({
                 Ok / akkoord: <strong>{tally.ok}</strong>
               </li>
               <li className="rounded-xl border px-3 py-2">
-                Geen mening: <strong>{tally.geen_mening}</strong>
+                Geen mening (telt als akkoord):{" "}
+                <strong>{tally.geen_mening}</strong>
               </li>
               <li className="rounded-xl border px-3 py-2">
                 Stilzwijgend akkoord: <strong>{tally.stilzwijgend}</strong>
@@ -216,13 +223,45 @@ export default async function ProposalDetailPage({
             </ul>
           ) : null}
 
-          {okComments.length > 0 ? (
+          <div className="mt-4 rounded-xl border px-3 py-3 text-sm">
+            <p className="font-medium">Formele uitslag</p>
+            {proposal.outcome_source === "admin" ? (
+              <p className="mt-1 text-muted-foreground">
+                {proposal.outcome_set_by_name || "Een admin"} heeft de ronde{" "}
+                {proposal.outcome === "aangenomen"
+                  ? "aangenomen"
+                  : proposal.outcome === "afgewezen"
+                    ? "afgewezen"
+                    : "gesloten"}{" "}
+                verklaard
+                {proposal.outcome_set_at
+                  ? ` op ${formatAmsterdamDateTime(proposal.outcome_set_at)} (Amsterdamse tijd)`
+                  : ""}
+                . De stemmen zelf zijn niet gewijzigd. De telling hierboven
+                blijft de automatische uitslag.
+              </p>
+            ) : (
+              <p className="mt-1 text-muted-foreground">
+                Op basis van de telling is dit voorstel{" "}
+                {proposal.outcome === "aangenomen"
+                  ? "aangenomen"
+                  : proposal.outcome === "afgewezen"
+                    ? "afgewezen"
+                    : "gesloten"}
+                . Steun is Ok, Geen mening en stilzwijgend akkoord samen. Als
+                die steun groter is dan het aantal Nee-stemmen, is het
+                voorstel aangenomen.
+              </p>
+            )}
+          </div>
+
+          {supportComments.length > 0 ? (
             <div className="mt-6">
               <h3 className="font-heading text-lg font-semibold">
                 Opmerkingen bij akkoord
               </h3>
               <ul className="mt-3 space-y-3">
-                {okComments.map((vote) => (
+                {supportComments.map((vote) => (
                   <li
                     key={vote.id}
                     className="rounded-xl border bg-background/60 px-3 py-3 text-sm"
@@ -230,6 +269,7 @@ export default async function ProposalDetailPage({
                     <p className="font-medium">
                       {vote.investor_name || "Unit"}
                       {vote.voter_name ? ` · via ${vote.voter_name}` : ""}
+                      {` · ${choiceLabel(vote.choice)}`}
                     </p>
                     <p className="mt-1 whitespace-pre-wrap text-muted-foreground">
                       {vote.comment}

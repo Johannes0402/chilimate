@@ -512,6 +512,7 @@ export type ProposalVoteSummary = {
   investor_name: string;
   voter_name: string;
   choice: ProposalVoteChoice;
+  comment: string;
 };
 
 export async function listAllProposalVoteSummaries() {
@@ -520,12 +521,33 @@ export async function listAllProposalVoteSummaries() {
     `select v.proposal_id,
             i.display_name as investor_name,
             u.name as voter_name,
-            v.choice
+            v.choice,
+            v.comment
      from proposal_votes v
      join users u on u.id = v.user_id
      join investors i on i.id = v.investor_id
      order by i.sort_order, i.display_name`,
   );
+}
+
+/** True when this login belongs to a unit that still has an open ballot. */
+export async function hasPendingUnitVote(userId: string) {
+  await readyDb();
+  const rows = await sql<{ pending: boolean }>(
+    `select exists (
+       select 1
+       from proposals p
+       join investor_members m on m.user_id = $1::text
+       join investors i on i.id = m.investor_id and i.active = true
+       left join proposal_votes v
+         on v.proposal_id = p.id and v.investor_id = m.investor_id
+       where p.status = 'open'
+         and p.ends_at > now()
+         and v.id is null
+     ) as pending`,
+    [userId],
+  );
+  return Boolean(rows[0]?.pending);
 }
 
 export function tallyProposalVotes(
