@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Hint } from "@/components/hint";
 import { ProposalAdminActions } from "@/components/proposal-admin-actions";
+import { ProposalCommentForm } from "@/components/proposal-comment-form";
+import { ProposalCommentList } from "@/components/proposal-comment-list";
 import { ProposalKompasChoice } from "@/components/proposal-kompas-choice";
 import { ProposalVoteBoard } from "@/components/proposal-vote-board";
 import { ProposalVoteForm } from "@/components/proposal-vote-form";
@@ -19,6 +21,7 @@ import {
   getProposal,
   listActiveInvestorUnits,
   listChildProposals,
+  listProposalVoteComments,
   listProposalVotes,
   tallyProposalVotes,
 } from "@/lib/queries";
@@ -53,8 +56,9 @@ export default async function ProposalDetailPage({
 
   const isAdmin = user?.role === "admin";
   const membership = user ? await getInvestorMembership(user.id) : null;
-  const [votes, activeUnits, children, units] = await Promise.all([
+  const [votes, comments, activeUnits, children, units] = await Promise.all([
     listProposalVotes(id),
+    listProposalVoteComments(id),
     countActiveInvestorUnits(),
     listChildProposals(id),
     listActiveInvestorUnits(),
@@ -62,6 +66,9 @@ export default async function ProposalDetailPage({
   const myVote = membership
     ? (votes.find((v) => v.investor_id === membership.investor_id) ?? null)
     : null;
+  const myComments = membership
+    ? comments.filter((comment) => comment.investor_id === membership.investor_id)
+    : [];
   const isOpen =
     proposal.status === "open" &&
     new Date(proposal.ends_at).getTime() > Date.now();
@@ -184,6 +191,26 @@ export default async function ProposalDetailPage({
               Opmerking van jullie unit: {myVote.comment}
             </p>
           ) : null}
+          {myVote ? (
+            <div className="mt-4">
+              <h3 className="font-heading text-lg font-semibold">
+                Extra opmerkingen van jullie unit
+              </h3>
+              <p className="mt-1 text-sm text-muted-foreground">
+                De stem is al uitgebracht. Andere leden van dezelfde unit
+                kunnen hier nog een opmerking toevoegen. Dat verandert de stem
+                niet.
+              </p>
+              {myComments.length > 0 ? (
+                <ProposalCommentList comments={myComments} />
+              ) : (
+                <p className="mt-2 text-sm text-muted-foreground">
+                  Nog geen extra opmerkingen.
+                </p>
+              )}
+              <ProposalCommentForm proposalId={proposal.id} />
+            </div>
+          ) : null}
           <div className="mt-4">
             {membership ? (
               <ProposalVoteForm
@@ -293,6 +320,30 @@ export default async function ProposalDetailPage({
             </div>
           ) : null}
 
+          {comments.length > 0 ? (
+            <div className="mt-6">
+              <h3 className="font-heading text-lg font-semibold">
+                Extra opmerkingen van unitleden
+              </h3>
+              <ul className="mt-3 space-y-3">
+                {comments.map((comment) => (
+                  <li
+                    key={comment.id}
+                    className="rounded-xl border bg-background/60 px-3 py-3 text-sm"
+                  >
+                    <p className="font-medium">
+                      {comment.investor_name || "Unit"}
+                      {comment.author_name ? ` · ${comment.author_name}` : ""}
+                    </p>
+                    <p className="mt-1 whitespace-pre-wrap text-muted-foreground">
+                      {comment.body}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
           {neeVotes.length > 0 ? (
             <div className="mt-6">
               <h3 className="font-heading text-lg font-semibold">
@@ -323,6 +374,7 @@ export default async function ProposalDetailPage({
         <ProposalVoteBoard
           units={units}
           votes={votes}
+          comments={comments}
           isOpen={isOpen}
           audience={isAdmin && isOpen ? "admin" : "investors"}
         />

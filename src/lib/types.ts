@@ -205,6 +205,17 @@ export type ProposalVote = {
   updated_at: string;
 };
 
+export type ProposalVoteComment = {
+  id: string;
+  proposal_id: string;
+  investor_id: string;
+  user_id: string;
+  body: string;
+  created_at: string;
+  author_name?: string;
+  investor_name?: string;
+};
+
 export type InvestorMember = {
   user_id: string;
   investor_id: string;

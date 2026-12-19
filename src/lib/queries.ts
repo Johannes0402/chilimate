@@ -18,6 +18,7 @@ import type {
   ProposalTally,
   ProposalVote,
   ProposalVoteChoice,
+  ProposalVoteComment,
 } from "./types";
 
 export async function readyDb() {
@@ -491,6 +492,19 @@ export async function listChildProposals(parentId: string) {
      where p.parent_proposal_id = $1
      order by p.created_at desc`,
     [parentId],
+  );
+}
+
+export async function listProposalVoteComments(proposalId: string) {
+  await readyDb();
+  return sql<ProposalVoteComment>(
+    `select c.*, u.name as author_name, i.display_name as investor_name
+     from proposal_vote_comments c
+     join users u on u.id = c.user_id
+     join investors i on i.id = c.investor_id
+     where c.proposal_id = $1
+     order by c.created_at asc`,
+    [proposalId],
   );
 }
 

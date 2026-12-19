@@ -109,8 +109,10 @@ export function ProposalVoteForm({
             : "Stemmen gaat per investeerder-unit, niet per login."}{" "}
           Wie als unit niet stemt vóór de deadline, telt stilzwijgend als
           akkoord. Tot de deadline mag iemand uit de unit de unitstem nog
-          bijwerken. Bij Ok en bij Geen mening mag je optioneel een
-          opmerking of vraag toevoegen. Geen mening telt als akkoord.
+          bijwerken. Als de unit al heeft gestemd, kan een ander unitlid nog
+          een extra opmerking toevoegen zonder de stem te wijzigen. Bij Ok
+          en bij Geen mening mag je optioneel een opmerking of vraag
+          toevoegen. Geen mening telt als akkoord.
         </Hint>
       )}
       <fieldset className="space-y-3">

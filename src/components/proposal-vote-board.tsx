@@ -1,5 +1,10 @@
+import { ProposalCommentList } from "@/components/proposal-comment-list";
 import { formatAmsterdamDateTime } from "@/lib/format";
-import type { ProposalVote, ProposalVoteChoice } from "@/lib/types";
+import type {
+  ProposalVote,
+  ProposalVoteChoice,
+  ProposalVoteComment,
+} from "@/lib/types";
 
 function choiceLabel(choice: ProposalVoteChoice | "stilzwijgend" | "open") {
   if (choice === "ok") return "Ok / akkoord";
@@ -12,15 +17,23 @@ function choiceLabel(choice: ProposalVoteChoice | "stilzwijgend" | "open") {
 export function ProposalVoteBoard({
   units,
   votes,
+  comments = [],
   isOpen,
   audience,
 }: {
   units: Array<{ id: string; display_name: string }>;
   votes: ProposalVote[];
+  comments?: ProposalVoteComment[];
   isOpen: boolean;
   audience: "admin" | "investors";
 }) {
   const byUnit = new Map(votes.map((v) => [v.investor_id, v]));
+  const commentsByUnit = new Map<string, ProposalVoteComment[]>();
+  for (const comment of comments) {
+    const list = commentsByUnit.get(comment.investor_id) ?? [];
+    list.push(comment);
+    commentsByUnit.set(comment.investor_id, list);
+  }
 
   return (
     <section className="mt-6 rounded-2xl border bg-card/90 p-5 shadow-sm">
@@ -72,6 +85,7 @@ export function ProposalVoteBoard({
                   Tegenvoorstel: {vote.counter_proposal}
                 </p>
               ) : null}
+              <ProposalCommentList comments={commentsByUnit.get(unit.id) ?? []} />
             </li>
           );
         })}
