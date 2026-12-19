@@ -15,6 +15,7 @@ import type {
   OutboundEmail,
   InvestorMember,
   Proposal,
+  ProposalAttachment,
   ProposalTally,
   ProposalVote,
   ProposalVoteChoice,
@@ -444,6 +445,7 @@ export async function listProposals(viewerId?: string | null) {
             parent.title as parent_title,
             (select count(*)::int from proposal_votes v where v.proposal_id = p.id) as vote_count,
             (select count(*)::int from proposals c where c.parent_proposal_id = p.id) as child_count,
+            (select count(*)::int from proposal_attachments a where a.proposal_id = p.id) as attachment_count,
             my.choice as my_choice
      from proposals p
      left join users u on u.id = p.author_id
@@ -468,6 +470,7 @@ export async function getProposal(id: string, viewerId?: string | null) {
             parent.title as parent_title,
             (select count(*)::int from proposal_votes v where v.proposal_id = p.id) as vote_count,
             (select count(*)::int from proposals c where c.parent_proposal_id = p.id) as child_count,
+            (select count(*)::int from proposal_attachments a where a.proposal_id = p.id) as attachment_count,
             my.choice as my_choice
      from proposals p
      left join users u on u.id = p.author_id
@@ -492,6 +495,17 @@ export async function listChildProposals(parentId: string) {
      where p.parent_proposal_id = $1
      order by p.created_at desc`,
     [parentId],
+  );
+}
+
+export async function listProposalAttachments(proposalId: string) {
+  await readyDb();
+  return sql<ProposalAttachment>(
+    `select id, proposal_id, filename, mime_type, size_bytes, uploaded_by, created_at
+     from proposal_attachments
+     where proposal_id = $1
+     order by created_at asc`,
+    [proposalId],
   );
 }
 

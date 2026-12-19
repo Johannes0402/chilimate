@@ -92,6 +92,7 @@ function ProposalCard({
         {typeof proposal.vote_count === "number"
           ? ` · ${proposal.vote_count} stem${proposal.vote_count === 1 ? "" : "men"}`
           : ""}
+        {proposal.attachment_count ? " · met bijlage" : ""}
       </p>
       {allVotesIn ? (
         <p className="mt-2 text-xs text-[var(--canopy)]">
@@ -151,7 +152,7 @@ export default async function ProposalsPage() {
       <PageIntro
         title="Voorstellen"
         description="Dien een verbeter- of investeringsvoorstel in. Stemmen gaat per investeerder-unit (zoals Ferry/Yashodra = één stem). Niet stemmen telt stilzwijgend als akkoord. Geen mening telt ook als akkoord."
-        hint="Partners in één unit delen één stem — geen dubbele stemmen. Bij Ok en bij Geen mening kun je optioneel een opmerking meegeven. Bij Nee is een tegenvoorstel verplicht. Halverwege krijgen units die nog niet stemden een herinnering. Deadlines staan in Amsterdamse tijd."
+        hint="Partners in één unit delen één stem — geen dubbele stemmen. Bij Ok en bij Geen mening kun je optioneel een opmerking meegeven. Bij Nee is een tegenvoorstel verplicht. Bij het indienen kun je een bijlage meesturen; die kunnen alle investeerders openen. Halverwege krijgen units die nog niet stemden een herinnering. Deadlines staan in Amsterdamse tijd."
       />
       <p className="mb-6 rounded-xl border bg-card/90 px-4 py-3 text-sm leading-relaxed">
         Elke investeerder-unit heeft één stem. Heeft iemand uit jullie unit al

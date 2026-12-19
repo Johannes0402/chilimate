@@ -189,6 +189,17 @@ export type Proposal = {
   vote_count?: number;
   my_choice?: ProposalVoteChoice | null;
   child_count?: number;
+  attachment_count?: number;
+};
+
+export type ProposalAttachment = {
+  id: string;
+  proposal_id: string;
+  filename: string;
+  mime_type: string;
+  size_bytes: number;
+  uploaded_by: string | null;
+  created_at: string;
 };
 
 export type ProposalVote = {

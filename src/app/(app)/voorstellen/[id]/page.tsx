@@ -21,6 +21,7 @@ import {
   getProposal,
   listActiveInvestorUnits,
   listChildProposals,
+  listProposalAttachments,
   listProposalVoteComments,
   listProposalVotes,
   tallyProposalVotes,
@@ -56,13 +57,15 @@ export default async function ProposalDetailPage({
 
   const isAdmin = user?.role === "admin";
   const membership = user ? await getInvestorMembership(user.id) : null;
-  const [votes, comments, activeUnits, children, units] = await Promise.all([
-    listProposalVotes(id),
-    listProposalVoteComments(id),
-    countActiveInvestorUnits(),
-    listChildProposals(id),
-    listActiveInvestorUnits(),
-  ]);
+  const [votes, comments, attachments, activeUnits, children, units] =
+    await Promise.all([
+      listProposalVotes(id),
+      listProposalVoteComments(id),
+      listProposalAttachments(id),
+      countActiveInvestorUnits(),
+      listChildProposals(id),
+      listActiveInvestorUnits(),
+    ]);
   const myVote = membership
     ? (votes.find((v) => v.investor_id === membership.investor_id) ?? null)
     : null;
@@ -146,6 +149,49 @@ export default async function ProposalDetailPage({
       <article className="mt-6 whitespace-pre-wrap rounded-2xl border bg-card/90 p-5 text-sm leading-relaxed shadow-sm">
         {proposal.body}
       </article>
+
+      {attachments.length > 0 ? (
+        <section className="mt-6 rounded-2xl border bg-card/90 p-5 shadow-sm">
+          <h2 className="font-heading text-xl font-semibold">Bijlage</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Deze bijlage is zichtbaar voor alle investeerders.
+          </p>
+          <ul className="mt-3 space-y-4">
+            {attachments.map((attachment) => {
+              const href = `/api/proposals/${proposal.id}/attachments/${attachment.id}`;
+              const isImage = attachment.mime_type.startsWith("image/");
+              return (
+                <li key={attachment.id}>
+                  {isImage ? (
+                    <a href={href} target="_blank" rel="noreferrer">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={href}
+                        alt={attachment.filename}
+                        className="max-h-96 w-full rounded-xl border object-contain bg-background"
+                      />
+                    </a>
+                  ) : null}
+                  <p className="mt-2 text-sm">
+                    <a
+                      href={href}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="font-medium text-[var(--canopy)] underline-offset-2 hover:underline"
+                    >
+                      {attachment.filename}
+                    </a>
+                    <span className="text-muted-foreground">
+                      {" "}
+                      · {Math.max(1, Math.round(attachment.size_bytes / 1024))} KB
+                    </span>
+                  </p>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
 
       {isOpen ? (
         <section className="mt-6 rounded-2xl border bg-card/90 p-5 shadow-sm">
