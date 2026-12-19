@@ -68,7 +68,9 @@ function ProposalCard({
         )}
         {proposal.my_choice ? (
           <span className="text-xs text-muted-foreground">
-            Jullie unit heeft gestemd
+            {proposal.status === "open"
+              ? "Jullie unit heeft gestemd · je kunt nog een opmerking toevoegen"
+              : "Jullie unit heeft gestemd"}
           </span>
         ) : proposal.status === "open" ? (
           hasVoteRight ? (
@@ -110,7 +112,9 @@ function ProposalCard({
       <Button variant="link" className="mt-2 h-auto px-0">
         {proposal.status === "open"
           ? hasVoteRight
-            ? "Bekijk en stem →"
+            ? proposal.my_choice
+              ? "Bekijk stem en voeg een opmerking toe →"
+              : "Bekijk en stem →"
             : "Bekijk voorstel →"
           : "Bekijk uitslag →"}
       </Button>
@@ -149,6 +153,11 @@ export default async function ProposalsPage() {
         description="Dien een verbeter- of investeringsvoorstel in. Stemmen gaat per investeerder-unit (zoals Ferry/Yashodra = één stem). Niet stemmen telt stilzwijgend als akkoord. Geen mening telt ook als akkoord."
         hint="Partners in één unit delen één stem — geen dubbele stemmen. Bij Ok en bij Geen mening kun je optioneel een opmerking meegeven. Bij Nee is een tegenvoorstel verplicht. Halverwege krijgen units die nog niet stemden een herinnering. Deadlines staan in Amsterdamse tijd."
       />
+      <p className="mb-6 rounded-xl border bg-card/90 px-4 py-3 text-sm leading-relaxed">
+        Elke investeerder-unit heeft één stem. Heeft iemand uit jullie unit al
+        gestemd, dan zien de andere unitleden die stem. Zij kunnen daarna nog
+        een eigen opmerking toevoegen. Die opmerking verandert de stem niet.
+      </p>
 
       <p className="mb-6 text-sm">
         <a href="#nieuw-voorstel" className="underline underline-offset-2">

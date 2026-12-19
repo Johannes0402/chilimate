@@ -85,7 +85,8 @@ export default async function DashboardPage() {
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">
                 Niet stemmen telt stilzwijgend als akkoord. Deadlines staan in
-                Amsterdamse tijd.
+                Amsterdamse tijd. Heeft jullie unit al gestemd, dan kun je nog
+                een opmerking toevoegen zonder de stem te wijzigen.
               </p>
             </div>
             <Button asChild variant="outline">
@@ -108,7 +109,7 @@ export default async function DashboardPage() {
                     <p className="mt-1 text-sm">
                       {hasVoteRight
                         ? unitVoted
-                          ? "Jullie unit heeft gestemd"
+                          ? "Jullie unit heeft gestemd · nog een opmerking mogelijk"
                           : "Jullie unit moet nog stemmen"
                         : "Je hebt geen stemrecht"}
                     </p>

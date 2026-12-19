@@ -155,6 +155,11 @@ export default async function ProposalDetailPage({
             in één unit (bijv. Ferry/Yashodra) delen die stem — als de een
             gestemd heeft, is dat de stem van jullie unit.
           </Hint>
+          <p className="mt-3 rounded-xl border bg-background/70 px-3 py-3 text-sm leading-relaxed">
+            De unit houdt één stem. Als die stem er al is, zien de andere
+            unitleden wat er gestemd is en door wie. Zij kunnen daarna nog een
+            extra opmerking toevoegen. Dat is geen tweede stem.
+          </p>
           {membership ? (
             <p className="mt-2 text-sm text-muted-foreground">
               Jouw unit: <strong>{membership.investor_name}</strong>
@@ -380,9 +385,9 @@ export default async function ProposalDetailPage({
         />
       ) : (
         <p className="mt-6 text-sm text-muted-foreground">
-          Tijdens de open stemronde zie je alleen of jouw unit al gestemd
-          heeft. Wie wat stemde, wordt zichtbaar na afronden — admins zien
-          het al tijdens de ronde.
+          Tijdens de open stemronde zie je of jouw unit al gestemd heeft, en
+          kun je als unitlid nog een opmerking toevoegen. Wie wat stemde,
+          wordt zichtbaar na afronden — admins zien het al tijdens de ronde.
         </p>
       )}
 
