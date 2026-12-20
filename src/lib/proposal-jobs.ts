@@ -47,7 +47,8 @@ async function closeProposal(proposal: Proposal) {
          outcome_source = 'auto',
          outcome_set_by = null,
          outcome_set_at = now()
-     where id = $1 and status = 'open'`,
+     where id = $1 and status = 'open'
+       and meeting_status is distinct from 'collecting'`,
     [proposal.id, outcome],
   );
   return outcome;
@@ -120,6 +121,9 @@ export async function processProposalJobs(now = new Date()): Promise<JobStats> {
   }
 
   for (const proposal of open) {
+    if (proposal.meeting_status === "collecting") {
+      continue;
+    }
     const endsAt = new Date(proposal.ends_at);
     if (Number.isFinite(endsAt.getTime()) && endsAt.getTime() <= now.getTime()) {
       try {

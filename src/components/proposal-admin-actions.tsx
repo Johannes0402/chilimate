@@ -125,7 +125,12 @@ export function ProposalAdminActions({
         of een nieuwe ronde starten op basis van een tegenvoorstel.
       </Hint>
 
-      {proposal.status === "open" ? (
+      {proposal.status === "open" && proposal.meeting_status === "collecting" ? (
+        <p className="mt-4 rounded-xl border bg-background/70 px-3 py-3 text-sm text-muted-foreground">
+          De stemming is gepauzeerd voor groepsoverleg. Afronden kan pas weer
+          in de volgende Ja/Nee-ronde.
+        </p>
+      ) : proposal.status === "open" ? (
         <div className="mt-4 rounded-xl border bg-background/70 px-3 py-3 text-sm">
           {allVotesIn ? (
             <>
@@ -152,23 +157,25 @@ export function ProposalAdminActions({
         </div>
       ) : null}
 
-      <div className="mt-4 flex flex-wrap gap-2">
-        <Button
-          type="button"
-          disabled={busy !== null}
-          onClick={() => setOutcome("aangenomen")}
-        >
-          {busy === "aangenomen" ? "Bezig…" : "Verklaar aangenomen"}
-        </Button>
-        <Button
-          type="button"
-          variant="secondary"
-          disabled={busy !== null}
-          onClick={() => setOutcome("afgewezen")}
-        >
-          {busy === "afgewezen" ? "Bezig…" : "Verklaar afgewezen"}
-        </Button>
-      </div>
+      {proposal.meeting_status === "collecting" ? null : (
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Button
+            type="button"
+            disabled={busy !== null}
+            onClick={() => setOutcome("aangenomen")}
+          >
+            {busy === "aangenomen" ? "Bezig…" : "Verklaar aangenomen"}
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={busy !== null}
+            onClick={() => setOutcome("afgewezen")}
+          >
+            {busy === "afgewezen" ? "Bezig…" : "Verklaar afgewezen"}
+          </Button>
+        </div>
+      )}
 
       {neeVotes.length > 0 ? (
         <div className="mt-6 space-y-3">

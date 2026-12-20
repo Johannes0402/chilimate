@@ -9,6 +9,7 @@ import type {
 function choiceLabel(choice: ProposalVoteChoice | "stilzwijgend" | "open") {
   if (choice === "ok") return "Ok / akkoord";
   if (choice === "geen_mening") return "Geen mening (telt als akkoord)";
+  if (choice === "groepsoverleg") return "Groepsoverleg benodigd Zoom Call";
   if (choice === "nee") return "Nee / tegen";
   if (choice === "stilzwijgend") return "Stilzwijgend akkoord";
   return "Nog niet gestemd";
@@ -74,7 +75,7 @@ export function ProposalVoteBoard({
                     : "Geen actieve stem vóór de deadline — telt als akkoord."}
                 </p>
               )}
-              {(vote?.choice === "ok" || vote?.choice === "geen_mening") &&
+              {vote?.choice === "ok" &&
               vote.comment?.trim() ? (
                 <p className="mt-2 whitespace-pre-wrap text-muted-foreground">
                   Opmerking: {vote.comment}

@@ -476,7 +476,7 @@ function buildProposalLiveEmail(input: {
       <p><strong>${escapeHtml(title)}</strong></p>
       <p>Stemtermijn tot ${escapeHtml(endsLabel)}.</p>
       <p><a href="${escapeHtml(link)}">Open het voorstel in het portaal</a></p>
-      <p style="color:#666;font-size:13px">Eén stem per investeerder-unit. Wie niet stemt, telt stilzwijgend als akkoord.</p>
+      <p style="color:#666;font-size:13px">Eén stem per investeerder-unit. Wie niet stemt, telt stilzwijgend als akkoord. Groepsoverleg is geen Ja en geen Nee: de stemming pauzeert tot er een Zoom-datum is gekozen.</p>
     </div>
   `;
   const text = [
@@ -487,7 +487,7 @@ function buildProposalLiveEmail(input: {
     "",
     link,
     "",
-    "Eén stem per investeerder-unit. Wie niet stemt, telt stilzwijgend als akkoord.",
+    "Eén stem per investeerder-unit. Wie niet stemt, telt stilzwijgend als akkoord. Groepsoverleg is geen Ja en geen Nee: de stemming pauzeert tot er een Zoom-datum is gekozen.",
   ].join("\n");
   return { subject, html, text, bodyForLog: text };
 }
@@ -507,7 +507,7 @@ function buildProposalReminderEmail(input: {
       <p><strong>${escapeHtml(title)}</strong></p>
       <p>Stemtermijn tot ${escapeHtml(endsLabel)}.</p>
       <p><a href="${escapeHtml(link)}">Stem nu in het portaal</a></p>
-      <p style="color:#666;font-size:13px">Eén stem per investeerder-unit. Wie niet stemt, telt stilzwijgend als akkoord.</p>
+      <p style="color:#666;font-size:13px">Eén stem per investeerder-unit. Wie niet stemt, telt stilzwijgend als akkoord. Deze herinnering geldt alleen tijdens een lopende Ja/Nee-ronde.</p>
     </div>
   `;
   const text = [
@@ -518,7 +518,7 @@ function buildProposalReminderEmail(input: {
     "",
     link,
     "",
-    "Eén stem per investeerder-unit. Wie niet stemt, telt stilzwijgend als akkoord.",
+    "Eén stem per investeerder-unit. Wie niet stemt, telt stilzwijgend als akkoord. Deze herinnering geldt alleen tijdens een lopende Ja/Nee-ronde.",
   ].join("\n");
   return { subject, html, text, bodyForLog: text };
 }

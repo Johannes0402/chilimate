@@ -46,6 +46,12 @@ export async function POST(
     if (!proposal) {
       return NextResponse.json({ error: "Voorstel niet gevonden." }, { status: 404 });
     }
+    if (proposal.status === "open" && proposal.meeting_status === "collecting") {
+      return NextResponse.json(
+        { error: "De stemming is gepauzeerd voor groepsoverleg." },
+        { status: 409 },
+      );
+    }
 
     // Close if still open (deadline passed or admin closes early with declaration).
     await sql(

@@ -16,10 +16,13 @@ import type {
   InvestorMember,
   Proposal,
   ProposalAttachment,
+  ProposalMeetingResponse,
+  ProposalMeetingSlot,
   ProposalTally,
   ProposalVote,
   ProposalVoteChoice,
   ProposalVoteComment,
+  ProposalVoteHistory,
 } from "./types";
 
 export async function readyDb() {
@@ -446,13 +449,18 @@ export async function listProposals(viewerId?: string | null) {
             (select count(*)::int from proposal_votes v where v.proposal_id = p.id) as vote_count,
             (select count(*)::int from proposals c where c.parent_proposal_id = p.id) as child_count,
             (select count(*)::int from proposal_attachments a where a.proposal_id = p.id) as attachment_count,
-            my.choice as my_choice
+            my.choice as my_choice,
+            (mr.investor_id is not null) as my_meeting_answered
      from proposals p
      left join users u on u.id = p.author_id
      left join proposals parent on parent.id = p.parent_proposal_id
      left join investor_members im on im.user_id = $1
      left join proposal_votes my
        on my.proposal_id = p.id and my.investor_id = im.investor_id
+     left join proposal_meeting_responses mr
+       on mr.proposal_id = p.id
+      and mr.vote_round = p.vote_round
+      and mr.investor_id = im.investor_id
      order by
        case when p.status = 'open' then 0 else 1 end,
        p.ends_at desc,
@@ -471,7 +479,8 @@ export async function getProposal(id: string, viewerId?: string | null) {
             (select count(*)::int from proposal_votes v where v.proposal_id = p.id) as vote_count,
             (select count(*)::int from proposals c where c.parent_proposal_id = p.id) as child_count,
             (select count(*)::int from proposal_attachments a where a.proposal_id = p.id) as attachment_count,
-            my.choice as my_choice
+            my.choice as my_choice,
+            (mr.investor_id is not null) as my_meeting_answered
      from proposals p
      left join users u on u.id = p.author_id
      left join users ou on ou.id = p.outcome_set_by
@@ -479,6 +488,10 @@ export async function getProposal(id: string, viewerId?: string | null) {
      left join investor_members im on im.user_id = $2
      left join proposal_votes my
        on my.proposal_id = p.id and my.investor_id = im.investor_id
+     left join proposal_meeting_responses mr
+       on mr.proposal_id = p.id
+      and mr.vote_round = p.vote_round
+      and mr.investor_id = im.investor_id
      where p.id = $1
      limit 1`,
     [id, viewerId ?? null],
@@ -570,8 +583,22 @@ export async function hasPendingUnitVote(userId: string) {
        left join proposal_votes v
          on v.proposal_id = p.id and v.investor_id = m.investor_id
        where p.status = 'open'
-         and p.ends_at > now()
-         and v.id is null
+         and (
+           (
+             p.meeting_status is distinct from 'collecting'
+             and p.ends_at > now()
+             and v.id is null
+           )
+           or (
+             p.meeting_status = 'collecting'
+             and not exists (
+               select 1 from proposal_meeting_responses r
+               where r.proposal_id = p.id
+                 and r.vote_round = p.vote_round
+                 and r.investor_id = m.investor_id
+             )
+           )
+         )
      ) as pending`,
     [userId],
   );
@@ -585,17 +612,20 @@ export function tallyProposalVotes(
   let ok = 0;
   let nee = 0;
   let geen_mening = 0;
+  let groepsoverleg = 0;
   for (const vote of votes) {
     if (vote.choice === "ok") ok += 1;
     else if (vote.choice === "nee") nee += 1;
     else if (vote.choice === "geen_mening") geen_mening += 1;
+    else if (vote.choice === "groepsoverleg") groepsoverleg += 1;
   }
-  const voted = ok + nee + geen_mening;
+  const voted = ok + nee + geen_mening + groepsoverleg;
   const stilzwijgend = Math.max(0, activeUnits - voted);
   return {
     ok,
     nee,
     geen_mening,
+    groepsoverleg,
     stilzwijgend,
     active_units: activeUnits,
     voted,
@@ -612,5 +642,90 @@ export function proposalOutcomeFromTally(
 export function isValidProposalChoice(
   value: unknown,
 ): value is ProposalVoteChoice {
-  return value === "ok" || value === "nee" || value === "geen_mening";
+  return value === "ok" || value === "nee" || value === "groepsoverleg";
+}
+
+export function proposalMeetingOpen(proposal: Pick<Proposal, "status" | "meeting_status">) {
+  return proposal.status === "open" && proposal.meeting_status === "collecting";
+}
+
+export function proposalBallotOpen(
+  proposal: Pick<Proposal, "status" | "meeting_status" | "ends_at">,
+  now = Date.now(),
+) {
+  return (
+    proposal.status === "open" &&
+    proposal.meeting_status !== "collecting" &&
+    new Date(proposal.ends_at).getTime() > now
+  );
+}
+
+export async function getProposalMeetingSlot(slotId: string) {
+  await readyDb();
+  const rows = await sql<ProposalMeetingSlot>(
+    `select id, proposal_id, vote_round, starts_at, sort_order
+     from proposal_meeting_slots
+     where id = $1
+     limit 1`,
+    [slotId],
+  );
+  return rows[0] ?? null;
+}
+
+export async function listProposalMeetingSlots(proposalId: string, voteRound: number) {
+  await readyDb();
+  return sql<ProposalMeetingSlot>(
+    `select id, proposal_id, vote_round, starts_at, sort_order
+     from proposal_meeting_slots
+     where proposal_id = $1 and vote_round = $2
+     order by sort_order`,
+    [proposalId, voteRound],
+  );
+}
+
+export async function listProposalMeetingResponses(
+  proposalId: string,
+  voteRound: number,
+) {
+  await readyDb();
+  const rows = await sql<ProposalMeetingResponse & { slot_ids: string[] | string }>(
+    `select r.investor_id, i.display_name as investor_name, r.user_id,
+            r.none_available, r.updated_at,
+            coalesce(
+              array_agg(a.slot_id) filter (where a.slot_id is not null),
+              '{}'
+            ) as slot_ids
+     from proposal_meeting_responses r
+     join investors i on i.id = r.investor_id
+     left join proposal_meeting_availability a
+       on a.proposal_id = r.proposal_id
+      and a.vote_round = r.vote_round
+      and a.investor_id = r.investor_id
+     where r.proposal_id = $1 and r.vote_round = $2
+     group by r.investor_id, i.display_name, r.user_id, r.none_available, r.updated_at
+     order by i.display_name`,
+    [proposalId, voteRound],
+  );
+  return rows.map((row) => ({
+    ...row,
+    slot_ids: Array.isArray(row.slot_ids)
+      ? row.slot_ids
+      : String(row.slot_ids ?? "")
+          .replace(/^{|}$/g, "")
+          .split(",")
+          .filter(Boolean),
+  }));
+}
+
+export async function listProposalVoteHistory(proposalId: string) {
+  await readyDb();
+  return sql<ProposalVoteHistory>(
+    `select h.*, u.name as voter_name, i.display_name as investor_name
+     from proposal_vote_history h
+     left join users u on u.id = h.user_id
+     left join investors i on i.id = h.investor_id
+     where h.proposal_id = $1
+     order by h.vote_round asc, h.updated_at asc`,
+    [proposalId],
+  );
 }

@@ -20,7 +20,8 @@ import type { Proposal } from "@/lib/types";
 
 function choiceShort(choice: ProposalVoteSummary["choice"]) {
   if (choice === "ok") return "Ok";
-  if (choice === "geen_mening") return "Geen mening (telt als akkoord)";
+  if (choice === "geen_mening") return "Geen mening (oude stem, telt als akkoord)";
+  if (choice === "groepsoverleg") return "Groepsoverleg";
   return "Nee";
 }
 
@@ -50,14 +51,18 @@ function ProposalCard({
   nowIso: string;
   canDelete: boolean;
 }) {
+  const meetingOpen =
+    proposal.status === "open" && proposal.meeting_status === "collecting";
   const allVotesIn =
     proposal.status === "open" &&
+    !meetingOpen &&
     activeUnits > 0 &&
     (proposal.vote_count ?? 0) >= activeUnits;
   const outcome = outcomeLabel(proposal);
   const unitVoted = Boolean(proposal.my_choice);
+  const meetingAnswered = Boolean(proposal.my_meeting_answered);
   const openTone =
-    proposal.status === "open" && !unitVoted
+    proposal.status === "open" && !meetingOpen && !unitVoted
       ? proposalTimeLeft(proposal.starts_at, proposal.ends_at, Date.parse(nowIso))
           .tone
       : null;
@@ -78,10 +83,16 @@ function ProposalCard({
           >
             {outcome}
           </Badge>
+        ) : meetingOpen ? (
+          <Badge variant="secondary">Groepsoverleg</Badge>
         ) : (
           <Badge variant="secondary">Open</Badge>
         )}
-        {proposal.status === "open" && !unitVoted ? (
+        {meetingOpen && hasVoteRight && !meetingAnswered ? (
+          <span className="rounded-full bg-[#fff1e0] px-2 py-0.5 text-xs font-medium text-[#6b3408]">
+            Beschikbaarheid nodig
+          </span>
+        ) : proposal.status === "open" && !meetingOpen && !unitVoted ? (
           hasVoteRight ? (
             <span className="rounded-full bg-[#fff1e0] px-2 py-0.5 text-xs font-medium text-[#6b3408]">
               Nog niet gestemd
@@ -96,7 +107,18 @@ function ProposalCard({
         ) : null}
       </div>
       <h2 className="font-heading mt-2 text-lg font-semibold">{proposal.title}</h2>
-      {proposal.status === "open" && unitVoted ? (
+      {meetingOpen ? (
+        <div className="mt-3 rounded-xl border border-[#b86a1a]/35 bg-[#fff4e8] px-3 py-2.5">
+          <p className="text-sm font-semibold text-[#6b3408]">
+            Gepauzeerd voor groepsoverleg
+          </p>
+          <p className="mt-0.5 text-xs text-[#6b3408]">
+            {meetingAnswered
+              ? "Jullie beschikbaarheid is doorgegeven. De Ja/Nee-stemming start opnieuw na de Zoom-datum."
+              : "Geef aan op welke van de 3 Zoom-data jullie unit kan."}
+          </p>
+        </div>
+      ) : proposal.status === "open" && unitVoted ? (
         <div className="mt-3 rounded-xl border border-[#1f5c45]/35 bg-[#e7f4ec] px-3 py-2.5">
           <p className="text-sm font-semibold text-[#143d2e]">
             Je stem is verwerkt, dank je.
@@ -117,7 +139,9 @@ function ProposalCard({
       </p>
       <p className="mt-3 text-xs text-muted-foreground">
         {proposal.author_name ? `Door ${proposal.author_name} · ` : ""}
-        Stemtermijn tot {formatAmsterdamDeadline(proposal.ends_at)}
+        {meetingOpen
+          ? "Ja/Nee-stemming gepauzeerd"
+          : `Stemtermijn tot ${formatAmsterdamDeadline(proposal.ends_at)}`}
         {typeof proposal.vote_count === "number"
           ? ` · ${proposal.vote_count} stem${proposal.vote_count === 1 ? "" : "men"}`
           : ""}
@@ -140,13 +164,19 @@ function ProposalCard({
         </ul>
       ) : null}
       <Button variant="link" className="mt-2 h-auto px-0">
-        {proposal.status === "open"
+        {meetingOpen
           ? hasVoteRight
-            ? proposal.my_choice
-              ? "Bekijk stem en voeg een opmerking toe →"
-              : "Bekijk en stem →"
-            : "Bekijk voorstel →"
-          : "Bekijk uitslag →"}
+            ? meetingAnswered
+              ? "Bekijk groepsoverleg →"
+              : "Geef beschikbaarheid door →"
+            : "Bekijk groepsoverleg →"
+          : proposal.status === "open"
+            ? hasVoteRight
+              ? proposal.my_choice
+                ? "Bekijk stem en voeg een opmerking toe →"
+                : "Bekijk en stem →"
+              : "Bekijk voorstel →"
+            : "Bekijk uitslag →"}
       </Button>
     </Link>
       {canDelete ? (
@@ -191,8 +221,8 @@ export default async function ProposalsPage() {
     <div>
       <PageIntro
         title="Voorstellen"
-        description="Dien een verbeter- of investeringsvoorstel in. Stemmen gaat per investeerder-unit (zoals Ferry/Yashodra = één stem). Niet stemmen telt stilzwijgend als akkoord. Geen mening telt ook als akkoord."
-        hint="Partners in één unit delen één stem — geen dubbele stemmen. Bij Ok en bij Geen mening kun je optioneel een opmerking meegeven. Bij Nee is een tegenvoorstel verplicht. Bij het indienen kun je een bijlage meesturen; die kunnen alle investeerders openen. Halverwege krijgen units die nog niet stemden een herinnering. Deadlines staan in Amsterdamse tijd."
+        description="Dien een verbeter- of investeringsvoorstel in. Stemmen gaat per investeerder-unit (zoals Ferry/Yashodra = één stem). Niet stemmen telt stilzwijgend als akkoord. Groepsoverleg is geen Ja en geen Nee."
+        hint="Partners in één unit delen één stem — geen dubbele stemmen. Bij Ok kun je optioneel een opmerking meegeven. Bij Nee is een tegenvoorstel verplicht. Bij groepsoverleg vult de aanvrager 3 Zoom-momenten in; daarna geven de units hun beschikbaarheid door en begint de stemming opnieuw. Bij het indienen kun je een bijlage meesturen; die kunnen alle investeerders openen. Halverwege krijgen units die nog niet stemden een herinnering. Deadlines staan in Amsterdamse tijd."
       />
       <p className="mb-6 rounded-xl border bg-card/90 px-4 py-3 text-sm leading-relaxed">
         Elke investeerder-unit heeft één stem. Heeft iemand uit jullie unit al

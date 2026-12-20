@@ -64,7 +64,10 @@ export async function POST(
         { status: 409 },
       );
     }
-    if (new Date(proposal.ends_at).getTime() <= Date.now()) {
+    if (
+      proposal.meeting_status !== "collecting" &&
+      new Date(proposal.ends_at).getTime() <= Date.now()
+    ) {
       await processJobsSafe();
       return NextResponse.json(
         { error: "De stemtermijn is verlopen." },

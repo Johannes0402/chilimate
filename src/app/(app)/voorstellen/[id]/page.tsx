@@ -6,6 +6,7 @@ import { ProposalCommentForm } from "@/components/proposal-comment-form";
 import { ProposalDeleteButton } from "@/components/proposal-delete-button";
 import { ProposalCommentList } from "@/components/proposal-comment-list";
 import { ProposalKompasChoice } from "@/components/proposal-kompas-choice";
+import { ProposalMeetingPanel } from "@/components/proposal-meeting-panel";
 import { ProposalVoteBoard } from "@/components/proposal-vote-board";
 import { ProposalVoteForm } from "@/components/proposal-vote-form";
 import { Badge } from "@/components/ui/badge";
@@ -20,11 +21,17 @@ import {
   countActiveInvestorUnits,
   getInvestorMembership,
   getProposal,
+  getProposalMeetingSlot,
   listActiveInvestorUnits,
   listChildProposals,
   listProposalAttachments,
+  listProposalMeetingResponses,
+  listProposalMeetingSlots,
   listProposalVoteComments,
+  listProposalVoteHistory,
   listProposalVotes,
+  proposalBallotOpen,
+  proposalMeetingOpen,
   tallyProposalVotes,
 } from "@/lib/queries";
 
@@ -35,6 +42,7 @@ function categoryLabel(category: string) {
 function choiceLabel(choice: string) {
   if (choice === "ok") return "Ok / akkoord";
   if (choice === "geen_mening") return "Geen mening (telt als akkoord)";
+  if (choice === "groepsoverleg") return "Groepsoverleg benodigd Zoom Call";
   if (choice === "nee") return "Nee / tegen";
   return choice;
 }
@@ -58,7 +66,7 @@ export default async function ProposalDetailPage({
 
   const isAdmin = user?.role === "admin";
   const membership = user ? await getInvestorMembership(user.id) : null;
-  const [votes, comments, attachments, activeUnits, children, units] =
+  const [votes, comments, attachments, activeUnits, children, units, history] =
     await Promise.all([
       listProposalVotes(id),
       listProposalVoteComments(id),
@@ -66,17 +74,30 @@ export default async function ProposalDetailPage({
       countActiveInvestorUnits(),
       listChildProposals(id),
       listActiveInvestorUnits(),
+      listProposalVoteHistory(id),
     ]);
+  const meetingOpen = proposalMeetingOpen(proposal);
+  const [meetingSlots, meetingResponses] = meetingOpen
+    ? await Promise.all([
+        listProposalMeetingSlots(id, proposal.vote_round),
+        listProposalMeetingResponses(id, proposal.vote_round),
+      ])
+    : [[], []];
+  const myMeeting = membership
+    ? meetingResponses.find((row) => row.investor_id === membership.investor_id)
+    : undefined;
+  const chosenSlot = proposal.meeting_chosen_slot_id
+    ? await getProposalMeetingSlot(proposal.meeting_chosen_slot_id)
+    : null;
   const myVote = membership
     ? (votes.find((v) => v.investor_id === membership.investor_id) ?? null)
     : null;
   const myComments = membership
     ? comments.filter((comment) => comment.investor_id === membership.investor_id)
     : [];
-  const isOpen =
-    proposal.status === "open" &&
-    new Date(proposal.ends_at).getTime() > Date.now();
-  const showVoteBoard = isAdmin || !isOpen;
+  const isOpen = proposalBallotOpen(proposal) || meetingOpen;
+  const ballotOpen = proposalBallotOpen(proposal);
+  const showVoteBoard = isAdmin || proposal.status === "closed";
   const showTally = !isOpen;
   const tally = showTally
     ? tallyProposalVotes(votes, activeUnits)
@@ -87,7 +108,7 @@ export default async function ProposalDetailPage({
   const neeVotes = votes.filter((v) => v.choice === "nee");
   const supportComments = votes.filter(
     (v) =>
-      (v.choice === "ok" || v.choice === "geen_mening") &&
+      v.choice === "ok" &&
       (v.comment ?? "").trim().length > 0,
   );
 
@@ -111,6 +132,8 @@ export default async function ProposalDetailPage({
                 ? "Afgewezen"
                 : "Gesloten"}
           </Badge>
+        ) : meetingOpen ? (
+          <Badge variant="secondary">Gepauzeerd voor groepsoverleg</Badge>
         ) : (
           <Badge variant="secondary">Open voor stemming</Badge>
         )}
@@ -124,9 +147,17 @@ export default async function ProposalDetailPage({
       </h1>
       <p className="mt-2 text-sm text-muted-foreground">
         {proposal.author_name ? `Ingediend door ${proposal.author_name} · ` : ""}
-        Stemtermijn tot {formatAmsterdamDeadline(proposal.ends_at)} (
-        {proposal.voting_days} dagen)
+        {meetingOpen
+          ? "De Ja/Nee-stemming is gepauzeerd voor groepsoverleg. Deze ronde sluit niet op de oude deadline."
+          : `Stemtermijn tot ${formatAmsterdamDeadline(proposal.ends_at)} (${proposal.voting_days} dagen)`}
       </p>
+      {chosenSlot && !meetingOpen ? (
+        <p className="mt-1 text-sm">
+          Gekozen Zoom-moment:{" "}
+          <strong>{formatAmsterdamDateTime(chosenSlot.starts_at)}</strong>{" "}
+          (Amsterdamse tijd)
+        </p>
+      ) : null}
       {proposal.parent_proposal_id ? (
         <p className="mt-2 text-sm">
           Vervolg op:{" "}
@@ -194,7 +225,25 @@ export default async function ProposalDetailPage({
         </section>
       ) : null}
 
-      {isOpen ? (
+      {meetingOpen ? (
+        <ProposalMeetingPanel
+          proposalId={proposal.id}
+          slots={meetingSlots}
+          responses={meetingResponses}
+          mySlotIds={myMeeting?.slot_ids ?? []}
+          myNoneAvailable={Boolean(myMeeting?.none_available)}
+          canAnswer={Boolean(membership)}
+          canSchedule={
+            isAdmin ||
+            Boolean(
+              membership &&
+                membership.investor_id === proposal.meeting_requested_by,
+            )
+          }
+        />
+      ) : null}
+
+      {ballotOpen ? (
         <section className="mt-6 rounded-2xl border bg-card/90 p-5 shadow-sm">
           <h2 className="font-heading text-xl font-semibold">Stemmen</h2>
           <Hint>
@@ -223,7 +272,7 @@ export default async function ProposalDetailPage({
               kan pas nadat een admin je koppelt onder Beheer.
             </p>
           )}
-          {isOpen && allVotesIn ? (
+          {ballotOpen && allVotesIn ? (
             <p className="mt-2 text-sm">
               Alle units hebben gestemd. Een admin kan de ronde nu afronden,
               zonder te wachten tot de einddatum.
@@ -237,8 +286,7 @@ export default async function ProposalDetailPage({
                 : ""}
             </p>
           ) : null}
-          {(myVote?.choice === "ok" || myVote?.choice === "geen_mening") &&
-          myVote.comment?.trim() ? (
+          {myVote?.choice === "ok" && myVote.comment?.trim() ? (
             <p className="mt-1 text-sm text-muted-foreground">
               Opmerking van jullie unit: {myVote.comment}
             </p>
@@ -280,24 +328,62 @@ export default async function ProposalDetailPage({
             ) : null}
           </div>
         </section>
+      ) : meetingOpen ? (
+        <section className="mt-6 rounded-2xl border bg-card/90 p-5 shadow-sm">
+          <h2 className="font-heading text-xl font-semibold">Tijdens het groepsoverleg</h2>
+          <p className="mt-2 text-sm leading-relaxed">
+            Stilte telt nu niet als akkoord. Geef eerst aan op welke Zoom-data
+            jullie unit kan. Daarna begint een nieuwe Ja/Nee-ronde.
+          </p>
+          {myVote ? (
+            <p className="mt-2 text-sm text-muted-foreground">
+              Vorige unitstem in deze ronde:{" "}
+              <strong>{choiceLabel(myVote.choice)}</strong>. Die blijft
+              zichtbaar in de geschiedenis zodra de nieuwe ronde start.
+            </p>
+          ) : null}
+          {myVote && membership ? (
+            <div className="mt-4">
+              <h3 className="font-heading text-lg font-semibold">
+                Extra opmerkingen van jullie unit
+              </h3>
+              {myComments.length > 0 ? (
+                <ProposalCommentList comments={myComments} />
+              ) : (
+                <p className="mt-2 text-sm text-muted-foreground">
+                  Nog geen extra opmerkingen.
+                </p>
+              )}
+              <ProposalCommentForm proposalId={proposal.id} />
+            </div>
+          ) : null}
+        </section>
       ) : (
         <section className="mt-6 rounded-2xl border bg-card/90 p-5 shadow-sm">
           <h2 className="font-heading text-xl font-semibold">Uitslag</h2>
           <Hint>
-            Telling per investeerder-unit (niet per login). Ok, Geen mening en
-            stilzwijgend akkoord tellen samen als steun. Geen mening telt als
-            akkoord. Een admin kan de ronde formeel aangenomen of afgewezen
-            verklaren zonder stemmen te wijzigen.
+            Telling per investeerder-unit (niet per login). Ok en stilzwijgend
+            akkoord tellen samen als steun. Een oude stem Geen mening telt nog
+            als akkoord. Groepsoverleg telt niet als Ja en niet als Nee. Een
+            admin kan de ronde formeel aangenomen of afgewezen verklaren zonder
+            stemmen te wijzigen.
           </Hint>
           {tally ? (
             <ul className="mt-4 grid gap-2 text-sm sm:grid-cols-2">
               <li className="rounded-xl border px-3 py-2">
                 Ok / akkoord: <strong>{tally.ok}</strong>
               </li>
-              <li className="rounded-xl border px-3 py-2">
-                Geen mening (telt als akkoord):{" "}
-                <strong>{tally.geen_mening}</strong>
-              </li>
+              {tally.geen_mening > 0 ? (
+                <li className="rounded-xl border px-3 py-2">
+                  Geen mening (oude stem, telt als akkoord):{" "}
+                  <strong>{tally.geen_mening}</strong>
+                </li>
+              ) : null}
+              {tally.groepsoverleg > 0 ? (
+                <li className="rounded-xl border px-3 py-2">
+                  Groepsoverleg: <strong>{tally.groepsoverleg}</strong>
+                </li>
+              ) : null}
               <li className="rounded-xl border px-3 py-2">
                 Stilzwijgend akkoord: <strong>{tally.stilzwijgend}</strong>
               </li>
@@ -305,7 +391,7 @@ export default async function ProposalDetailPage({
                 Nee / tegen: <strong>{tally.nee}</strong>
               </li>
               <li className="rounded-xl border px-3 py-2 sm:col-span-2">
-                Steun totaal (Ok + geen mening + stilzwijgend):{" "}
+                Steun totaal (Ok + oude geen mening + stilzwijgend):{" "}
                 <strong>{tally.akkoord_total}</strong> van{" "}
                 {tally.active_units} investeerder-units
               </li>
@@ -340,7 +426,7 @@ export default async function ProposalDetailPage({
                   : proposal.outcome === "afgewezen"
                     ? "afgewezen"
                     : "gesloten"}
-                . Steun is Ok, Geen mening en stilzwijgend akkoord samen. Als
+                . Steun is Ok, een oude stem Geen mening en stilzwijgend akkoord samen. Als
                 die steun groter is dan het aantal Nee-stemmen, is het
                 voorstel aangenomen.
               </p>
@@ -422,6 +508,27 @@ export default async function ProposalDetailPage({
         </section>
       )}
 
+      {history.length > 0 ? (
+        <section className="mt-6 rounded-2xl border bg-card/90 p-5 shadow-sm">
+          <h2 className="font-heading text-xl font-semibold">
+            Eerdere stemrondes
+          </h2>
+          <ul className="mt-3 space-y-2 text-sm">
+            {history.map((vote) => (
+              <li key={`${vote.vote_round}-${vote.id}`} className="rounded-xl border px-3 py-2">
+                Ronde {vote.vote_round}: {vote.investor_name || "Unit"} ·{" "}
+                {choiceLabel(vote.choice)}
+                {vote.voter_name ? ` · ${vote.voter_name}` : ""}
+                {vote.comment?.trim() ? ` — ${vote.comment.trim()}` : ""}
+                {vote.counter_proposal?.trim()
+                  ? ` — tegenvoorstel: ${vote.counter_proposal.trim()}`
+                  : ""}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
       {showVoteBoard ? (
         <ProposalVoteBoard
           units={units}
@@ -432,9 +539,9 @@ export default async function ProposalDetailPage({
         />
       ) : (
         <p className="mt-6 text-sm text-muted-foreground">
-          Tijdens de open stemronde zie je of jouw unit al gestemd heeft, en
-          kun je als unitlid nog een opmerking toevoegen. Wie wat stemde,
-          wordt zichtbaar na afronden — admins zien het al tijdens de ronde.
+          {meetingOpen
+            ? "Tijdens het groepsoverleg geef je per unit aan op welke data jullie kunnen. De Ja/Nee-stemmen van deze ronde blijven tot de nieuwe ronde alleen voor admins zichtbaar."
+            : "Tijdens de open stemronde zie je of jouw unit al gestemd heeft, en kun je als unitlid nog een opmerking toevoegen. Wie wat stemde, wordt zichtbaar na afronden — admins zien het al tijdens de ronde."}
         </p>
       )}
 

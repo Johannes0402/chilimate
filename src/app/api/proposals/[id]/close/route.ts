@@ -40,6 +40,12 @@ export async function POST(
         { status: 409 },
       );
     }
+    if (proposal.meeting_status === "collecting") {
+      return NextResponse.json(
+        { error: "De stemming is gepauzeerd voor groepsoverleg." },
+        { status: 409 },
+      );
+    }
 
     const [votes, units] = await Promise.all([
       listProposalVotes(id),

@@ -4,9 +4,16 @@ import { sql } from "@/lib/db";
 import { newId } from "@/lib/ids";
 import { processProposalJobs } from "@/lib/proposal-jobs";
 import {
+  parseMeetingSlots,
+  startGroupMeeting,
+} from "@/lib/proposal-meeting";
+import {
   getInvestorMembership,
   getProposal,
   isValidProposalChoice,
+  listProposalMeetingSlots,
+  proposalBallotOpen,
+  proposalMeetingOpen,
 } from "@/lib/queries";
 import { BodyTooLargeError, readJsonLimited } from "@/lib/request-meta";
 import { ensureSeeded } from "@/lib/seed";
@@ -34,6 +41,7 @@ export async function POST(
       choice?: string;
       counter_proposal?: string;
       comment?: string;
+      slots?: unknown;
     };
     try {
       body = await readJsonLimited(request, 32_768);
@@ -46,7 +54,7 @@ export async function POST(
 
     if (!isValidProposalChoice(body.choice)) {
       return NextResponse.json(
-        { error: "Kies Ok, Nee of Geen mening." },
+        { error: "Kies Ok, Nee of Groepsoverleg." },
         { status: 400 },
       );
     }
@@ -81,12 +89,34 @@ export async function POST(
         { status: 409 },
       );
     }
-    if (new Date(proposal.ends_at).getTime() <= Date.now()) {
+    if (proposalMeetingOpen(proposal) && choice !== "groepsoverleg") {
+      return NextResponse.json(
+        { error: "De stemming is gepauzeerd voor groepsoverleg." },
+        { status: 409 },
+      );
+    }
+    if (!proposalMeetingOpen(proposal) && !proposalBallotOpen(proposal)) {
       await processJobsSafe();
       return NextResponse.json(
         { error: "De stemtermijn is verlopen." },
         { status: 409 },
       );
+    }
+
+    if (choice === "groepsoverleg") {
+      const existing = await listProposalMeetingSlots(id, proposal.vote_round);
+      if (existing.length === 0) {
+        const slots = parseMeetingSlots(body.slots);
+        if ("error" in slots) {
+          return NextResponse.json({ error: slots.error }, { status: 400 });
+        }
+        await startGroupMeeting({
+          proposalId: id,
+          voteRound: proposal.vote_round,
+          investorId: membership.investor_id,
+          slots,
+        });
+      }
     }
 
     const voteId = newId();
@@ -107,7 +137,7 @@ export async function POST(
         membership.investor_id,
         choice,
         choice === "nee" ? counter : "",
-        choice === "ok" || choice === "geen_mening" ? comment : "",
+        choice === "ok" ? comment : "",
       ],
     );
 

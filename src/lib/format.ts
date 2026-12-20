@@ -80,6 +80,63 @@ export function formatDateTime(value: string | Date | null | undefined) {
   }).format(d);
 }
 
+function amsterdamParts(date: Date) {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: AMSTERDAM_TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(date);
+  const read = (type: Intl.DateTimeFormatPartTypes) =>
+    Number(parts.find((part) => part.type === type)?.value ?? "0");
+  return {
+    year: read("year"),
+    month: read("month"),
+    day: read("day"),
+    hour: read("hour"),
+    minute: read("minute"),
+  };
+}
+
+/** Interpret a datetime-local value as Amsterdam wall time and return UTC ISO. */
+export function amsterdamLocalToIso(local: string) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(local.trim());
+  if (!match) return null;
+  const wanted = Date.UTC(
+    Number(match[1]),
+    Number(match[2]) - 1,
+    Number(match[3]),
+    Number(match[4]),
+    Number(match[5]),
+  );
+  let utc = wanted;
+  for (let i = 0; i < 4; i++) {
+    const shown = amsterdamParts(new Date(utc));
+    const shownUtc = Date.UTC(
+      shown.year,
+      shown.month - 1,
+      shown.day,
+      shown.hour,
+      shown.minute,
+    );
+    utc += wanted - shownUtc;
+  }
+  const check = amsterdamParts(new Date(utc));
+  if (
+    check.year !== Number(match[1]) ||
+    check.month !== Number(match[2]) ||
+    check.day !== Number(match[3]) ||
+    check.hour !== Number(match[4]) ||
+    check.minute !== Number(match[5])
+  ) {
+    return null;
+  }
+  return new Date(utc).toISOString();
+}
+
 /** Vote deadlines and ballot times, always in Amsterdam time. */
 export function formatAmsterdamDateTime(
   value: string | Date | null | undefined,

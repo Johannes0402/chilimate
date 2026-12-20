@@ -158,7 +158,8 @@ export type CommunityAgreement = {
 export type ProposalCategory = "verbetering" | "investering";
 export type ProposalStatus = "open" | "closed";
 export type ProposalOutcome = "aangenomen" | "afgewezen";
-export type ProposalVoteChoice = "ok" | "nee" | "geen_mening";
+export type ProposalVoteChoice = "ok" | "nee" | "geen_mening" | "groepsoverleg";
+export type ProposalMeetingStatus = "collecting";
 
 export type ProposalOutcomeSource = "auto" | "admin";
 export type ProposalKompasChoice = "recorded" | "skipped";
@@ -190,6 +191,33 @@ export type Proposal = {
   my_choice?: ProposalVoteChoice | null;
   child_count?: number;
   attachment_count?: number;
+  vote_round: number;
+  meeting_status: ProposalMeetingStatus | null;
+  meeting_requested_by: string | null;
+  meeting_chosen_slot_id: string | null;
+  meeting_chosen_at: string | null;
+  my_meeting_answered?: boolean;
+};
+
+export type ProposalMeetingSlot = {
+  id: string;
+  proposal_id: string;
+  vote_round: number;
+  starts_at: string;
+  sort_order: number;
+};
+
+export type ProposalMeetingResponse = {
+  investor_id: string;
+  investor_name?: string;
+  user_id: string;
+  none_available: boolean;
+  updated_at: string;
+  slot_ids: string[];
+};
+
+export type ProposalVoteHistory = ProposalVote & {
+  vote_round: number;
 };
 
 export type ProposalAttachment = {
@@ -239,11 +267,12 @@ export type ProposalTally = {
   ok: number;
   nee: number;
   geen_mening: number;
+  groepsoverleg: number;
   stilzwijgend: number;
   /** Active investor units (not portal logins). */
   active_units: number;
   voted: number;
-  /** ok + geen_mening + stilzwijgend */
+  /** ok + oude geen_mening + stilzwijgend; groepsoverleg telt niet mee */
   akkoord_total: number;
 };
 

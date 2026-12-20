@@ -84,7 +84,8 @@ export default async function DashboardPage() {
                 Open stemrondes
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                Niet stemmen telt stilzwijgend als akkoord. Deadlines staan in
+                Niet stemmen telt stilzwijgend als akkoord, zolang de Ja/Nee-ronde
+                loopt. Groepsoverleg pauzeert de stemming. Deadlines staan in
                 Amsterdamse tijd. Heeft jullie unit al gestemd, dan kun je nog
                 een opmerking toevoegen zonder de stem te wijzigen.
               </p>
@@ -96,6 +97,8 @@ export default async function DashboardPage() {
           <ul className="mt-4 space-y-3">
             {openProposals.map((proposal) => {
               const unitVoted = Boolean(proposal.my_choice);
+              const meetingOpen = proposal.meeting_status === "collecting";
+              const meetingAnswered = Boolean(proposal.my_meeting_answered);
               return (
                 <li key={proposal.id}>
                   <Link
@@ -104,14 +107,22 @@ export default async function DashboardPage() {
                   >
                     <p className="font-medium">{proposal.title}</p>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      Stemtermijn tot {formatAmsterdamDeadline(proposal.ends_at)}
+                      {meetingOpen
+                        ? "Ja/Nee-stemming gepauzeerd voor groepsoverleg"
+                        : `Stemtermijn tot ${formatAmsterdamDeadline(proposal.ends_at)}`}
                     </p>
                     <p className="mt-1 text-sm">
-                      {hasVoteRight
-                        ? unitVoted
-                          ? "Jullie unit heeft gestemd · nog een opmerking mogelijk"
-                          : "Jullie unit moet nog stemmen"
-                        : "Je hebt geen stemrecht"}
+                      {meetingOpen
+                        ? hasVoteRight
+                          ? meetingAnswered
+                            ? "Beschikbaarheid doorgegeven · wacht op de Zoom-datum"
+                            : "Geef aan op welke Zoom-data jullie unit kan"
+                          : "Groepsoverleg loopt"
+                        : hasVoteRight
+                          ? unitVoted
+                            ? "Jullie unit heeft gestemd · nog een opmerking mogelijk"
+                            : "Jullie unit moet nog stemmen"
+                          : "Je hebt geen stemrecht"}
                     </p>
                   </Link>
                 </li>

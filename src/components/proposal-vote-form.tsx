@@ -6,6 +6,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Hint } from "@/components/hint";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { ProposalVoteChoice } from "@/lib/types";
@@ -21,14 +22,14 @@ const CHOICES: Array<{
     help: "Je steunt dit voorstel. Optioneel kun je een opmerking meegeven.",
   },
   {
-    value: "geen_mening",
-    label: "Geen mening (telt als akkoord)",
-    help: "Dit telt als steun. Optioneel kun je een opmerking meegeven.",
-  },
-  {
     value: "nee",
     label: "Nee / tegen",
     help: "Vereist een tegenvoorstel.",
+  },
+  {
+    value: "groepsoverleg",
+    label: "Groepsoverleg benodigd Zoom Call",
+    help: "Dit is geen Ja en geen Nee. De stemming pauzeert tot er een Zoom-datum is gekozen.",
   },
 ];
 
@@ -38,6 +39,7 @@ export function ProposalVoteForm({
   initialCounter,
   initialComment,
   unitName,
+  meetingAlreadyOpen = false,
   previewOnly = false,
 }: {
   proposalId: string;
@@ -45,13 +47,16 @@ export function ProposalVoteForm({
   initialCounter?: string;
   initialComment?: string;
   unitName?: string;
-  /** Admin/builder view without stemrecht — full UI, submit blocked. */
+  meetingAlreadyOpen?: boolean;
   previewOnly?: boolean;
 }) {
   const router = useRouter();
-  const [choice, setChoice] = useState<ProposalVoteChoice | "">(
-    initialChoice ?? "",
-  );
+  const selectable =
+    initialChoice === "ok" || initialChoice === "nee" || initialChoice === "groepsoverleg"
+      ? initialChoice
+      : "";
+  const [choice, setChoice] = useState<ProposalVoteChoice | "">(selectable);
+  const [slots, setSlots] = useState(["", "", ""]);
   const [loading, setLoading] = useState(false);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -62,6 +67,10 @@ export function ProposalVoteForm({
     }
     if (!choice) {
       toast.error("Kies een stemoptie");
+      return;
+    }
+    if (choice === "groepsoverleg" && !meetingAlreadyOpen && slots.some((slot) => !slot)) {
+      toast.error("Vul 3 data met tijd in voor het Zoom-overleg.");
       return;
     }
     setLoading(true);
@@ -75,6 +84,7 @@ export function ProposalVoteForm({
           choice,
           counter_proposal: form.get("counter_proposal"),
           comment: form.get("comment"),
+          slots: choice === "groepsoverleg" && !meetingAlreadyOpen ? slots : undefined,
         }),
       },
     );
@@ -90,7 +100,11 @@ export function ProposalVoteForm({
     }
 
     toast.success(
-      initialChoice ? "Stem bijgewerkt" : "Stem opgeslagen — bedankt",
+      choice === "groepsoverleg"
+        ? "Groepsoverleg aangevraagd. De stemming is gepauzeerd."
+        : initialChoice
+          ? "Stem bijgewerkt"
+          : "Stem opgeslagen — bedankt",
     );
     router.refresh();
   }
@@ -110,9 +124,9 @@ export function ProposalVoteForm({
           Wie als unit niet stemt vóór de deadline, telt stilzwijgend als
           akkoord. Tot de deadline mag iemand uit de unit de unitstem nog
           bijwerken. Als de unit al heeft gestemd, kan een ander unitlid nog
-          een extra opmerking toevoegen zonder de stem te wijzigen. Bij Ok
-          en bij Geen mening mag je optioneel een opmerking of vraag
-          toevoegen. Geen mening telt als akkoord.
+          een extra opmerking toevoegen zonder de stem te wijzigen. Bij Ok mag
+          je optioneel een opmerking meegeven. Groepsoverleg is geen Ja en geen
+          Nee.
         </Hint>
       )}
       <fieldset className="space-y-3">
@@ -142,7 +156,7 @@ export function ProposalVoteForm({
         ))}
       </fieldset>
 
-      {choice === "ok" || choice === "geen_mening" ? (
+      {choice === "ok" ? (
         <div className="space-y-2">
           <Label htmlFor="comment">Opmerking (optioneel)</Label>
           <Textarea
@@ -150,17 +164,8 @@ export function ProposalVoteForm({
             name="comment"
             rows={3}
             defaultValue={initialComment ?? ""}
-            placeholder={
-              choice === "geen_mening"
-                ? "Geen mening, maar ik heb nog een vraag of kanttekening…"
-                : "Akkoord, maar ik heb nog een vraag of kanttekening…"
-            }
+            placeholder="Akkoord, maar ik heb nog een vraag of kanttekening…"
           />
-          <p className="text-xs text-muted-foreground">
-            {choice === "geen_mening"
-              ? "Geen mening telt als akkoord. Een opmerking verandert die telling niet."
-              : "Handig als je instemt, maar nog vragen of opmerkingen hebt. Telt niet als tegenstem."}
-          </p>
         </div>
       ) : null}
 
@@ -176,6 +181,41 @@ export function ProposalVoteForm({
             placeholder="Wat stel je in plaats hiervan voor?"
           />
         </div>
+      ) : null}
+
+      {choice === "groepsoverleg" && !meetingAlreadyOpen ? (
+        <div className="space-y-3 rounded-xl border bg-background/70 p-3">
+          <p className="text-sm font-medium">3 Zoom-momenten (Amsterdamse tijd)</p>
+          <p className="text-xs text-muted-foreground">
+            De andere investeerders geven daarna aan op welke van deze data zij
+            kunnen. Kies 3 verschillende momenten die nog moeten komen.
+          </p>
+          {slots.map((slot, index) => (
+            <div key={index} className="space-y-1">
+              <Label htmlFor={`slot-${index}`}>Datum en tijd {index + 1}</Label>
+              <Input
+                id={`slot-${index}`}
+                type="datetime-local"
+                required={!previewOnly}
+                value={slot}
+                onChange={(event) =>
+                  setSlots((current) =>
+                    current.map((value, slotIndex) =>
+                      slotIndex === index ? event.target.value : value,
+                    ),
+                  )
+                }
+              />
+            </div>
+          ))}
+        </div>
+      ) : null}
+
+      {choice === "groepsoverleg" && meetingAlreadyOpen ? (
+        <p className="text-sm text-muted-foreground">
+          Er staan al 3 Zoom-momenten klaar. Jullie unit sluit aan bij die
+          planning.
+        </p>
       ) : null}
 
       <Button type="submit" disabled={previewOnly || loading || !choice}>
