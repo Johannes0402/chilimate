@@ -523,6 +523,76 @@ function buildProposalReminderEmail(input: {
   return { subject, html, text, bodyForLog: text };
 }
 
+function buildOnlineMeetingEmail(input: {
+  proposalId: string;
+  title: string;
+  startsAt: string;
+  callMode: "portal" | "external";
+}) {
+  const link = `${appOrigin()}/online-overleg/${input.proposalId}`;
+  const title = input.title.trim().slice(0, 200);
+  const when = formatEndsAt(input.startsAt);
+  const how =
+    input.callMode === "external"
+      ? "Het gesprek loopt via een andere link. Die staat na inloggen op de overlegpagina."
+      : "Het gesprek loopt in het portaal, op het tabblad Online overleg.";
+  const subject = `Online overleg: ${title}`;
+  const html = `
+    <div style="font-family:Georgia,serif;line-height:1.5;color:#1a1a1a">
+      <p>Er is een online overleg vastgelegd in Chilamate.</p>
+      <p><strong>${escapeHtml(title)}</strong></p>
+      <p>${escapeHtml(when)}.</p>
+      <p>${escapeHtml(how)}</p>
+      <p><a href="${escapeHtml(link)}">Log in en open het overleg</a></p>
+      <p style="color:#666;font-size:13px">De link werkt alleen na inloggen met je eigen portaalaccount.</p>
+    </div>
+  `;
+  const text = [
+    "Er is een online overleg vastgelegd in Chilamate.",
+    "",
+    title,
+    when,
+    how,
+    "",
+    link,
+    "",
+    "De link werkt alleen na inloggen met je eigen portaalaccount.",
+  ].join("\n");
+  return { subject, html, text, bodyForLog: text };
+}
+
+/** Tell every active member that an online meeting time is set. */
+export async function sendOnlineMeetingEmails(input: {
+  proposalId: string;
+  title: string;
+  startsAt: string;
+  callMode: "portal" | "external";
+  actor?: SessionUser | null;
+}): Promise<MeetingMailResult> {
+  let recipients: MailRecipient[];
+  try {
+    recipients = await listActiveMailRecipients();
+  } catch (error) {
+    return {
+      configured: true,
+      attempted: 0,
+      sent: 0,
+      failed: 0,
+      error: error instanceof Error ? error.message : "Ontvangers laden mislukt.",
+    };
+  }
+  const prepared = buildOnlineMeetingEmail(input);
+  return sendPreparedMail({
+    kind: "proposal",
+    subject: prepared.subject,
+    html: prepared.html,
+    text: prepared.text,
+    bodyForLog: prepared.bodyForLog,
+    recipients,
+    actor: input.actor,
+  });
+}
+
 /** Notify all active members that a proposal is live (title + link only). */
 export async function sendProposalLiveEmails(input: {
   proposalId: string;

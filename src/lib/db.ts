@@ -360,6 +360,24 @@ export async function probeDatabase(): Promise<{
 async function startLocal(): Promise<LocalDb> {
   const { PGlite } = await import("@electric-sql/pglite");
   const db = new PGlite();
+  // Supabase migrations revoke from these roles. Plain PGlite does not have them.
+  await db.exec(`
+    do $$
+    begin
+      create role anon;
+    exception when duplicate_object then null;
+    end $$;
+    do $$
+    begin
+      create role authenticated;
+    exception when duplicate_object then null;
+    end $$;
+    do $$
+    begin
+      create role service_role;
+    exception when duplicate_object then null;
+    end $$;
+  `);
   const files = (await readdir("migrations").catch(() => []))
     .filter((f) => f.endsWith(".sql"))
     .sort();

@@ -660,6 +660,34 @@ export function proposalBallotOpen(
   );
 }
 
+export async function listOnlineMeetings() {
+  await readyDb();
+  return sql<{
+    proposal_id: string;
+    title: string;
+    starts_at: string;
+    call_mode: "portal" | "external";
+    external_url: string | null;
+    room_name: string | null;
+  }>(
+    `select p.id as proposal_id,
+            p.title,
+            s.starts_at,
+            coalesce(p.meeting_call_mode, 'portal') as call_mode,
+            p.meeting_external_url as external_url,
+            p.meeting_room_name as room_name
+     from proposals p
+     join proposal_meeting_slots s on s.id = p.meeting_chosen_slot_id
+     where p.meeting_chosen_at is not null
+     order by s.starts_at desc`,
+  );
+}
+
+export async function getOnlineMeeting(proposalId: string) {
+  const meetings = await listOnlineMeetings();
+  return meetings.find((meeting) => meeting.proposal_id === proposalId) ?? null;
+}
+
 export async function getProposalMeetingSlot(slotId: string) {
   await readyDb();
   const rows = await sql<ProposalMeetingSlot>(

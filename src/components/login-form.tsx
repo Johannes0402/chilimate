@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-export function LoginForm() {
+export function LoginForm({ nextPath = "/" }: { nextPath?: string }) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [mode, setMode] = useState<"login" | "reset">("login");
@@ -50,7 +50,7 @@ export function LoginForm() {
       return;
     }
     toast.success(`Welkom ${result.data.user?.name ?? ""}`.trim());
-    router.push("/");
+    router.push(nextPath);
     router.refresh();
   }
 

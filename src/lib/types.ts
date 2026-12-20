@@ -160,6 +160,7 @@ export type ProposalStatus = "open" | "closed";
 export type ProposalOutcome = "aangenomen" | "afgewezen";
 export type ProposalVoteChoice = "ok" | "nee" | "geen_mening" | "groepsoverleg";
 export type ProposalMeetingStatus = "collecting";
+export type ProposalMeetingCallMode = "portal" | "external";
 
 export type ProposalOutcomeSource = "auto" | "admin";
 export type ProposalKompasChoice = "recorded" | "skipped";
@@ -196,7 +197,19 @@ export type Proposal = {
   meeting_requested_by: string | null;
   meeting_chosen_slot_id: string | null;
   meeting_chosen_at: string | null;
+  meeting_call_mode: ProposalMeetingCallMode | null;
+  meeting_external_url: string | null;
+  meeting_room_name: string | null;
   my_meeting_answered?: boolean;
+};
+
+export type OnlineMeeting = {
+  proposal_id: string;
+  title: string;
+  starts_at: string;
+  call_mode: ProposalMeetingCallMode;
+  external_url: string | null;
+  room_name: string | null;
 };
 
 export type ProposalMeetingSlot = {

@@ -25,6 +25,7 @@ const links = [
   { href: "/kompas", label: "Kompas" },
   { href: "/vergaderingen", label: "Vergaderingen" },
   { href: "/voorstellen", label: "Voorstellen" },
+  { href: "/online-overleg", label: "Online overleg" },
   { href: "/weetjes", label: "Weetjes" },
   { href: "/kluis", label: "Kluis" },
 ];

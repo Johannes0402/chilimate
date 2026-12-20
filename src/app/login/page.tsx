@@ -3,14 +3,20 @@ import { redirect } from "next/navigation";
 import { BootWait } from "@/components/boot-wait";
 import { LoginForm } from "@/components/login-form";
 import { countUsers, getSessionUser } from "@/lib/auth";
+import { safeOnlineMeetingNext } from "@/lib/online-meeting";
 
 export const dynamic = "force-dynamic";
 
-export default async function LoginPage() {
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string }>;
+}) {
+  const nextPath = safeOnlineMeetingNext((await searchParams).next) ?? "/";
   // Full session check (DB + epoch) — not JWT-only — so we never loop with middleware.
   try {
     const user = await getSessionUser();
-    if (user) redirect("/");
+    if (user) redirect(nextPath);
   } catch {
     // Fall through to the login form if auth/DB is briefly unavailable.
   }
@@ -76,7 +82,7 @@ export default async function LoginPage() {
                 Alleen met een account dat een admin heeft aangemaakt. Geen open
                 registratie.
               </p>
-              <LoginForm />
+              <LoginForm nextPath={nextPath} />
             </>
           )}
         </div>

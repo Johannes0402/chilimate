@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import type {
   ProposalMeetingResponse,
   ProposalMeetingSlot,
@@ -31,6 +33,8 @@ export function ProposalMeetingPanel({
   const router = useRouter();
   const [selected, setSelected] = useState<string[]>(mySlotIds);
   const [none, setNone] = useState(myNoneAvailable);
+  const [callMode, setCallMode] = useState<"portal" | "external">("portal");
+  const [externalUrl, setExternalUrl] = useState("");
   const [busy, setBusy] = useState(false);
 
   const counts = useMemo(() => {
@@ -68,21 +72,33 @@ export function ProposalMeetingPanel({
   }
 
   async function schedule(slotId: string) {
+    if (callMode === "external" && !externalUrl.trim()) {
+      toast.error("Vul de link in voor het gesprek buiten het portaal.");
+      return;
+    }
     setBusy(true);
-    const result = await apiRequest<{ error?: string }>(
-      `/api/proposals/${proposalId}/meeting/schedule`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ slot_id: slotId }),
-      },
-    );
+    const result = await apiRequest<{
+      error?: string;
+      email?: { sent?: number; configured?: boolean; error?: string };
+    }>(`/api/proposals/${proposalId}/meeting/schedule`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        slot_id: slotId,
+        call_mode: callMode,
+        external_url: callMode === "external" ? externalUrl.trim() : undefined,
+      }),
+    });
     setBusy(false);
     if (!result.ok) {
       toast.error(result.data.error || "Datum vastzetten mislukt");
       return;
     }
-    toast.success("Zoom-datum gekozen. De Ja/Nee-stemming begint opnieuw.");
+    if (result.data.email?.configured === false) {
+      toast.success("Datum vastgezet. De mail kon niet worden verstuurd.");
+    } else {
+      toast.success("Datum vastgezet. Investeerders krijgen een mail met de inloglink.");
+    }
     router.refresh();
   }
 
@@ -93,9 +109,47 @@ export function ProposalMeetingPanel({
       </h2>
       <p className="mt-2 text-sm leading-relaxed">
         De Ja/Nee-stemming is gepauzeerd. Geef per unit aan op welke van deze 3
-        data jullie kunnen. Daarna kiest de aanvrager of een admin één datum,
-        en begint de stemming opnieuw.
+        data jullie kunnen. Daarna zet een admin één datum vast. Het gesprek
+        loopt standaard in het portaal. Een admin kan ook een andere link
+        gebruiken.
       </p>
+      {canSchedule ? (
+        <div className="mt-4 space-y-3 rounded-xl border bg-background/70 p-3">
+          <p className="text-sm font-medium">Gesprek bij het vastzetten</p>
+          <label className="flex items-start gap-2 text-sm">
+            <input
+              type="radio"
+              name="call-mode"
+              className="mt-1 size-4 accent-[var(--canopy)]"
+              checked={callMode === "portal"}
+              onChange={() => setCallMode("portal")}
+            />
+            <span>Gesprek in het portaal, tabblad Online overleg</span>
+          </label>
+          <label className="flex items-start gap-2 text-sm">
+            <input
+              type="radio"
+              name="call-mode"
+              className="mt-1 size-4 accent-[var(--canopy)]"
+              checked={callMode === "external"}
+              onChange={() => setCallMode("external")}
+            />
+            <span>Afwijken: andere link, bijvoorbeeld Zoom of Brave Talk</span>
+          </label>
+          {callMode === "external" ? (
+            <div className="space-y-1">
+              <Label htmlFor="external-url">https-link van het gesprek</Label>
+              <Input
+                id="external-url"
+                type="url"
+                value={externalUrl}
+                onChange={(event) => setExternalUrl(event.target.value)}
+                placeholder="https://"
+              />
+            </div>
+          ) : null}
+        </div>
+      ) : null}
       <ul className="mt-4 space-y-2">
         {slots.map((slot) => (
           <li key={slot.id} className="rounded-xl border px-3 py-3 text-sm">
@@ -114,7 +168,7 @@ export function ProposalMeetingPanel({
                 disabled={busy}
                 onClick={() => void schedule(slot.id)}
               >
-                Deze datum kiezen en opnieuw laten stemmen
+                Deze datum vastzetten en opnieuw laten stemmen
               </Button>
             ) : null}
           </li>

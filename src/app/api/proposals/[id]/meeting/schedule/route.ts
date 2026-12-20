@@ -1,9 +1,14 @@
 import { NextResponse } from "next/server";
-import { AuthError, requireUser } from "@/lib/auth";
+import { AuthError, requireAdmin } from "@/lib/auth";
+import { sendOnlineMeetingEmails } from "@/lib/email";
+import {
+  parseExternalMeetingUrl,
+  parseMeetingCallMode,
+} from "@/lib/online-meeting";
 import { scheduleMeetingAndRestart } from "@/lib/proposal-meeting";
 import {
-  getInvestorMembership,
   getProposal,
+  getProposalMeetingSlot,
   proposalMeetingOpen,
 } from "@/lib/queries";
 import { BodyTooLargeError, readJsonLimited } from "@/lib/request-meta";
@@ -15,10 +20,14 @@ export async function POST(
 ) {
   try {
     await ensureSeeded();
-    const user = await requireUser();
+    const admin = await requireAdmin();
     const { id } = await context.params;
 
-    let body: { slot_id?: string };
+    let body: {
+      slot_id?: string;
+      call_mode?: string;
+      external_url?: string;
+    };
     try {
       body = await readJsonLimited(request, 4_096);
     } catch (error) {
@@ -39,29 +48,56 @@ export async function POST(
       );
     }
 
-    const membership = await getInvestorMembership(user.id);
-    const isRequester = membership?.investor_id === proposal.meeting_requested_by;
-    if (user.role !== "admin" && !isRequester) {
-      return NextResponse.json(
-        { error: "Alleen de aanvrager of een admin kan de datum vastzetten." },
-        { status: 403 },
-      );
-    }
-
     const slotId = body.slot_id?.trim() ?? "";
     if (!slotId) {
       return NextResponse.json({ error: "Kies een van de 3 data." }, { status: 400 });
     }
+    const callMode = parseMeetingCallMode(body.call_mode ?? "portal");
+    if (!callMode) {
+      return NextResponse.json(
+        { error: "Kies het gesprek in het portaal, of een andere link." },
+        { status: 400 },
+      );
+    }
+    const externalUrl =
+      callMode === "external" ? parseExternalMeetingUrl(body.external_url) : null;
+    if (callMode === "external" && !externalUrl) {
+      return NextResponse.json(
+        { error: "Vul een https-link in voor het gesprek buiten het portaal." },
+        { status: 400 },
+      );
+    }
+
+    const slot = await getProposalMeetingSlot(slotId);
     const scheduled = await scheduleMeetingAndRestart({
       proposalId: id,
       voteRound: proposal.vote_round,
       slotId,
       votingDays: proposal.voting_days,
+      callMode,
+      externalUrl,
     });
     if ("error" in scheduled) {
       return NextResponse.json({ error: scheduled.error }, { status: 400 });
     }
-    return NextResponse.json({ ok: true, ends_at: scheduled.endsAt });
+
+    const mail = await sendOnlineMeetingEmails({
+      proposalId: id,
+      title: proposal.title,
+      startsAt: slot?.starts_at ?? scheduled.endsAt,
+      callMode,
+      actor: admin,
+    });
+
+    return NextResponse.json({
+      ok: true,
+      ends_at: scheduled.endsAt,
+      email: {
+        configured: mail.configured,
+        sent: mail.sent,
+        error: mail.error,
+      },
+    });
   } catch (error) {
     if (error instanceof AuthError) {
       return NextResponse.json({ error: error.message }, { status: error.status });

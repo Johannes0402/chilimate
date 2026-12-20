@@ -153,9 +153,15 @@ export default async function ProposalDetailPage({
       </p>
       {chosenSlot && !meetingOpen ? (
         <p className="mt-1 text-sm">
-          Gekozen Zoom-moment:{" "}
+          Gekozen overlegmoment:{" "}
           <strong>{formatAmsterdamDateTime(chosenSlot.starts_at)}</strong>{" "}
-          (Amsterdamse tijd)
+          (Amsterdamse tijd).{" "}
+          <Link
+            href={`/online-overleg/${proposal.id}`}
+            className="underline underline-offset-2"
+          >
+            Open het online overleg
+          </Link>
         </p>
       ) : null}
       {proposal.parent_proposal_id ? (
@@ -233,13 +239,7 @@ export default async function ProposalDetailPage({
           mySlotIds={myMeeting?.slot_ids ?? []}
           myNoneAvailable={Boolean(myMeeting?.none_available)}
           canAnswer={Boolean(membership)}
-          canSchedule={
-            isAdmin ||
-            Boolean(
-              membership &&
-                membership.investor_id === proposal.meeting_requested_by,
-            )
-          }
+          canSchedule={isAdmin}
         />
       ) : null}
 

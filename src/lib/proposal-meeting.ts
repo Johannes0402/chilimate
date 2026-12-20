@@ -1,6 +1,7 @@
 import { amsterdamLocalToIso } from "@/lib/format";
 import { sql } from "@/lib/db";
 import { newId } from "@/lib/ids";
+import type { MeetingCallMode } from "@/lib/online-meeting";
 import {
   listActiveInvestorUnits,
   listProposalMeetingResponses,
@@ -140,6 +141,8 @@ export async function scheduleMeetingAndRestart(input: {
   voteRound: number;
   slotId: string;
   votingDays: number;
+  callMode: MeetingCallMode;
+  externalUrl: string | null;
 }) {
   const leaders = await leadingMeetingSlotIds(input.proposalId, input.voteRound);
   if (!leaders.includes(input.slotId)) {
@@ -165,6 +168,7 @@ export async function scheduleMeetingAndRestart(input: {
 
   const startsAt = new Date();
   const endsAt = new Date(startsAt.getTime() + input.votingDays * 24 * 60 * 60 * 1000);
+  const roomName = `Chilamate${newId().replace(/-/g, "")}`;
   const updated = await sql<{ id: string }>(
     `update proposals
      set vote_round = vote_round + 1,
@@ -173,10 +177,21 @@ export async function scheduleMeetingAndRestart(input: {
          reminder_sent_at = null,
          meeting_status = null,
          meeting_chosen_slot_id = $4::text,
-         meeting_chosen_at = now()
+         meeting_chosen_at = now(),
+         meeting_call_mode = $5::text,
+         meeting_external_url = $6::text,
+         meeting_room_name = $7::text
      where id = $1::text and status = 'open' and meeting_status = 'collecting'
      returning id`,
-    [input.proposalId, startsAt.toISOString(), endsAt.toISOString(), input.slotId],
+    [
+      input.proposalId,
+      startsAt.toISOString(),
+      endsAt.toISOString(),
+      input.slotId,
+      input.callMode,
+      input.callMode === "external" ? input.externalUrl : null,
+      roomName,
+    ],
   );
   if (updated.length === 0) {
     return { error: "De Zoom-datum kon niet worden vastgezet." };

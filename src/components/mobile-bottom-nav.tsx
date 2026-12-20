@@ -34,6 +34,7 @@ const memberMoreItems = [
   { href: "/begroting", label: "Begroting", icon: BookOpen },
   { href: "/kompas", label: "Kompas", icon: Compass },
   { href: "/vergaderingen", label: "Vergaderingen", icon: BookOpen },
+  { href: "/online-overleg", label: "Online overleg", icon: BookOpen },
   { href: "/weetjes", label: "Weetjes", icon: Lightbulb },
   { href: "/kluis", label: "Kluis", icon: Lock },
 ];

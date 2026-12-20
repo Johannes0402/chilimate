@@ -140,6 +140,7 @@ function buildCsp(nonce: string) {
     "style-src 'self' 'unsafe-inline'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'`,
     "connect-src 'self'",
+    "frame-src 'self' https://meet.jit.si",
     "object-src 'none'",
   ].join("; ");
 }
@@ -171,7 +172,7 @@ function withSecurityHeaders(response: NextResponse, nonce: string) {
   );
   response.headers.set(
     "Permissions-Policy",
-    "camera=(), microphone=(), geolocation=()",
+    'camera=(self "https://meet.jit.si"), microphone=(self "https://meet.jit.si"), display-capture=(self "https://meet.jit.si"), geolocation=()',
   );
   return response;
 }
@@ -239,6 +240,9 @@ export async function middleware(request: NextRequest) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.search = "";
+    if (pathname === "/online-overleg" || pathname.startsWith("/online-overleg/")) {
+      url.searchParams.set("next", pathname);
+    }
     const response = withSecurityHeaders(NextResponse.redirect(url), nonce);
     if (tokenBroken || token) clearSessionCookie(response);
     return response;
