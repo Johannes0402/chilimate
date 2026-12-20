@@ -6,7 +6,7 @@ import { ensureSeeded } from "@/lib/seed";
 
 /**
  * Remove a proposal that was submitted incompletely or incorrectly.
- * The author may delete their own open proposal. An admin may delete any proposal.
+ * The author may delete their own proposal. An admin may delete any proposal.
  * Votes, remarks, and the attachment go with it.
  */
 export async function DELETE(
@@ -28,13 +28,9 @@ export async function DELETE(
 
     const isAdmin = user.role === "admin";
     const isAuthor = proposal.author_id === user.id;
-    if (!isAdmin && !(isAuthor && proposal.status === "open")) {
+    if (!isAdmin && !isAuthor) {
       return NextResponse.json(
-        {
-          error: isAuthor
-            ? "Een afgerond voorstel kan alleen een admin verwijderen."
-            : "Alleen de indiener of een admin kan dit voorstel verwijderen.",
-        },
+        { error: "Alleen de indiener of een admin kan dit voorstel verwijderen." },
         { status: 403 },
       );
     }

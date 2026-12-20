@@ -246,9 +246,7 @@ export default async function ProposalsPage() {
                 nowIso={nowIso}
                 canDelete={
                   Boolean(user) &&
-                  (isAdmin ||
-                    (proposal.status === "open" &&
-                      proposal.author_id === user?.id))
+                  (isAdmin || proposal.author_id === user?.id)
                 }
               />
             ))
@@ -276,7 +274,10 @@ export default async function ProposalsPage() {
                 voteLines={votesByProposal.get(proposal.id)}
                 activeUnits={activeUnits}
                 nowIso={nowIso}
-                canDelete={Boolean(isAdmin)}
+                canDelete={
+                  Boolean(user) &&
+                  (isAdmin || proposal.author_id === user?.id)
+                }
               />
             ))
           )}

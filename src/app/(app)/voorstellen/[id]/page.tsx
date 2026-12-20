@@ -475,8 +475,7 @@ export default async function ProposalDetailPage({
         </p>
       ) : null}
 
-      {isAdmin ||
-      (proposal.status === "open" && proposal.author_id === user?.id) ? (
+      {isAdmin || proposal.author_id === user?.id ? (
         <section className="mt-6 rounded-2xl border border-destructive/30 bg-card/90 p-5 shadow-sm">
           <h2 className="font-heading text-xl font-semibold">Verwijderen</h2>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
