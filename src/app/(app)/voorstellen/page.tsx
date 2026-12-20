@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { PageIntro, Hint } from "@/components/hint";
 import { ProposalForm } from "@/components/proposal-form";
+import { ProposalTimeLeft } from "@/components/proposal-time-left";
+import { proposalCardToneClass, proposalTimeLeft } from "@/lib/proposal-time";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { getSessionUser } from "@/lib/auth";
@@ -37,21 +39,30 @@ function ProposalCard({
   hasVoteRight,
   voteLines,
   activeUnits,
+  nowIso,
 }: {
   proposal: Proposal;
   hasVoteRight: boolean;
   voteLines?: ProposalVoteSummary[];
   activeUnits: number;
+  nowIso: string;
 }) {
   const allVotesIn =
     proposal.status === "open" &&
     activeUnits > 0 &&
     (proposal.vote_count ?? 0) >= activeUnits;
   const outcome = outcomeLabel(proposal);
+  const openTone =
+    proposal.status === "open"
+      ? proposalTimeLeft(proposal.starts_at, proposal.ends_at, Date.parse(nowIso))
+          .tone
+      : null;
   return (
     <Link
       href={`/voorstellen/${proposal.id}`}
-      className="rounded-2xl border bg-card/90 p-5 shadow-sm transition hover:border-[var(--canopy)]/40"
+      className={`rounded-2xl border bg-card/90 p-5 shadow-sm transition hover:border-[var(--canopy)]/40 ${
+        openTone ? proposalCardToneClass(openTone) : ""
+      }`}
     >
       <div className="flex flex-wrap items-center gap-2">
         <Badge variant="outline">{categoryLabel(proposal.category)}</Badge>
@@ -83,6 +94,13 @@ function ProposalCard({
         ) : null}
       </div>
       <h2 className="font-heading mt-2 text-lg font-semibold">{proposal.title}</h2>
+      {proposal.status === "open" ? (
+        <ProposalTimeLeft
+          startsAt={proposal.starts_at}
+          endsAt={proposal.ends_at}
+          nowIso={nowIso}
+        />
+      ) : null}
       <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">
         {proposal.body}
       </p>
@@ -146,6 +164,7 @@ export default async function ProposalsPage() {
   }
   const open = proposals.filter((p) => p.status === "open");
   const closed = proposals.filter((p) => p.status === "closed");
+  const nowIso = new Date().toISOString();
 
   return (
     <div>
@@ -183,6 +202,11 @@ export default async function ProposalsPage() {
 
       <section>
         <h2 className="font-heading text-xl font-semibold">Open</h2>
+        <p className="mt-2 text-sm leading-relaxed text-foreground">
+          Per voorstel zie je hoe lang er nog gestemd kan worden. Groen is de
+          eerste helft, oranje begint na de eerste helft, rood zijn de laatste
+          3 dagen.
+        </p>
         <div className="mt-3 grid gap-3 md:grid-cols-2">
           {open.length === 0 ? (
             <p className="text-sm text-muted-foreground">
@@ -198,6 +222,7 @@ export default async function ProposalsPage() {
                   isAdmin ? votesByProposal.get(proposal.id) : undefined
                 }
                 activeUnits={activeUnits}
+                nowIso={nowIso}
               />
             ))
           )}
@@ -223,6 +248,7 @@ export default async function ProposalsPage() {
                 hasVoteRight={hasVoteRight}
                 voteLines={votesByProposal.get(proposal.id)}
                 activeUnits={activeUnits}
+                nowIso={nowIso}
               />
             ))
           )}
