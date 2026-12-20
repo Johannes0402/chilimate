@@ -52,8 +52,9 @@ function ProposalCard({
     activeUnits > 0 &&
     (proposal.vote_count ?? 0) >= activeUnits;
   const outcome = outcomeLabel(proposal);
+  const unitVoted = Boolean(proposal.my_choice);
   const openTone =
-    proposal.status === "open"
+    proposal.status === "open" && !unitVoted
       ? proposalTimeLeft(proposal.starts_at, proposal.ends_at, Date.parse(nowIso))
           .tone
       : null;
@@ -77,24 +78,31 @@ function ProposalCard({
         ) : (
           <Badge variant="secondary">Open</Badge>
         )}
-        {proposal.my_choice ? (
-          <span className="text-xs text-muted-foreground">
-            {proposal.status === "open"
-              ? "Jullie unit heeft gestemd · je kunt nog een opmerking toevoegen"
-              : "Jullie unit heeft gestemd"}
-          </span>
-        ) : proposal.status === "open" ? (
+        {proposal.status === "open" && !unitVoted ? (
           hasVoteRight ? (
-            <span className="text-xs text-[var(--canopy)]">
-              Jullie unit heeft nog niet gestemd
+            <span className="rounded-full bg-[#fff1e0] px-2 py-0.5 text-xs font-medium text-[#6b3408]">
+              Nog niet gestemd
             </span>
           ) : (
             <span className="text-xs text-muted-foreground">Geen stemrecht</span>
           )
+        ) : proposal.my_choice && proposal.status !== "open" ? (
+          <span className="text-xs text-muted-foreground">
+            Jullie unit heeft gestemd
+          </span>
         ) : null}
       </div>
       <h2 className="font-heading mt-2 text-lg font-semibold">{proposal.title}</h2>
-      {proposal.status === "open" ? (
+      {proposal.status === "open" && unitVoted ? (
+        <div className="mt-3 rounded-xl border border-[#1f5c45]/35 bg-[#e7f4ec] px-3 py-2.5">
+          <p className="text-sm font-semibold text-[#143d2e]">
+            Je stem is verwerkt, dank je.
+          </p>
+          <p className="mt-0.5 text-xs text-[#143d2e]">
+            Je kunt nog een opmerking toevoegen. Dat verandert de stem niet.
+          </p>
+        </div>
+      ) : proposal.status === "open" ? (
         <ProposalTimeLeft
           startsAt={proposal.starts_at}
           endsAt={proposal.ends_at}
