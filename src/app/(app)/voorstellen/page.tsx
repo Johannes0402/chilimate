@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { PageIntro, Hint } from "@/components/hint";
+import { ProposalDeleteButton } from "@/components/proposal-delete-button";
 import { ProposalForm } from "@/components/proposal-form";
 import { ProposalTimeLeft } from "@/components/proposal-time-left";
 import { proposalCardToneClass, proposalTimeLeft } from "@/lib/proposal-time";
@@ -40,12 +41,14 @@ function ProposalCard({
   voteLines,
   activeUnits,
   nowIso,
+  canDelete,
 }: {
   proposal: Proposal;
   hasVoteRight: boolean;
   voteLines?: ProposalVoteSummary[];
   activeUnits: number;
   nowIso: string;
+  canDelete: boolean;
 }) {
   const allVotesIn =
     proposal.status === "open" &&
@@ -59,12 +62,12 @@ function ProposalCard({
           .tone
       : null;
   return (
-    <Link
-      href={`/voorstellen/${proposal.id}`}
+    <div
       className={`rounded-2xl border bg-card/90 p-5 shadow-sm transition hover:border-[var(--canopy)]/40 ${
         openTone ? proposalCardToneClass(openTone) : ""
       }`}
     >
+    <Link href={`/voorstellen/${proposal.id}`} className="block">
       <div className="flex flex-wrap items-center gap-2">
         <Badge variant="outline">{categoryLabel(proposal.category)}</Badge>
         {outcome ? (
@@ -146,6 +149,16 @@ function ProposalCard({
           : "Bekijk uitslag →"}
       </Button>
     </Link>
+      {canDelete ? (
+        <div className="mt-3">
+          <ProposalDeleteButton
+            proposalId={proposal.id}
+            title={proposal.title}
+            voteCount={proposal.vote_count ?? 0}
+          />
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -231,6 +244,12 @@ export default async function ProposalsPage() {
                 }
                 activeUnits={activeUnits}
                 nowIso={nowIso}
+                canDelete={
+                  Boolean(user) &&
+                  (isAdmin ||
+                    (proposal.status === "open" &&
+                      proposal.author_id === user?.id))
+                }
               />
             ))
           )}
@@ -257,6 +276,7 @@ export default async function ProposalsPage() {
                 voteLines={votesByProposal.get(proposal.id)}
                 activeUnits={activeUnits}
                 nowIso={nowIso}
+                canDelete={Boolean(isAdmin)}
               />
             ))
           )}

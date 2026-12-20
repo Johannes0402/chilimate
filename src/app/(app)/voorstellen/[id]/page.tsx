@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Hint } from "@/components/hint";
 import { ProposalAdminActions } from "@/components/proposal-admin-actions";
 import { ProposalCommentForm } from "@/components/proposal-comment-form";
+import { ProposalDeleteButton } from "@/components/proposal-delete-button";
 import { ProposalCommentList } from "@/components/proposal-comment-list";
 import { ProposalKompasChoice } from "@/components/proposal-kompas-choice";
 import { ProposalVoteBoard } from "@/components/proposal-vote-board";
@@ -472,6 +473,25 @@ export default async function ProposalDetailPage({
           </Link>
           .
         </p>
+      ) : null}
+
+      {isAdmin ||
+      (proposal.status === "open" && proposal.author_id === user?.id) ? (
+        <section className="mt-6 rounded-2xl border border-destructive/30 bg-card/90 p-5 shadow-sm">
+          <h2 className="font-heading text-xl font-semibold">Verwijderen</h2>
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+            Verwijder dit voorstel als het niet compleet of niet correct is
+            ingediend. Stemmen, opmerkingen en de bijlage verdwijnen mee.
+          </p>
+          <div className="mt-3">
+            <ProposalDeleteButton
+              proposalId={proposal.id}
+              title={proposal.title}
+              voteCount={proposal.vote_count ?? 0}
+              redirectToList
+            />
+          </div>
+        </section>
       ) : null}
 
       {isAdmin ? (
