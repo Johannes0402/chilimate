@@ -39,7 +39,7 @@ export async function POST(
     const callMode = parseMeetingCallMode(body.call_mode);
     if (!callMode) {
       return NextResponse.json(
-        { error: "Kies het gesprek in het portaal, of een andere link." },
+        { error: "Kies het gesprek via het portaal, of een andere link." },
         { status: 400 },
       );
     }

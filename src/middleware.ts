@@ -140,7 +140,7 @@ function buildCsp(nonce: string) {
     "style-src 'self' 'unsafe-inline'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'`,
     "connect-src 'self'",
-    "frame-src 'self' https://meet.jit.si",
+    "frame-src 'self'",
     "object-src 'none'",
   ].join("; ");
 }
@@ -172,7 +172,7 @@ function withSecurityHeaders(response: NextResponse, nonce: string) {
   );
   response.headers.set(
     "Permissions-Policy",
-    'camera=(self "https://meet.jit.si"), microphone=(self "https://meet.jit.si"), display-capture=(self "https://meet.jit.si"), geolocation=()',
+    "camera=(), microphone=(), display-capture=(), geolocation=()",
   );
   return response;
 }

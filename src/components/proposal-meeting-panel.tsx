@@ -110,7 +110,7 @@ export function ProposalMeetingPanel({
       <p className="mt-2 text-sm leading-relaxed">
         De Ja/Nee-stemming is gepauzeerd. Geef per unit aan op welke van deze 3
         data jullie kunnen. Daarna zet een admin één datum vast. Het gesprek
-        loopt standaard in het portaal. Een admin kan ook een andere link
+        open je standaard vanuit het portaal. Een admin kan ook een andere link
         gebruiken.
       </p>
       {canSchedule ? (
@@ -124,7 +124,7 @@ export function ProposalMeetingPanel({
               checked={callMode === "portal"}
               onChange={() => setCallMode("portal")}
             />
-            <span>Gesprek in het portaal, tabblad Online overleg</span>
+            <span>Gesprek via het portaal, tabblad Online overleg</span>
           </label>
           <label className="flex items-start gap-2 text-sm">
             <input

@@ -11,7 +11,7 @@ export default async function OnlineMeetingsPage() {
     <div className="max-w-3xl">
       <PageIntro
         title="Online overleg"
-        description="Hier staan de vastgezette groepsoverleggen. Log in met je eigen account. Het gesprek loopt in het portaal, tenzij een admin een andere link heeft gekozen."
+        description="Hier staan de vastgezette groepsoverleggen. Log in met je eigen account. Vanuit deze pagina open je het gesprek, tenzij een admin een andere link heeft gekozen."
       />
       {meetings.length === 0 ? (
         <p className="text-sm text-muted-foreground">
@@ -31,7 +31,7 @@ export default async function OnlineMeetingsPage() {
               <p className="mt-2 text-sm">
                 {meeting.call_mode === "external"
                   ? "Dit gesprek gebruikt een andere link."
-                  : "Dit gesprek loopt in het portaal."}
+                  : "Dit gesprek open je vanuit het portaal."}
               </p>
               <Button asChild variant="link" className="mt-2 h-auto px-0">
                 <Link href={`/online-overleg/${meeting.proposal_id}`}>

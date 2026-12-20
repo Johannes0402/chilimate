@@ -61,7 +61,7 @@ export function OnlineMeetingAdminForm({
           checked={callMode === "portal"}
           onChange={() => setCallMode("portal")}
         />
-        <span>Gesprek in het portaal</span>
+        <span>Gesprek via het portaal</span>
       </label>
       <label className="flex items-start gap-2 text-sm">
         <input

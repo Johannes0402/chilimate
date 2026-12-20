@@ -1,6 +1,6 @@
 "use client";
 
-import { portalMeetingEmbedUrl } from "@/lib/online-meeting";
+import { portalMeetingJoinUrl } from "@/lib/online-meeting";
 import { Button } from "@/components/ui/button";
 
 export function OnlineMeetingCall({
@@ -23,7 +23,7 @@ export function OnlineMeetingCall({
     return (
       <div className="space-y-3">
         <p className="text-sm leading-relaxed">
-          Dit overleg wijkt af van het gesprek in het portaal. Gebruik de link
+          Dit overleg wijkt af van het gesprek via het portaal. Gebruik de link
           die de admin heeft vastgezet.
         </p>
         <Button asChild>
@@ -38,23 +38,26 @@ export function OnlineMeetingCall({
   if (!roomName) {
     return (
       <p className="text-sm text-muted-foreground">
-        Het gesprek in het portaal is nog niet klaargezet.
+        Het gesprek via het portaal is nog niet klaargezet.
       </p>
     );
   }
 
+  const joinUrl = portalMeetingJoinUrl(roomName);
+
   return (
     <div className="space-y-3">
       <p className="text-sm leading-relaxed">
-        Het gesprek staat hieronder. Sta camera en microfoon toe als de browser
-        daarom vraagt.
+        Open het gesprek in een nieuw venster. Een gesprek dat in het portaal
+        zelf wordt ingesloten, stopt na 5 minuten. Wie de kamer start, logt bij
+        Jitsi in met Google, GitHub of Facebook. Het gesprek kan tot 95 minuten
+        duren.
       </p>
-      <iframe
-        title="Online overleg"
-        src={portalMeetingEmbedUrl(roomName)}
-        allow="camera; microphone; fullscreen; display-capture; autoplay"
-        className="h-[70vh] min-h-[28rem] w-full rounded-xl border bg-black"
-      />
+      <Button asChild>
+        <a href={joinUrl} target="_blank" rel="noreferrer">
+          Open het gesprek
+        </a>
+      </Button>
     </div>
   );
 }

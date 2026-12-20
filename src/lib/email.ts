@@ -535,7 +535,7 @@ function buildOnlineMeetingEmail(input: {
   const how =
     input.callMode === "external"
       ? "Het gesprek loopt via een andere link. Die staat na inloggen op de overlegpagina."
-      : "Het gesprek loopt in het portaal, op het tabblad Online overleg.";
+      : "Log in, open het tabblad Online overleg en start daar het gesprek.";
   const subject = `Online overleg: ${title}`;
   const html = `
     <div style="font-family:Georgia,serif;line-height:1.5;color:#1a1a1a">

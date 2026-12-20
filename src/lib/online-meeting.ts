@@ -25,7 +25,8 @@ export function parseExternalMeetingUrl(value: unknown) {
   }
 }
 
-export function portalMeetingEmbedUrl(roomName: string) {
+/** Direct meet.jit.si URL. Embedding that host disconnects the call after 5 minutes. */
+export function portalMeetingJoinUrl(roomName: string) {
   const room = roomName.replace(/[^A-Za-z0-9]/g, "");
   return `https://meet.jit.si/${room}#config.prejoinPageEnabled=true`;
 }
