@@ -28,8 +28,8 @@ const CHOICES: Array<{
   },
   {
     value: "groepsoverleg",
-    label: "Groepsoverleg benodigd Zoom Call",
-    help: "Dit is geen Ja en geen Nee. De stemming pauzeert tot er een Zoom-datum is gekozen.",
+    label: "Groepsoverleg benodigd via Portal Call",
+    help: "Dit is geen Ja en geen Nee. De stemming pauzeert tot er een datum voor de Portal Call is gekozen.",
   },
 ];
 
@@ -70,7 +70,7 @@ export function ProposalVoteForm({
       return;
     }
     if (choice === "groepsoverleg" && !meetingAlreadyOpen && slots.some((slot) => !slot)) {
-      toast.error("Vul 3 data met tijd in voor het Zoom-overleg.");
+      toast.error("Vul 3 data met tijd in voor de Portal Call.");
       return;
     }
     setLoading(true);
@@ -185,7 +185,7 @@ export function ProposalVoteForm({
 
       {choice === "groepsoverleg" && !meetingAlreadyOpen ? (
         <div className="space-y-3 rounded-xl border bg-background/70 p-3">
-          <p className="text-sm font-medium">3 Zoom-momenten (Amsterdamse tijd)</p>
+          <p className="text-sm font-medium">3 momenten voor de Portal Call (Amsterdamse tijd)</p>
           <p className="text-xs text-muted-foreground">
             De andere investeerders geven daarna aan op welke van deze data zij
             kunnen. Kies 3 verschillende momenten die nog moeten komen.
@@ -213,7 +213,7 @@ export function ProposalVoteForm({
 
       {choice === "groepsoverleg" && meetingAlreadyOpen ? (
         <p className="text-sm text-muted-foreground">
-          Er staan al 3 Zoom-momenten klaar. Jullie unit sluit aan bij die
+          Er staan al 3 momenten voor de Portal Call klaar. Jullie unit sluit aan bij die
           planning.
         </p>
       ) : null}

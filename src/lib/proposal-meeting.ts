@@ -194,7 +194,7 @@ export async function scheduleMeetingAndRestart(input: {
     ],
   );
   if (updated.length === 0) {
-    return { error: "De Zoom-datum kon niet worden vastgezet." };
+    return { error: "De datum van de Portal Call kon niet worden vastgezet." };
   }
   return { ok: true as const, endsAt: endsAt.toISOString() };
 }

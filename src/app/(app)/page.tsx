@@ -115,8 +115,8 @@ export default async function DashboardPage() {
                       {meetingOpen
                         ? hasVoteRight
                           ? meetingAnswered
-                            ? "Beschikbaarheid doorgegeven · wacht op de Zoom-datum"
-                            : "Geef aan op welke Zoom-data jullie unit kan"
+                            ? "Beschikbaarheid doorgegeven · wacht op de datum van de Portal Call"
+                            : "Geef aan op welke data jullie unit kan voor de Portal Call"
                           : "Groepsoverleg loopt"
                         : hasVoteRight
                           ? unitVoted

@@ -476,7 +476,7 @@ function buildProposalLiveEmail(input: {
       <p><strong>${escapeHtml(title)}</strong></p>
       <p>Stemtermijn tot ${escapeHtml(endsLabel)}.</p>
       <p><a href="${escapeHtml(link)}">Open het voorstel in het portaal</a></p>
-      <p style="color:#666;font-size:13px">Eén stem per investeerder-unit. Wie niet stemt, telt stilzwijgend als akkoord. Groepsoverleg is geen Ja en geen Nee: de stemming pauzeert tot er een Zoom-datum is gekozen.</p>
+      <p style="color:#666;font-size:13px">Eén stem per investeerder-unit. Wie niet stemt, telt stilzwijgend als akkoord. Groepsoverleg is geen Ja en geen Nee: de stemming pauzeert tot er een datum voor de Portal Call is gekozen.</p>
     </div>
   `;
   const text = [
@@ -487,7 +487,7 @@ function buildProposalLiveEmail(input: {
     "",
     link,
     "",
-    "Eén stem per investeerder-unit. Wie niet stemt, telt stilzwijgend als akkoord. Groepsoverleg is geen Ja en geen Nee: de stemming pauzeert tot er een Zoom-datum is gekozen.",
+    "Eén stem per investeerder-unit. Wie niet stemt, telt stilzwijgend als akkoord. Groepsoverleg is geen Ja en geen Nee: de stemming pauzeert tot er een datum voor de Portal Call is gekozen.",
   ].join("\n");
   return { subject, html, text, bodyForLog: text };
 }

@@ -42,7 +42,7 @@ function categoryLabel(category: string) {
 function choiceLabel(choice: string) {
   if (choice === "ok") return "Ok / akkoord";
   if (choice === "geen_mening") return "Geen mening (telt als akkoord)";
-  if (choice === "groepsoverleg") return "Groepsoverleg benodigd Zoom Call";
+  if (choice === "groepsoverleg") return "Groepsoverleg benodigd via Portal Call";
   if (choice === "nee") return "Nee / tegen";
   return choice;
 }
@@ -332,8 +332,8 @@ export default async function ProposalDetailPage({
         <section className="mt-6 rounded-2xl border bg-card/90 p-5 shadow-sm">
           <h2 className="font-heading text-xl font-semibold">Tijdens het groepsoverleg</h2>
           <p className="mt-2 text-sm leading-relaxed">
-            Stilte telt nu niet als akkoord. Geef eerst aan op welke Zoom-data
-            jullie unit kan. Daarna begint een nieuwe Ja/Nee-ronde.
+            Stilte telt nu niet als akkoord. Geef eerst aan op welke data jullie
+            unit kan voor de Portal Call. Daarna begint een nieuwe Ja/Nee-ronde.
           </p>
           {myVote ? (
             <p className="mt-2 text-sm text-muted-foreground">

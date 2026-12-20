@@ -1,5 +1,5 @@
 -- Group consultation replaces "geen mening" on new ballots.
--- A groepsoverleg vote pauses the yes/no round until a Zoom time is chosen.
+-- A groepsoverleg vote pauses the yes/no round until a Portal Call time is chosen.
 -- Old geen_mening votes stay valid as historical ballots.
 
 alter table proposal_votes drop constraint if exists proposal_votes_choice_check;

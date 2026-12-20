@@ -105,7 +105,7 @@ export function ProposalMeetingPanel({
   return (
     <section className="mt-6 rounded-2xl border bg-card/90 p-5 shadow-sm">
       <h2 className="font-heading text-xl font-semibold">
-        Groepsoverleg benodigd Zoom Call
+        Groepsoverleg benodigd via Portal Call
       </h2>
       <p className="mt-2 text-sm leading-relaxed">
         De Ja/Nee-stemming is gepauzeerd. Geef per unit aan op welke van deze 3
@@ -134,7 +134,7 @@ export function ProposalMeetingPanel({
               checked={callMode === "external"}
               onChange={() => setCallMode("external")}
             />
-            <span>Afwijken: andere link, bijvoorbeeld Zoom of Brave Talk</span>
+            <span>Afwijken: andere link, bijvoorbeeld Brave Talk</span>
           </label>
           {callMode === "external" ? (
             <div className="space-y-1">

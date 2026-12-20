@@ -9,7 +9,7 @@ import type {
 function choiceLabel(choice: ProposalVoteChoice | "stilzwijgend" | "open") {
   if (choice === "ok") return "Ok / akkoord";
   if (choice === "geen_mening") return "Geen mening (telt als akkoord)";
-  if (choice === "groepsoverleg") return "Groepsoverleg benodigd Zoom Call";
+  if (choice === "groepsoverleg") return "Groepsoverleg benodigd via Portal Call";
   if (choice === "nee") return "Nee / tegen";
   if (choice === "stilzwijgend") return "Stilzwijgend akkoord";
   return "Nog niet gestemd";
