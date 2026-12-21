@@ -331,7 +331,10 @@ export function KasboekClient({
           <Hint>
             Voeg altijd een factuur of bon toe (PDF of foto; iPhone HEIC wordt
             omgezet). Goedkeuren doet een andere admin. EUR/NIO → USD via live
-            koers. Kies bij afbetaling van openstaande community-gelden die post
+            koers. Kies bij Betaald uit ‘Voorgeschoten (privé)’ als iemand het
+            zelf heeft betaald: na goedkeuring kan een admin dat bedrag
+            terugboeken naar de rekening van degene die heeft voorgeschoten.
+            Kies bij afbetaling van openstaande community-gelden die post
             hieronder — na goedkeuring daalt het rode veld op het dashboard.
           </Hint>
         </div>
@@ -541,6 +544,19 @@ export function KasboekClient({
                 <SelectItem value="voorgeschoten">Voorgeschoten (privé)</SelectItem>
               </SelectContent>
             </Select>
+            {funding === "voorgeschoten" ? (
+              <p className="text-xs leading-relaxed text-[#6b1a12]">
+                Voorgeschoten (privé) betekent dat dit bedrag door iemand zelf
+                is betaald. Na goedkeuring kan een admin de betaling
+                terugboeken naar de rekening van degene die heeft voorgeschoten.
+              </p>
+            ) : (
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                Kies Voorgeschoten (privé) als iemand dit zelf heeft betaald.
+                Dan kan een admin het later terugboeken naar de rekening van
+                die persoon.
+              </p>
+            )}
           </div>
         </div>
 
