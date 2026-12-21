@@ -53,6 +53,13 @@ export function toUsd(amount: number, currency: AppCurrency, rates: FxRates) {
   return amount * usdMultiplier(currency, rates);
 }
 
+/** Dollarbedrag omgerekend naar euro met de meegegeven koers. */
+export function usdToEur(amountUsd: number | string, rates: FxRates) {
+  const usd = num(amountUsd);
+  if (!(rates.eurUsd > 0)) return null;
+  return usd / rates.eurUsd;
+}
+
 export function formatDate(value: string | Date | null | undefined) {
   if (!value) return "—";
   const d = typeof value === "string" ? new Date(value) : value;

@@ -40,6 +40,7 @@ import {
   formatDate,
   money,
   toUsd,
+  usdToEur,
   type AppCurrency,
   type FxRates,
 } from "@/lib/format";
@@ -85,6 +86,26 @@ function canCorrect(user: SessionUser, t: LedgerTransaction) {
 
 function needsOtherAdmin(user: SessionUser, t: LedgerTransaction) {
   return t.created_by === user.id || t.corrected_by === user.id;
+}
+
+function BookingAmount({
+  amountUsd,
+  fxRates,
+  align = "right",
+}: {
+  amountUsd: string | number;
+  fxRates: FxRates;
+  align?: "right" | "left";
+}) {
+  const eur = usdToEur(amountUsd, fxRates);
+  return (
+    <div className={align === "right" ? "text-right" : undefined}>
+      <p className="font-semibold">{money(amountUsd)}</p>
+      {eur != null ? (
+        <p className="text-xs font-normal text-muted-foreground">≈ {money(eur, "EUR")}</p>
+      ) : null}
+    </div>
+  );
 }
 
 function StatusBadge({ t }: { t: LedgerTransaction }) {
@@ -499,6 +520,9 @@ export function KasboekClient({
             {usdPreview != null ? (
               <p className="text-xs font-medium text-[var(--canopy)]">
                 Wordt geboekt als {money(usdPreview, "USD")}
+                {usdToEur(usdPreview, fxRates) != null
+                  ? ` · ≈ ${money(usdToEur(usdPreview, fxRates) ?? 0, "EUR")}`
+                  : ""}
               </p>
             ) : null}
           </div>
@@ -653,7 +677,18 @@ export function KasboekClient({
 
       <section className="rounded-2xl border bg-card/90 p-4 shadow-sm sm:p-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <h2 className="font-heading text-lg font-semibold">Kasboek</h2>
+          <div>
+            <h2 className="font-heading text-lg font-semibold">Kasboek</h2>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Bij elke boeking staat het eurobedrag, omgerekend van dollar met de
+              huidige koers (€1 = $
+              {fxRates.eurUsd.toLocaleString("nl-NL", {
+                maximumFractionDigits: 4,
+              })}
+              {fxRates.source === "fallback" ? ", laatst opgeslagen" : ""}). Zo
+              kan een terugbetaling ook in euro.
+            </p>
+          </div>
           <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
             {(
               [
@@ -692,7 +727,7 @@ export function KasboekClient({
                       {formatDate(t.transaction_date)}
                     </p>
                   </div>
-                  <p className="text-right font-semibold">{money(t.amount_usd)}</p>
+                  <BookingAmount amountUsd={t.amount_usd} fxRates={fxRates} />
                 </div>
                 <p className="mt-2 text-sm text-muted-foreground">
                   {t.description || "—"} · {t.funding} · {t.paid_by_name}
@@ -785,7 +820,7 @@ export function KasboekClient({
                 <TableHead>Datum</TableHead>
                 <TableHead>Details</TableHead>
                 <TableHead>Status</TableHead>
-                <TableHead className="text-right">USD</TableHead>
+                <TableHead className="text-right">Bedrag</TableHead>
                 <TableHead />
               </TableRow>
             </TableHeader>
@@ -830,7 +865,7 @@ export function KasboekClient({
                       <StatusBadge t={t} />
                     </TableCell>
                     <TableCell className="text-right font-medium">
-                      {money(t.amount_usd)}
+                      <BookingAmount amountUsd={t.amount_usd} fxRates={fxRates} />
                     </TableCell>
                     <TableCell className="text-right whitespace-nowrap">
                       <div className="flex flex-col items-end gap-2">
