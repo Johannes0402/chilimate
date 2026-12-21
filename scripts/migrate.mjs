@@ -32,9 +32,12 @@ for (let attempt = 1; attempt <= 5; attempt++) {
   const client = new pg.Client(pgClientConfig(connectionString));
   try {
     await client.connect();
-    await client.query("set lock_timeout = '60s'");
-    await client.query("select pg_advisory_lock(7272741)");
+    await client.query("begin");
     try {
+      // Transaction lock: a pooled connection must not keep this lock after migrate.
+      await client.query("set local lock_timeout = '15s'");
+      await client.query("set local statement_timeout = '20s'");
+      await client.query("select pg_advisory_xact_lock(7272741)");
       await client.query(
         "create table if not exists schema_migrations (name text primary key, applied_at timestamptz not null default now())",
       );
@@ -44,26 +47,29 @@ for (let attempt = 1; attempt <= 5; attempt++) {
         ),
       );
       for (const file of files.filter((f) => !done.has(f))) {
-        await client.query("begin");
+        await client.query("savepoint migrate_file");
         try {
           await client.query(await readFile(`migrations/${file}`, "utf8"));
           await client.query(
             "insert into schema_migrations (name) values ($1)",
             [file],
           );
-          await client.query("commit");
+          await client.query("release savepoint migrate_file");
           console.log(`migrate: applied ${file}`);
         } catch (error) {
-          await client.query("rollback");
+          await client.query("rollback to savepoint migrate_file");
           throw error;
         }
       }
-    } finally {
+      await client.query("commit");
+    } catch (error) {
       try {
-        await client.query("select pg_advisory_unlock(7272741)");
+        await client.query("rollback");
       } catch {
         // ignore
       }
+      throw error;
+    } finally {
       await client.end();
     }
     lastError = undefined;

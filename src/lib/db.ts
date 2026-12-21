@@ -139,7 +139,7 @@ async function applyPendingMigrations(client: pg.PoolClient) {
   );
 
   for (const file of files.filter((f) => !done.has(f))) {
-    await client.query("begin");
+    await client.query("savepoint migrate_file");
     try {
       await client.query(
         await readFile(path.join(migrationsDir, file), "utf8"),
@@ -147,10 +147,10 @@ async function applyPendingMigrations(client: pg.PoolClient) {
       await client.query("insert into schema_migrations (name) values ($1)", [
         file,
       ]);
-      await client.query("commit");
+      await client.query("release savepoint migrate_file");
       console.log(`migrate(runtime): applied ${file}`);
     } catch (error) {
-      await client.query("rollback");
+      await client.query("rollback to savepoint migrate_file");
       throw error;
     }
   }
@@ -178,8 +178,8 @@ async function migrationsFullyApplied(client: pg.PoolClient) {
 
 /**
  * Apply SQL migrations at runtime if build-time migrate was skipped or incomplete.
- * Uses try-lock + short waits so a stuck serverless connection can never
- * block the whole app on pg_advisory_lock forever (ERR: BootWait loop).
+ * Uses a transaction lock so a pooled connection cannot keep the migrate
+ * lock after the request ends (session locks leak through Supavisor).
  */
 export async function ensureMigrations() {
   if (databaseUrl === "") {
@@ -190,59 +190,28 @@ export async function ensureMigrations() {
   migratePromise ??= (async () => {
     const p = await getPool();
     const client = await p.connect();
-    let locked = false;
     try {
-      await client.query("set lock_timeout = '3s'");
-      await client.query("set statement_timeout = '20s'");
-
-      for (let attempt = 0; attempt < 5; attempt++) {
-        const tried = await client.query<{ ok: boolean }>(
-          "select pg_try_advisory_lock(7272741) as ok",
-        );
-        if (tried.rows[0]?.ok) {
-          locked = true;
-          break;
-        }
-        // Another instance holds the migrate lock — if schema is already
-        // current we can proceed; otherwise wait briefly and retry.
-        if (await migrationsFullyApplied(client)) {
-          globalForDb.__chilimateMigrated = true;
-          return;
-        }
-        await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
-      }
-
-      if (!locked) {
-        if (await migrationsFullyApplied(client)) {
-          globalForDb.__chilimateMigrated = true;
-          return;
-        }
-        // Prefer not to brick the app on a busy advisory lock (common with
-        // pooled Supabase connections). Proceed; missing tables still error
-        // clearly on the actual query.
-        console.warn(
-          "migrate(runtime): lock busy and schema check inconclusive — continuing",
-        );
-        globalForDb.__chilimateMigrated = true;
-        return;
-      }
-
-      await applyPendingMigrations(client);
-      globalForDb.__chilimateMigrated = true;
-    } finally {
+      await client.query("begin");
       try {
-        await client.query("reset lock_timeout");
-        await client.query("reset statement_timeout");
-      } catch {
-        // ignore
-      }
-      if (locked) {
+        await client.query("set local lock_timeout = '8s'");
+        await client.query("set local statement_timeout = '20s'");
+        await client.query("select pg_advisory_xact_lock(7272741)");
+        await applyPendingMigrations(client);
+        await client.query("commit");
+        globalForDb.__chilimateMigrated = true;
+      } catch (error) {
         try {
-          await client.query("select pg_advisory_unlock(7272741)");
+          await client.query("rollback");
         } catch {
           // ignore
         }
+        if (await migrationsFullyApplied(client)) {
+          globalForDb.__chilimateMigrated = true;
+          return;
+        }
+        throw error;
       }
+    } finally {
       client.release();
     }
   })().catch((error: unknown) => {
