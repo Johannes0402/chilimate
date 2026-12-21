@@ -200,11 +200,11 @@ export async function importDataDump(dump: DataDump): Promise<{
              funding, direction, status, paid_by_name, transaction_date,
              created_by, approved_by, approved_at, created_at,
              receipt_name, receipt_mime, claim_id,
-             reimbursed_at, reimbursed_by
+             reimbursed_at, reimbursed_by, corrected_by, corrected_at
            ) values (
              $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15::timestamptz,
              coalesce($16::timestamptz, now()), coalesce($17,''), coalesce($18,''),
-             $19, $20::timestamptz, $21
+             $19, $20::timestamptz, $21, $22, $23::timestamptz
            )
            on conflict (id) do nothing`,
           [
@@ -229,6 +229,8 @@ export async function importDataDump(dump: DataDump): Promise<{
             row.claim_id ?? null,
             row.reimbursed_at ?? null,
             row.reimbursed_by ?? null,
+            row.corrected_by ?? null,
+            row.corrected_at ?? null,
           ],
         );
       }

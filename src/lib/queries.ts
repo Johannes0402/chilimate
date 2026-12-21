@@ -108,6 +108,7 @@ export async function listTransactions(status?: string) {
            t.transaction_date, t.created_by, t.approved_by, t.approved_at,
            t.created_at, t.receipt_name, t.receipt_mime, t.claim_id,
            t.reimbursed_at, t.reimbursed_by,
+           t.corrected_by, t.corrected_at,
            approver.name as approved_by_name,
            reimburser.name as reimbursed_by_name,
            exists(

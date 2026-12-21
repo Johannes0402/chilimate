@@ -63,6 +63,8 @@ export type LedgerTransaction = {
   reimbursed_at?: string | null;
   reimbursed_by?: string | null;
   reimbursed_by_name?: string | null;
+  corrected_by?: string | null;
+  corrected_at?: string | null;
 };
 
 export type BudgetItem = {

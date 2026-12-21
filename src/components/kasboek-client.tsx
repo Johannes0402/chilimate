@@ -26,6 +26,14 @@ import {
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
   APP_CURRENCIES,
   CATEGORIES,
   currencyLabel,
@@ -64,6 +72,19 @@ function isRepayableAdvance(t: LedgerTransaction) {
     t.funding === "voorgeschoten" &&
     t.direction === "uit"
   );
+}
+
+function isDuesMirror(t: LedgerTransaction) {
+  return t.category === "Jaarbijdrage" || t.description.includes("due:");
+}
+
+function canCorrect(user: SessionUser, t: LedgerTransaction) {
+  if (isDuesMirror(t)) return false;
+  return user.role === "admin" || t.created_by === user.id;
+}
+
+function needsOtherAdmin(user: SessionUser, t: LedgerTransaction) {
+  return t.created_by === user.id || t.corrected_by === user.id;
 }
 
 function StatusBadge({ t }: { t: LedgerTransaction }) {
@@ -127,6 +148,7 @@ export function KasboekClient({
   const [receiptName, setReceiptName] = useState<string>("");
   const [showTips, setShowTips] = useState(false);
   const [dualInvestorAck, setDualInvestorAck] = useState(false);
+  const [editing, setEditing] = useState<LedgerTransaction | null>(null);
 
   const selectedClaim =
     claimId !== NONE_CLAIM
@@ -694,9 +716,20 @@ export function KasboekClient({
                     <span className="text-xs text-muted-foreground">Geen bijlage</span>
                   )}
                 </div>
+                {canCorrect(user, t) ? (
+                  <div className="mt-3">
+                    <Button
+                      className="h-11 w-full"
+                      variant="outline"
+                      onClick={() => setEditing(t)}
+                    >
+                      Aanpassen
+                    </Button>
+                  </div>
+                ) : null}
                 {user.role === "admin" && t.status === "pending" ? (
                   <div className="mt-3 flex gap-2">
-                    {t.created_by !== user.id ? (
+                    {!needsOtherAdmin(user, t) ? (
                       <>
                         <Button
                           className="h-11 flex-1"
@@ -753,7 +786,7 @@ export function KasboekClient({
                 <TableHead>Details</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead className="text-right">USD</TableHead>
-                {user.role === "admin" ? <TableHead /> : null}
+                <TableHead />
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -767,7 +800,7 @@ export function KasboekClient({
                 rows.map((t) => (
                   <TableRow key={t.id}>
                     <TableCell>{formatDate(t.transaction_date)}</TableCell>
-                    <TableCell>
+                    <TableCell className="max-w-[28rem] whitespace-normal">
                       <p className="font-medium">
                         {t.direction === "in" ? "+" : "−"} {t.category}
                       </p>
@@ -793,15 +826,26 @@ export function KasboekClient({
                         <p className="mt-1 text-xs text-muted-foreground">Geen bijlage</p>
                       )}
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="whitespace-normal">
                       <StatusBadge t={t} />
                     </TableCell>
                     <TableCell className="text-right font-medium">
                       {money(t.amount_usd)}
                     </TableCell>
-                    {user.role === "admin" ? (
-                      <TableCell className="text-right">
-                        {t.status === "pending" && t.created_by !== user.id ? (
+                    <TableCell className="text-right whitespace-nowrap">
+                      <div className="flex flex-col items-end gap-2">
+                        {canCorrect(user, t) ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setEditing(t)}
+                          >
+                            Aanpassen
+                          </Button>
+                        ) : null}
+                        {user.role === "admin" &&
+                        t.status === "pending" &&
+                        !needsOtherAdmin(user, t) ? (
                           <div className="flex justify-end gap-2">
                             <Button size="sm" onClick={() => review(t.id, "approved")}>
                               Goed
@@ -814,11 +858,13 @@ export function KasboekClient({
                               Af
                             </Button>
                           </div>
-                        ) : t.status === "pending" && t.created_by === user.id ? (
-                          <p className="text-xs text-muted-foreground">
+                        ) : user.role === "admin" &&
+                          t.status === "pending" &&
+                          needsOtherAdmin(user, t) ? (
+                          <p className="max-w-[9rem] whitespace-normal text-xs text-muted-foreground">
                             Wacht op andere admin
                           </p>
-                        ) : isRepayableAdvance(t) ? (
+                        ) : user.role === "admin" && isRepayableAdvance(t) ? (
                           t.reimbursed_at ? (
                             <Button
                               size="sm"
@@ -836,8 +882,8 @@ export function KasboekClient({
                             </Button>
                           )
                         ) : null}
-                      </TableCell>
-                    ) : null}
+                      </div>
+                    </TableCell>
                   </TableRow>
                 ))
               )}
@@ -854,6 +900,265 @@ export function KasboekClient({
       >
         +
       </button>
+
+      <CorrectionDialog
+        booking={editing}
+        fxRates={fxRates}
+        onClose={() => setEditing(null)}
+        onSaved={() => {
+          setEditing(null);
+          router.refresh();
+        }}
+      />
     </div>
+  );
+}
+
+function CorrectionDialog({
+  booking,
+  fxRates,
+  onClose,
+  onSaved,
+}: {
+  booking: LedgerTransaction | null;
+  fxRates: FxRates;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [amount, setAmount] = useState("");
+  const [currency, setCurrency] = useState<AppCurrency>("USD");
+  const [category, setCategory] = useState<string>(CATEGORIES[0]);
+  const [direction, setDirection] = useState<"in" | "uit">("uit");
+  const [funding, setFunding] = useState<"kas" | "voorgeschoten">("kas");
+  const [paidBy, setPaidBy] = useState("");
+  const [date, setDate] = useState("");
+  const [description, setDescription] = useState("");
+  const [ack, setAck] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!booking) return;
+    setAmount(String(booking.amount));
+    setCurrency(
+      booking.currency === "EUR" || booking.currency === "NIO"
+        ? booking.currency
+        : "USD",
+    );
+    setCategory(booking.category);
+    setDirection(booking.direction);
+    setFunding(booking.funding);
+    setPaidBy(booking.paid_by_name);
+    setDate(String(booking.transaction_date).slice(0, 10));
+    setDescription(booking.description);
+    setAck(false);
+  }, [booking]);
+
+  const amountUsd = useMemo(() => {
+    const value = Number(amount);
+    if (!Number.isFinite(value) || value <= 0) return null;
+    const unchanged =
+      booking &&
+      Number(booking.amount) === value &&
+      booking.currency === currency;
+    if (unchanged) return Number(booking.amount_usd);
+    return toUsd(value, currency, fxRates);
+  }, [amount, currency, fxRates, booking]);
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    if (!booking) return;
+    if (amountUsd != null && amountUsd > 200 && !ack) {
+      toast.error(
+        "Bevestig dat betalingen boven $200 door 2 medeinvesteerders zijn goedgekeurd.",
+      );
+      return;
+    }
+    setSaving(true);
+    const result = await apiRequest<{ error?: string }>(
+      `/api/transactions/${booking.id}`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          edit: {
+            amount: Number(amount),
+            currency,
+            category,
+            direction,
+            funding,
+            paid_by_name: paidBy,
+            transaction_date: date,
+            description,
+            dual_investor_ack: ack,
+          },
+        }),
+      },
+    );
+    setSaving(false);
+    if (result.networkError) {
+      toast.error("Netwerkfout — probeer opnieuw");
+      return;
+    }
+    if (!result.ok) {
+      toast.error(result.data.error || "Aanpassen mislukt");
+      return;
+    }
+    toast.success(
+      "Boeking aangepast. Een andere admin moet opnieuw goedkeuren.",
+    );
+    onSaved();
+  }
+
+  return (
+    <Dialog open={Boolean(booking)} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Boeking aanpassen</DialogTitle>
+          <DialogDescription>
+            Corrigeer een fout, bijvoorbeeld Community-kas in plaats van
+            Voorgeschoten (privé). Na opslaan moet een andere admin de boeking
+            opnieuw goedkeuren. Tot die tijd telt een eerder goedgekeurde
+            boeking niet mee in de kas.
+          </DialogDescription>
+        </DialogHeader>
+        <form className="space-y-3" onSubmit={save}>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label>Bedrag</Label>
+              <Input
+                type="number"
+                inputMode="decimal"
+                step="0.01"
+                min="0"
+                required
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Valuta</Label>
+              <Select
+                value={currency}
+                onValueChange={(v) => setCurrency(v as AppCurrency)}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {APP_CURRENCIES.map((c) => (
+                    <SelectItem key={c} value={c}>
+                      {currencyLabel(c)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Datum</Label>
+              <Input
+                type="date"
+                required
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Categorie</Label>
+              <Select
+                value={booking?.claim_id ? CLAIM_REPAYMENT_CATEGORY : category}
+                onValueChange={setCategory}
+                disabled={Boolean(booking?.claim_id)}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {(booking?.claim_id
+                    ? [CLAIM_REPAYMENT_CATEGORY]
+                    : CATEGORIES.filter((c) => c !== CLAIM_REPAYMENT_CATEGORY)
+                  ).map((c) => (
+                    <SelectItem key={c} value={c}>
+                      {c}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Richting</Label>
+              <Select
+                value={direction}
+                onValueChange={(v) => setDirection(v as "in" | "uit")}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="uit">Uitgave</SelectItem>
+                  <SelectItem value="in">Inkomen / storting in kas</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Betaald uit</Label>
+              <Select
+                value={funding}
+                onValueChange={(v) => setFunding(v as "kas" | "voorgeschoten")}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="kas">Community-kas</SelectItem>
+                  <SelectItem value="voorgeschoten">
+                    Voorgeschoten (privé)
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+              {funding === "voorgeschoten" ? (
+                <p className="text-xs leading-relaxed text-[#6b1a12]">
+                  Na goedkeuring kan een admin dit terugboeken naar de rekening
+                  van degene die heeft voorgeschoten.
+                </p>
+              ) : null}
+            </div>
+          </div>
+          <div className="space-y-2">
+            <Label>Betaald door</Label>
+            <Input value={paidBy} onChange={(e) => setPaidBy(e.target.value)} />
+          </div>
+          <div className="space-y-2">
+            <Label>Omschrijving</Label>
+            <Textarea
+              rows={2}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+            />
+          </div>
+          {amountUsd != null && amountUsd > 200 ? (
+            <label className="flex items-start gap-3 rounded-xl border border-[#c9844c]/45 bg-[#fff8f0] p-3 text-sm">
+              <input
+                type="checkbox"
+                className="mt-1 size-4"
+                checked={ack}
+                onChange={(e) => setAck(e.target.checked)}
+              />
+              <span>
+                Ik bevestig dat deze betaling van {money(amountUsd)} is
+                goedgekeurd door 2 medeinvesteerders.
+              </span>
+            </label>
+          ) : null}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              Annuleren
+            </Button>
+            <Button type="submit" disabled={saving}>
+              {saving ? "Bezig…" : "Correctie opslaan"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
