@@ -58,6 +58,14 @@ function hasReceipt(t: LedgerTransaction) {
   return Boolean(t.receipt_name);
 }
 
+function isRepayableAdvance(t: LedgerTransaction) {
+  return (
+    t.status === "approved" &&
+    t.funding === "voorgeschoten" &&
+    t.direction === "uit"
+  );
+}
+
 function StatusBadge({ t }: { t: LedgerTransaction }) {
   return (
     <div className="space-y-1">
@@ -73,6 +81,20 @@ function StatusBadge({ t }: { t: LedgerTransaction }) {
           {t.status === "approved" ? "Door" : "Afgewezen door"} {t.approved_by_name}
           {t.approved_at ? ` · ${formatDate(t.approved_at)}` : ""}
         </p>
+      ) : null}
+      {isRepayableAdvance(t) ? (
+        t.reimbursed_at ? (
+          <div className="space-y-0.5">
+            <Badge className="bg-[var(--canopy)] text-white">Terugbetaald</Badge>
+            <p className="text-xs text-muted-foreground">
+              Afgevinkt
+              {t.reimbursed_by_name ? ` door ${t.reimbursed_by_name}` : ""}
+              {` · ${formatDate(t.reimbursed_at)}`}
+            </p>
+          </div>
+        ) : (
+          <Badge className="bg-[#b42318] text-white">Nog terug te betalen</Badge>
+        )
       ) : null}
     </div>
   );
@@ -91,7 +113,9 @@ export function KasboekClient({
 }) {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
-  const [filter, setFilter] = useState<"all" | "pending" | "approved">("all");
+  const [filter, setFilter] = useState<
+    "all" | "pending" | "approved" | "repay"
+  >("all");
   const [loading, setLoading] = useState(false);
   const [currency, setCurrency] = useState<AppCurrency>("USD");
   const [amountDraft, setAmountDraft] = useState("");
@@ -112,6 +136,11 @@ export function KasboekClient({
 
   const rows = useMemo(() => {
     if (filter === "all") return transactions;
+    if (filter === "repay") {
+      return transactions.filter(
+        (t) => isRepayableAdvance(t) && !t.reimbursed_at,
+      );
+    }
     return transactions.filter((t) => t.status === filter);
   }, [filter, transactions]);
 
@@ -248,6 +277,28 @@ export function KasboekClient({
       return;
     }
     toast.success(status === "approved" ? "Goedgekeurd" : "Afgewezen");
+    router.refresh();
+  }
+
+  async function markReimbursed(id: string, reimbursed: boolean) {
+    const result = await apiRequest<{ error?: string }>(`/api/transactions/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reimbursed }),
+    });
+    if (result.networkError) {
+      toast.error("Netwerkfout — probeer opnieuw");
+      return;
+    }
+    if (!result.ok) {
+      toast.error(result.data.error || "Mislukt");
+      return;
+    }
+    toast.success(
+      reimbursed
+        ? "Terugbetaling afgevinkt"
+        : "Weer open gezet als nog terug te betalen",
+    );
     router.refresh();
   }
 
@@ -565,8 +616,15 @@ export function KasboekClient({
       <section className="rounded-2xl border bg-card/90 p-4 shadow-sm sm:p-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <h2 className="font-heading text-lg font-semibold">Kasboek</h2>
-          <div className="grid grid-cols-3 gap-2 sm:flex">
-            {(["all", "pending", "approved"] as const).map((f) => (
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+            {(
+              [
+                ["all", "Alles"],
+                ["pending", "Te keuren"],
+                ["approved", "OK"],
+                ["repay", "Nog terug te betalen"],
+              ] as const
+            ).map(([f, label]) => (
               <Button
                 key={f}
                 size="sm"
@@ -574,7 +632,7 @@ export function KasboekClient({
                 variant={filter === f ? "default" : "outline"}
                 onClick={() => setFilter(f)}
               >
-                {f === "all" ? "Alles" : f === "pending" ? "Te keuren" : "OK"}
+                {label}
               </Button>
             ))}
           </div>
@@ -642,6 +700,26 @@ export function KasboekClient({
                       <p className="text-xs text-muted-foreground">
                         Wacht op andere admin
                       </p>
+                    )}
+                  </div>
+                ) : null}
+                {user.role === "admin" && isRepayableAdvance(t) ? (
+                  <div className="mt-3">
+                    {t.reimbursed_at ? (
+                      <Button
+                        className="h-11 w-full"
+                        variant="outline"
+                        onClick={() => markReimbursed(t.id, false)}
+                      >
+                        Terugzetten
+                      </Button>
+                    ) : (
+                      <Button
+                        className="h-11 w-full"
+                        onClick={() => markReimbursed(t.id, true)}
+                      >
+                        Terugbetaald
+                      </Button>
                     )}
                   </div>
                 ) : null}
@@ -724,6 +802,23 @@ export function KasboekClient({
                           <p className="text-xs text-muted-foreground">
                             Wacht op andere admin
                           </p>
+                        ) : isRepayableAdvance(t) ? (
+                          t.reimbursed_at ? (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => markReimbursed(t.id, false)}
+                            >
+                              Terugzetten
+                            </Button>
+                          ) : (
+                            <Button
+                              size="sm"
+                              onClick={() => markReimbursed(t.id, true)}
+                            >
+                              Terugbetaald
+                            </Button>
+                          )
                         ) : null}
                       </TableCell>
                     ) : null}

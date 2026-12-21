@@ -107,12 +107,15 @@ export async function listTransactions(status?: string) {
            t.description, t.funding, t.direction, t.status, t.paid_by_name,
            t.transaction_date, t.created_by, t.approved_by, t.approved_at,
            t.created_at, t.receipt_name, t.receipt_mime, t.claim_id,
+           t.reimbursed_at, t.reimbursed_by,
            approver.name as approved_by_name,
+           reimburser.name as reimbursed_by_name,
            exists(
              select 1 from transaction_receipts r where r.transaction_id = t.id
            ) as has_receipt
     from transactions t
-    left join users approver on approver.id = t.approved_by`;
+    left join users approver on approver.id = t.approved_by
+    left join users reimburser on reimburser.id = t.reimbursed_by`;
   if (status) {
     return sql<LedgerTransaction>(
       `${select}

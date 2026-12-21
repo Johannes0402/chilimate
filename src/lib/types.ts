@@ -59,6 +59,10 @@ export type LedgerTransaction = {
   claim_id?: string | null;
   /** Display name of the admin who approved/rejected (joined). */
   approved_by_name?: string | null;
+  /** Set when an admin checked off that a private advance was repaid. */
+  reimbursed_at?: string | null;
+  reimbursed_by?: string | null;
+  reimbursed_by_name?: string | null;
 };
 
 export type BudgetItem = {
