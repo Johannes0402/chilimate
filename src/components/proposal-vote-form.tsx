@@ -24,7 +24,7 @@ const CHOICES: Array<{
   {
     value: "nee",
     label: "Nee / tegen",
-    help: "Vereist een tegenvoorstel.",
+    help: "Een tegenvoorstel is verplicht. Dit veld is niet om de Nee te onderbouwen.",
   },
   {
     value: "groepsoverleg",
@@ -73,8 +73,15 @@ export function ProposalVoteForm({
       toast.error("Vul 3 data met tijd in voor de Portal Call.");
       return;
     }
-    setLoading(true);
     const form = new FormData(e.currentTarget);
+    const counter = String(form.get("counter_proposal") ?? "").trim();
+    if (choice === "nee" && !counter) {
+      toast.error(
+        "Bij Nee is een tegenvoorstel verplicht. Beschrijf wat jullie in plaats daarvan voorstellen, niet waarom jullie tegen zijn.",
+      );
+      return;
+    }
+    setLoading(true);
     const result = await apiRequest<{ error?: string; choice?: string }>(
       `/api/proposals/${proposalId}/vote`,
       {
@@ -125,8 +132,10 @@ export function ProposalVoteForm({
           akkoord. Tot de deadline mag iemand uit de unit de unitstem nog
           bijwerken. Als de unit al heeft gestemd, kan een ander unitlid nog
           een extra opmerking toevoegen zonder de stem te wijzigen. Bij Ok mag
-          je optioneel een opmerking meegeven. Groepsoverleg is geen Ja en geen
-          Nee.
+          je optioneel een opmerking meegeven. Bij Nee is een tegenvoorstel
+          verplicht. Dat veld is niet bedoeld om de Nee te onderbouwen, maar om
+          te zeggen wat jullie in plaats daarvan voorstellen. Groepsoverleg is
+          geen Ja en geen Nee.
         </Hint>
       )}
       <fieldset className="space-y-3">
@@ -171,14 +180,19 @@ export function ProposalVoteForm({
 
       {choice === "nee" ? (
         <div className="space-y-2">
-          <Label htmlFor="counter_proposal">Tegenvoorstel</Label>
+          <Label htmlFor="counter_proposal">Tegenvoorstel (verplicht)</Label>
+          <p className="text-sm text-muted-foreground">
+            Schrijf wat jullie unit in plaats van dit voorstel wil. Een Nee
+            zonder tegenvoorstel kan niet worden ingediend. Dit veld is geen
+            ruimte om de Nee te onderbouwen.
+          </p>
           <Textarea
             id="counter_proposal"
             name="counter_proposal"
             rows={4}
-            required={!previewOnly}
+            aria-required={!previewOnly}
             defaultValue={initialCounter ?? ""}
-            placeholder="Wat stel je in plaats hiervan voor?"
+            placeholder="Wat stellen jullie in plaats van dit voorstel voor?"
           />
         </div>
       ) : null}

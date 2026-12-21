@@ -222,7 +222,7 @@ export default async function ProposalsPage() {
       <PageIntro
         title="Voorstellen"
         description="Dien een verbeter- of investeringsvoorstel in. Stemmen gaat per investeerder-unit (zoals Ferry/Yashodra = één stem). Niet stemmen telt stilzwijgend als akkoord. Groepsoverleg is geen Ja en geen Nee."
-        hint="Partners in één unit delen één stem — geen dubbele stemmen. Bij Ok kun je optioneel een opmerking meegeven. Bij Nee is een tegenvoorstel verplicht. Bij groepsoverleg vult de aanvrager 3 momenten voor de Portal Call in; daarna geven de units hun beschikbaarheid door en begint de stemming opnieuw. Bij het indienen kun je een bijlage meesturen; die kunnen alle investeerders openen. Halverwege krijgen units die nog niet stemden een herinnering. Deadlines staan in Amsterdamse tijd."
+        hint="Partners in één unit delen één stem — geen dubbele stemmen. Bij Ok kun je optioneel een opmerking meegeven. Bij Nee is een tegenvoorstel verplicht. Dat veld is niet om de Nee te onderbouwen, maar om te zeggen wat jullie in plaats daarvan voorstellen. Bij groepsoverleg vult de aanvrager 3 momenten voor de Portal Call in; daarna geven de units hun beschikbaarheid door en begint de stemming opnieuw. Bij het indienen kun je een bijlage meesturen; die kunnen alle investeerders openen. Halverwege krijgen units die nog niet stemden een herinnering. Deadlines staan in Amsterdamse tijd."
       />
       <p className="mb-6 rounded-xl border bg-card/90 px-4 py-3 text-sm leading-relaxed">
         Elke investeerder-unit heeft één stem. Heeft iemand uit jullie unit al

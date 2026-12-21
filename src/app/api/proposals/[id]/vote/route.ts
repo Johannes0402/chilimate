@@ -63,7 +63,7 @@ export async function POST(
     const comment = (body.comment ?? "").trim().slice(0, 5_000);
     if (choice === "nee" && !counter) {
       return NextResponse.json(
-        { error: "Bij Nee is een tegenvoorstel verplicht." },
+        { error: "Bij Nee is een tegenvoorstel verplicht. Beschrijf wat jullie in plaats daarvan voorstellen, niet waarom jullie tegen zijn." },
         { status: 400 },
       );
     }
