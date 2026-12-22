@@ -18,7 +18,7 @@ select * from (values
   (
     'agree-jaarbijdrage',
     'Jaarbijdrage voor onderhoud en faciliteiten',
-    'Vanaf 2026 legt elke actieve investeerder €2.500 per jaar in (of maandelijks 1/12). Deze bijdrage dekt onderhoud van het terrein en de aanleg van benodigde faciliteiten. Dit staat los van de kapitaalinleg voor land/bouw.',
+    'Vanaf 2026 legt elke actieve investeerder €2.400 per jaar in (of maandelijks 1/12). Deze bijdrage dekt onderhoud van het terrein en de aanleg van benodigde faciliteiten. Dit staat los van de kapitaalinleg voor land/bouw.',
     10
   ),
   (
@@ -36,7 +36,7 @@ select * from (values
   (
     'agree-instap-nieuw',
     'Instap nieuwe mensen',
-    'Nieuwe mensen / open plek: €15.000 kapitaalinleg per huis of koppel binnen 24 maanden, plus €2.500 servicekosten in het 1e jaar (binnen 12 maanden). Het USD-equivalent van de inleg volgt de live EUR-koers in het portaal.',
+    'Nieuwe mensen / open plek: €15.000 kapitaalinleg per huis of koppel binnen 24 maanden, plus €2.400 servicekosten in het 1e jaar (binnen 12 maanden). Het USD-equivalent van de inleg volgt de live EUR-koers in het portaal.',
     40
   ),
   (

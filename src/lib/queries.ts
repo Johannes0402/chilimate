@@ -310,7 +310,7 @@ export async function getCommunityDueSettings() {
     getFxRates(),
   ]);
   const map = Object.fromEntries(rows.map((r) => [r.key, r.value]));
-  const annualDueEur = Number(map.annual_community_due_eur ?? 2500);
+  const annualDueEur = Number(map.annual_community_due_eur ?? 2400);
   const annualDueUsd = toUsd(annualDueEur, "EUR", rates);
   return {
     annualDueEur,

@@ -17,7 +17,7 @@ const OPEN_ITEMS = [
   "Tom: open posten zonder bedrag overgeslagen — 'deur rancho Tom' en 'afmaken vloer keuken Tom'.",
   "December-ronde $1500 per unit nog niet geboekt (alleen beleidsnoot in sheet).",
   "Lening Marius voorland €13.800 — aflossing vanaf 01-01-2027 door alle investeerders binnen 24 maanden, inclusief 3% rente over het openstaande bedrag; niet te compenseren. USD via live EUR-koers.",
-  "Instap nieuwe mensen: €15.000 / 24 maanden + €2.500 / 12 maanden servicekosten is bevestigd en als target gezet (USD via actuele EUR-koers).",
+  "Instap nieuwe mensen: €15.000 / 24 maanden + €2.400 / 12 maanden servicekosten is bevestigd en als target gezet (USD via actuele EUR-koers).",
 ].join("\n");
 
 /** Map sheet person label → investors.display_name fragment */

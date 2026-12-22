@@ -6,7 +6,7 @@ Webportaal voor de Chilamate / New Earth community op Ometepe: gedeeld overzicht
 
 - **Dashboard** met kasstand, inleg, openstaande bedragen en hero-foto van Ometepe
 - **Investeerders** — target vs gestort kapitaal
-- **Jaarbijdrage** — vanaf 2026: **€2.500 / jaar** per investeerder (of **/12** maandelijks; USD via live koers)
+- **Jaarbijdrage** — vanaf 2026: **€2.400 / jaar** per investeerder (of **/12** maandelijks; USD via live koers)
 - **Kasboek** — leden dienen in, admins keuren goed. Bij elke boeking staat het dollarbedrag ook in euro, met de huidige koers, zodat een terugbetaling in euro kan. De boeker of een admin kan een foute boeking aanpassen, bijvoorbeeld Community-kas naar Voorgeschoten (privé); daarna keurt een andere admin opnieuw goed. Een goedgekeurd voorschot vinkt een admin af wanneer het is terugbetaald; dat wijzigt de kasstand niet.
 - **Begroting** en **vergaderingen** met actiepunten
 - **Online overleg** — na een groepsoverleg zet een admin de datum vast. Het gesprek open je standaard vanuit het portaal, in een nieuw venster op meet.jit.si (een ingesloten gesprek stopt na 5 minuten; een direct gesprek kan tot 95 minuten duren). Een admin kan afwijken met een andere https-link. Investeerders krijgen een mail met de inloglink.
