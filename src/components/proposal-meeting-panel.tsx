@@ -157,9 +157,9 @@ export function ProposalMeetingPanel({
               {formatAmsterdamDateTime(slot.starts_at)} (Amsterdamse tijd)
             </p>
             <p className="mt-1 text-muted-foreground">
-              {counts.get(slot.id) ?? 0} unit
-              {(counts.get(slot.id) ?? 0) === 1 ? "" : "s"} kan
-              {(counts.get(slot.id) ?? 0) === 1 ? "" : "nen"}
+              {(counts.get(slot.id) ?? 0) === 1
+                ? "1 unit kan"
+                : `${counts.get(slot.id) ?? 0} units kunnen`}
             </p>
             {canSchedule && (counts.get(slot.id) ?? 0) === best ? (
               <Button
@@ -227,7 +227,9 @@ export function ProposalMeetingPanel({
               {response.investor_name || "Unit"}:{" "}
               {response.none_available
                 ? "geen van de 3 data"
-                : `${response.slot_ids.length} datum${response.slot_ids.length === 1 ? "" : "s"}`}
+                : response.slot_ids.length === 1
+                  ? "1 datum"
+                  : `${response.slot_ids.length} data`}
             </li>
           ))}
         </ul>
