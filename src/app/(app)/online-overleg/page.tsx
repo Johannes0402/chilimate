@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { PageIntro } from "@/components/hint";
+import { OnlineMeetingGuide } from "@/components/online-meeting-guide";
 import { Button } from "@/components/ui/button";
 import { formatAmsterdamDateTime } from "@/lib/format";
 import { listOnlineMeetings } from "@/lib/queries";
@@ -13,6 +14,7 @@ export default async function OnlineMeetingsPage() {
         title="Online overleg"
         description="Hier staan de vastgezette groepsoverleggen. Log in met je eigen account. Vanuit deze pagina open je het gesprek, tenzij een admin een andere link heeft gekozen."
       />
+      <OnlineMeetingGuide />
       {meetings.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           Er staat nog geen online overleg gepland.

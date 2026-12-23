@@ -50,8 +50,7 @@ export function OnlineMeetingCall({
       <p className="text-sm leading-relaxed">
         Open het gesprek in een nieuw venster. Een gesprek dat in het portaal
         zelf wordt ingesloten, stopt na 5 minuten. Wie de kamer start, logt bij
-        Jitsi in met Google, GitHub of Facebook. Het gesprek kan tot 95 minuten
-        duren.
+        Jitsi in met Google, GitHub of Facebook. De stappen staan hieronder.
       </p>
       <Button asChild>
         <a href={joinUrl} target="_blank" rel="noreferrer">

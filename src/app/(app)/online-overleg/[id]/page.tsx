@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { OnlineMeetingAdminForm } from "@/components/online-meeting-admin-form";
 import { OnlineMeetingCall } from "@/components/online-meeting-call";
+import { OnlineMeetingGuide } from "@/components/online-meeting-guide";
 import { Button } from "@/components/ui/button";
 import { getSessionUser } from "@/lib/auth";
 import { formatAmsterdamDateTime } from "@/lib/format";
@@ -41,6 +42,7 @@ export default async function OnlineMeetingDetailPage({
           externalUrl={meeting.external_url}
         />
       </section>
+      {meeting.call_mode === "portal" ? <OnlineMeetingGuide compact /> : null}
       {user?.role === "admin" ? (
         <OnlineMeetingAdminForm
           proposalId={meeting.proposal_id}
