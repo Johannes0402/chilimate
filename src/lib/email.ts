@@ -719,6 +719,126 @@ export async function flushPendingPortalCallMail(): Promise<MeetingMailResult | 
   });
 }
 
+const PENDING_PORTAL_CALL_CORRECTION = "pending_portal_call_correction_mail";
+
+function buildPortalCallCorrectionEmail(input: {
+  proposalId: string;
+  title: string;
+  slots: string[];
+}) {
+  const link = `${appOrigin()}/voorstellen/${input.proposalId}`;
+  const title = input.title.trim().slice(0, 200);
+  const slotLines = input.slots.map(
+    (slot, index) => `${index + 1}. ${formatAmsterdamDeadline(slot)}`,
+  );
+  const subject = `Correctie Portal Call: ${title} is om 18:11`;
+  const html = `
+    <div style="font-family:Georgia,serif;line-height:1.5;color:#1a1a1a">
+      <p>Correctie: de tijden in de eerdere mail waren onjuist. De Portal Call is niet om 11:11, maar om 18:11 Amsterdamse tijd.</p>
+      <p><strong>${escapeHtml(title)}</strong></p>
+      <p>De drie voorgestelde momenten zijn:</p>
+      <ul>
+        ${slotLines.map((line) => `<li>${escapeHtml(line)}</li>`).join("")}
+      </ul>
+      <p><a href="${escapeHtml(link)}">Open het voorstel en geef je beschikbaarheid door</a></p>
+      <p style="color:#666;font-size:13px">De link werkt alleen na inloggen met je eigen portaalaccount. Eén antwoord per investeerder-unit.</p>
+    </div>
+  `;
+  const text = [
+    "Correctie: de tijden in de eerdere mail waren onjuist. De Portal Call is niet om 11:11, maar om 18:11 Amsterdamse tijd.",
+    "",
+    title,
+    "",
+    "De drie voorgestelde momenten zijn:",
+    ...slotLines,
+    "",
+    link,
+    "",
+    "De link werkt alleen na inloggen met je eigen portaalaccount. Eén antwoord per investeerder-unit.",
+  ].join("\n");
+  return { subject, html, text, bodyForLog: text };
+}
+
+async function sendPortalCallCorrectionEmails(input: {
+  proposalId: string;
+  title: string;
+  slots: string[];
+}): Promise<MeetingMailResult> {
+  let recipients: MailRecipient[];
+  try {
+    recipients = await listActiveMailRecipients();
+  } catch (error) {
+    return {
+      configured: true,
+      attempted: 0,
+      sent: 0,
+      failed: 0,
+      error: error instanceof Error ? error.message : "Ontvangers laden mislukt.",
+    };
+  }
+  const prepared = buildPortalCallCorrectionEmail(input);
+  return sendPreparedMail({
+    kind: "proposal",
+    subject: prepared.subject,
+    html: prepared.html,
+    text: prepared.text,
+    bodyForLog: prepared.bodyForLog,
+    recipients,
+  });
+}
+
+/** Send a queued Portal Call time correction once. */
+export async function flushPendingPortalCallCorrectionMail(): Promise<MeetingMailResult | null> {
+  await readyDb();
+  const claimed = await sql<{ value: string }>(
+    `delete from settings where key = $1 returning value`,
+    [PENDING_PORTAL_CALL_CORRECTION],
+  );
+  const proposalId = claimed[0]?.value?.trim();
+  if (!proposalId) return null;
+
+  const rows = await sql<{
+    id: string;
+    title: string;
+    status: string;
+    meeting_status: string | null;
+    vote_round: number;
+  }>(
+    `select id, title, status, meeting_status, vote_round
+     from proposals where id = $1::text limit 1`,
+    [proposalId],
+  );
+  const proposal = rows[0];
+  if (!proposal || proposal.status !== "open" || proposal.meeting_status !== "collecting") {
+    return {
+      configured: true,
+      attempted: 0,
+      sent: 0,
+      failed: 0,
+      error: "Portal Call staat niet meer open voor beschikbaarheid.",
+    };
+  }
+  const slots = await sql<{ starts_at: string }>(
+    `select starts_at from proposal_meeting_slots
+     where proposal_id = $1::text and vote_round = $2::int
+     order by sort_order`,
+    [proposal.id, proposal.vote_round],
+  );
+  const result = await sendPortalCallCorrectionEmails({
+    proposalId: proposal.id,
+    title: proposal.title,
+    slots: slots.map((slot) => slot.starts_at),
+  });
+  if (result.sent === 0) {
+    await sql(
+      `insert into settings (key, value) values ($1, $2)
+       on conflict (key) do update set value = excluded.value`,
+      [PENDING_PORTAL_CALL_CORRECTION, proposalId],
+    );
+  }
+  return result;
+}
+
 /** Notify all active members that a proposal is live (title + link only). */
 export async function sendProposalLiveEmails(input: {
   proposalId: string;
