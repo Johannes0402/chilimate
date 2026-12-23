@@ -4,6 +4,7 @@ import { BootWait } from "@/components/boot-wait";
 import { LoginForm } from "@/components/login-form";
 import { countUsers, getSessionUser } from "@/lib/auth";
 import { safeOnlineMeetingNext } from "@/lib/online-meeting";
+import { processProposalJobs } from "@/lib/proposal-jobs";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +26,9 @@ export default async function LoginPage({
   let bootError = false;
   try {
     needsSetup = (await countUsers()) === 0;
+    if (!needsSetup) {
+      await processProposalJobs().catch(() => undefined);
+    }
   } catch {
     bootError = true;
   }

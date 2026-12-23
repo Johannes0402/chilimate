@@ -42,7 +42,7 @@ export async function startGroupMeeting(input: {
   slots: string[];
 }) {
   const existing = await listProposalMeetingSlots(input.proposalId, input.voteRound);
-  if (existing.length > 0) return existing;
+  if (existing.length > 0) return { slots: existing, started: false };
 
   try {
     for (const [index, startsAt] of input.slots.entries()) {
@@ -55,7 +55,7 @@ export async function startGroupMeeting(input: {
     }
   } catch (error) {
     const raced = await listProposalMeetingSlots(input.proposalId, input.voteRound);
-    if (raced.length === 3) return raced;
+    if (raced.length === 3) return { slots: raced, started: false };
     throw error;
   }
   await sql(
@@ -67,7 +67,10 @@ export async function startGroupMeeting(input: {
      where id = $1::text and status = 'open'`,
     [input.proposalId, input.investorId],
   );
-  return listProposalMeetingSlots(input.proposalId, input.voteRound);
+  return {
+    slots: await listProposalMeetingSlots(input.proposalId, input.voteRound),
+    started: true,
+  };
 }
 
 export async function saveMeetingAvailability(input: {

@@ -1,5 +1,8 @@
 import { sql } from "@/lib/db";
-import { sendProposalReminderEmails } from "@/lib/email";
+import {
+  flushPendingPortalCallMail,
+  sendProposalReminderEmails,
+} from "@/lib/email";
 import {
   countActiveInvestorUnits,
   listProposalVotes,
@@ -109,6 +112,18 @@ export async function processProposalJobs(now = new Date()): Promise<JobStats> {
     reminderMailSent: 0,
     errors: [],
   };
+
+  try {
+    const pendingMail = await flushPendingPortalCallMail();
+    if (pendingMail?.error) stats.errors.push(pendingMail.error);
+    if (pendingMail) stats.reminderMailSent += pendingMail.sent;
+  } catch (error) {
+    stats.errors.push(
+      error instanceof Error
+        ? `Portal Call-mail: ${error.message}`
+        : "Portal Call-mail mislukt.",
+    );
+  }
 
   let open: Proposal[];
   try {

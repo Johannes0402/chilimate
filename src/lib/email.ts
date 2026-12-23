@@ -1,4 +1,5 @@
 import { sql } from "@/lib/db";
+import { formatAmsterdamDeadline } from "@/lib/format";
 import { newId } from "@/lib/ids";
 import { readyDb } from "@/lib/queries";
 import type { OutboundEmailKind, SessionUser } from "@/lib/types";
@@ -590,6 +591,131 @@ export async function sendOnlineMeetingEmails(input: {
     bodyForLog: prepared.bodyForLog,
     recipients,
     actor: input.actor,
+  });
+}
+
+function buildPortalCallAvailabilityEmail(input: {
+  proposalId: string;
+  title: string;
+  slots: string[];
+}) {
+  const link = `${appOrigin()}/voorstellen/${input.proposalId}`;
+  const title = input.title.trim().slice(0, 200);
+  const slotLines = input.slots.map(
+    (slot, index) => `${index + 1}. ${formatAmsterdamDeadline(slot)}`,
+  );
+  const subject = `Portal Call: geef je beschikbaarheid door — ${title}`;
+  const html = `
+    <div style="font-family:Georgia,serif;line-height:1.5;color:#1a1a1a">
+      <p>Er is groepsoverleg aangevraagd via een Portal Call. De Ja/Nee-stemming is gepauzeerd.</p>
+      <p><strong>${escapeHtml(title)}</strong></p>
+      <p>Geef in het portaal aan op welke van deze momenten jullie unit kan:</p>
+      <ul>
+        ${slotLines.map((line) => `<li>${escapeHtml(line)}</li>`).join("")}
+      </ul>
+      <p><a href="${escapeHtml(link)}">Open het voorstel en kies de data</a></p>
+      <p style="color:#666;font-size:13px">De link werkt alleen na inloggen met je eigen portaalaccount. Eén antwoord per investeerder-unit.</p>
+    </div>
+  `;
+  const text = [
+    "Er is groepsoverleg aangevraagd via een Portal Call. De Ja/Nee-stemming is gepauzeerd.",
+    "",
+    title,
+    "",
+    "Geef in het portaal aan op welke van deze momenten jullie unit kan:",
+    ...slotLines,
+    "",
+    link,
+    "",
+    "De link werkt alleen na inloggen met je eigen portaalaccount. Eén antwoord per investeerder-unit.",
+  ].join("\n");
+  return { subject, html, text, bodyForLog: text };
+}
+
+/** Ask every active member to pick Portal Call dates. Fail-soft: never throws. */
+export async function sendPortalCallAvailabilityEmails(input: {
+  proposalId: string;
+  title: string;
+  slots: string[];
+  actor?: SessionUser | null;
+}): Promise<MeetingMailResult> {
+  let recipients: MailRecipient[];
+  try {
+    recipients = await listActiveMailRecipients();
+  } catch (error) {
+    return {
+      configured: true,
+      attempted: 0,
+      sent: 0,
+      failed: 0,
+      error: error instanceof Error ? error.message : "Ontvangers laden mislukt.",
+    };
+  }
+  const prepared = buildPortalCallAvailabilityEmail(input);
+  return sendPreparedMail({
+    kind: "proposal",
+    subject: prepared.subject,
+    html: prepared.html,
+    text: prepared.text,
+    bodyForLog: prepared.bodyForLog,
+    recipients,
+    actor: input.actor,
+  });
+}
+
+const PENDING_PORTAL_CALL_MAIL = "pending_portal_call_mail";
+
+/** Queue one availability mail for a Portal Call that was already requested. */
+export async function queuePortalCallAvailabilityMail(proposalId: string) {
+  await readyDb();
+  await sql(
+    `insert into settings (key, value) values ($1, $2)
+     on conflict (key) do update set value = excluded.value`,
+    [PENDING_PORTAL_CALL_MAIL, proposalId],
+  );
+}
+
+/** Send a queued Portal Call availability mail once. */
+export async function flushPendingPortalCallMail(): Promise<MeetingMailResult | null> {
+  await readyDb();
+  const claimed = await sql<{ value: string }>(
+    `delete from settings where key = $1 returning value`,
+    [PENDING_PORTAL_CALL_MAIL],
+  );
+  const proposalId = claimed[0]?.value?.trim();
+  if (!proposalId) return null;
+
+  const rows = await sql<{
+    id: string;
+    title: string;
+    status: string;
+    meeting_status: string | null;
+    vote_round: number;
+  }>(
+    `select id, title, status, meeting_status, vote_round
+     from proposals where id = $1::text limit 1`,
+    [proposalId],
+  );
+  const proposal = rows[0];
+  if (!proposal || proposal.status !== "open" || proposal.meeting_status !== "collecting") {
+    return {
+      configured: true,
+      attempted: 0,
+      sent: 0,
+      failed: 0,
+      error: "Portal Call staat niet meer open voor beschikbaarheid.",
+    };
+  }
+  const slots = await sql<{ starts_at: string }>(
+    `select starts_at from proposal_meeting_slots
+     where proposal_id = $1::text and vote_round = $2::int
+     order by sort_order`,
+    [proposal.id, proposal.vote_round],
+  );
+  return sendPortalCallAvailabilityEmails({
+    proposalId: proposal.id,
+    title: proposal.title,
+    slots: slots.map((slot) => slot.starts_at),
   });
 }
 

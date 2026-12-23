@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { AuthError, requireUser } from "@/lib/auth";
 import { sql } from "@/lib/db";
+import { sendPortalCallAvailabilityEmails } from "@/lib/email";
 import { newId } from "@/lib/ids";
 import { processProposalJobs } from "@/lib/proposal-jobs";
 import {
@@ -103,6 +104,7 @@ export async function POST(
       );
     }
 
+    let mail: { sent: number; error?: string } | undefined;
     if (choice === "groepsoverleg") {
       const existing = await listProposalMeetingSlots(id, proposal.vote_round);
       if (existing.length === 0) {
@@ -110,12 +112,29 @@ export async function POST(
         if ("error" in slots) {
           return NextResponse.json({ error: slots.error }, { status: 400 });
         }
-        await startGroupMeeting({
+        const started = await startGroupMeeting({
           proposalId: id,
           voteRound: proposal.vote_round,
           investorId: membership.investor_id,
           slots,
         });
+        if (started.started) {
+          try {
+            const result = await sendPortalCallAvailabilityEmails({
+              proposalId: id,
+              title: proposal.title,
+              slots: started.slots.map((slot) => slot.starts_at),
+              actor: user,
+            });
+            mail = { sent: result.sent, error: result.error };
+          } catch (error) {
+            console.error("portal call mail failed", error);
+            mail = {
+              sent: 0,
+              error: "Groepsoverleg opgeslagen; e-mail mislukt.",
+            };
+          }
+        }
       }
     }
 
@@ -145,6 +164,7 @@ export async function POST(
       ok: true,
       choice,
       investor_name: membership.investor_name,
+      email: mail,
     });
   } catch (error) {
     if (error instanceof AuthError) {

@@ -82,7 +82,11 @@ export function ProposalVoteForm({
       return;
     }
     setLoading(true);
-    const result = await apiRequest<{ error?: string; choice?: string }>(
+    const result = await apiRequest<{
+      error?: string;
+      choice?: string;
+      email?: { sent?: number; error?: string };
+    }>(
       `/api/proposals/${proposalId}/vote`,
       {
         method: "POST",
@@ -108,7 +112,9 @@ export function ProposalVoteForm({
 
     toast.success(
       choice === "groepsoverleg"
-        ? "Groepsoverleg aangevraagd. De stemming is gepauzeerd."
+        ? result.data.email?.error
+          ? "Groepsoverleg aangevraagd. De mail aan de leden is niet verstuurd."
+          : "Groepsoverleg aangevraagd. De leden krijgen een mail om hun beschikbaarheid door te geven."
         : initialChoice
           ? "Stem bijgewerkt"
           : "Stem opgeslagen — bedankt",
