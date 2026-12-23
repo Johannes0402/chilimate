@@ -16,6 +16,7 @@ import {
   formatAmsterdamDateTime,
   formatAmsterdamDeadline,
 } from "@/lib/format";
+import { meetingMajorityNeeded } from "@/lib/proposal-meeting";
 import { processProposalJobs } from "@/lib/proposal-jobs";
 import {
   countActiveInvestorUnits,
@@ -25,6 +26,7 @@ import {
   listActiveInvestorUnits,
   listChildProposals,
   listProposalAttachments,
+  listProposalMeetingAdminResponses,
   listProposalMeetingResponses,
   listProposalMeetingSlots,
   listProposalVoteComments,
@@ -77,15 +79,20 @@ export default async function ProposalDetailPage({
       listProposalVoteHistory(id),
     ]);
   const meetingOpen = proposalMeetingOpen(proposal);
-  const [meetingSlots, meetingResponses] = meetingOpen
+  const [meetingSlots, meetingResponses, adminMeetingResponses] = meetingOpen
     ? await Promise.all([
         listProposalMeetingSlots(id, proposal.vote_round),
         listProposalMeetingResponses(id, proposal.vote_round),
+        listProposalMeetingAdminResponses(id, proposal.vote_round),
       ])
-    : [[], []];
+    : [[], [], []];
   const myMeeting = membership
     ? meetingResponses.find((row) => row.investor_id === membership.investor_id)
-    : undefined;
+    : isAdmin
+      ? adminMeetingResponses.find((row) => row.user_id === user?.id)
+      : undefined;
+  const adminAnswered = Boolean(myMeeting);
+  const neededMeetingResponses = meetingMajorityNeeded(activeUnits);
   const chosenSlot = proposal.meeting_chosen_slot_id
     ? await getProposalMeetingSlot(proposal.meeting_chosen_slot_id)
     : null;
@@ -236,10 +243,16 @@ export default async function ProposalDetailPage({
           proposalId={proposal.id}
           slots={meetingSlots}
           responses={meetingResponses}
+          adminResponses={adminMeetingResponses}
           mySlotIds={myMeeting?.slot_ids ?? []}
           myNoneAvailable={Boolean(myMeeting?.none_available)}
-          canAnswer={Boolean(membership)}
+          canAnswer={Boolean(membership) || isAdmin}
+          answerAsAdmin={isAdmin && !membership}
           canSchedule={isAdmin}
+          adminAnswered={adminAnswered}
+          answeredCount={meetingResponses.length}
+          unitCount={activeUnits}
+          neededCount={neededMeetingResponses}
         />
       ) : null}
 
@@ -333,7 +346,8 @@ export default async function ProposalDetailPage({
           <h2 className="font-heading text-xl font-semibold">Tijdens het groepsoverleg</h2>
           <p className="mt-2 text-sm leading-relaxed">
             Stilte telt nu niet als akkoord. Geef eerst aan op welke data jullie
-            unit kan voor de Portal Call. Daarna begint een nieuwe Ja/Nee-ronde.
+            kunnen voor de Portal Call. Een admin zet de datum pas vast als er
+            genoeg reacties zijn. Daarna begint een nieuwe Ja/Nee-ronde.
           </p>
           {myVote ? (
             <p className="mt-2 text-sm text-muted-foreground">
@@ -540,7 +554,7 @@ export default async function ProposalDetailPage({
       ) : (
         <p className="mt-6 text-sm text-muted-foreground">
           {meetingOpen
-            ? "Tijdens het groepsoverleg geef je per unit aan op welke data jullie kunnen. De Ja/Nee-stemmen van deze ronde blijven tot de nieuwe ronde alleen voor admins zichtbaar."
+            ? "Tijdens het groepsoverleg geef je aan op welke data je kunt. De Ja/Nee-stemmen van deze ronde blijven tot de nieuwe ronde alleen voor admins zichtbaar."
             : "Tijdens de open stemronde zie je of jouw unit al gestemd heeft, en kun je als unitlid nog een opmerking toevoegen. Wie wat stemde, wordt zichtbaar na afronden — admins zien het al tijdens de ronde."}
         </p>
       )}

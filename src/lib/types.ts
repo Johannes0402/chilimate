@@ -235,6 +235,14 @@ export type ProposalMeetingResponse = {
   slot_ids: string[];
 };
 
+export type ProposalMeetingAdminResponse = {
+  user_id: string;
+  admin_name?: string;
+  none_available: boolean;
+  updated_at: string;
+  slot_ids: string[];
+};
+
 export type ProposalVoteHistory = ProposalVote & {
   vote_round: number;
 };

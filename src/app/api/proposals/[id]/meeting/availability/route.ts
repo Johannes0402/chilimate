@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { AuthError, requireUser } from "@/lib/auth";
-import { saveMeetingAvailability } from "@/lib/proposal-meeting";
+import {
+  saveAdminMeetingAvailability,
+  saveMeetingAvailability,
+} from "@/lib/proposal-meeting";
 import {
   getInvestorMembership,
   getProposal,
@@ -29,7 +32,7 @@ export async function POST(
     }
 
     const membership = await getInvestorMembership(user.id);
-    if (!membership) {
+    if (!membership && user.role !== "admin") {
       return NextResponse.json(
         { error: "Je account is niet gekoppeld aan een investeerder-unit." },
         { status: 403 },
@@ -49,14 +52,22 @@ export async function POST(
     const slotIds = Array.isArray(body.slot_ids)
       ? body.slot_ids.filter((value): value is string => typeof value === "string")
       : [];
-    const saved = await saveMeetingAvailability({
-      proposalId: id,
-      voteRound: proposal.vote_round,
-      investorId: membership.investor_id,
-      userId: user.id,
-      slotIds,
-      noneAvailable: body.none_available === true,
-    });
+    const saved = membership
+      ? await saveMeetingAvailability({
+          proposalId: id,
+          voteRound: proposal.vote_round,
+          investorId: membership.investor_id,
+          userId: user.id,
+          slotIds,
+          noneAvailable: body.none_available === true,
+        })
+      : await saveAdminMeetingAvailability({
+          proposalId: id,
+          voteRound: proposal.vote_round,
+          userId: user.id,
+          slotIds,
+          noneAvailable: body.none_available === true,
+        });
     if ("error" in saved) {
       return NextResponse.json({ error: saved.error }, { status: 400 });
     }

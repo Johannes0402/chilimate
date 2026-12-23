@@ -7,6 +7,7 @@ import {
 } from "@/lib/online-meeting";
 import { scheduleMeetingAndRestart } from "@/lib/proposal-meeting";
 import {
+  getInvestorMembership,
   getProposal,
   getProposalMeetingSlot,
   proposalMeetingOpen,
@@ -27,6 +28,7 @@ export async function POST(
       slot_id?: string;
       call_mode?: string;
       external_url?: string;
+      confirmed?: unknown;
     };
     try {
       body = await readJsonLimited(request, 4_096);
@@ -69,6 +71,7 @@ export async function POST(
     }
 
     const slot = await getProposalMeetingSlot(slotId);
+    const membership = await getInvestorMembership(admin.id);
     const scheduled = await scheduleMeetingAndRestart({
       proposalId: id,
       voteRound: proposal.vote_round,
@@ -76,6 +79,9 @@ export async function POST(
       votingDays: proposal.voting_days,
       callMode,
       externalUrl,
+      adminUserId: admin.id,
+      adminInvestorId: membership?.investor_id ?? null,
+      confirmed: body.confirmed === true,
     });
     if ("error" in scheduled) {
       return NextResponse.json({ error: scheduled.error }, { status: 400 });

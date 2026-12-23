@@ -39,6 +39,7 @@ function outcomeLabel(proposal: Proposal) {
 function ProposalCard({
   proposal,
   hasVoteRight,
+  canGivePreference,
   voteLines,
   activeUnits,
   nowIso,
@@ -46,6 +47,7 @@ function ProposalCard({
 }: {
   proposal: Proposal;
   hasVoteRight: boolean;
+  canGivePreference: boolean;
   voteLines?: ProposalVoteSummary[];
   activeUnits: number;
   nowIso: string;
@@ -88,7 +90,7 @@ function ProposalCard({
         ) : (
           <Badge variant="secondary">Open</Badge>
         )}
-        {meetingOpen && hasVoteRight && !meetingAnswered ? (
+        {meetingOpen && canGivePreference && !meetingAnswered ? (
           <span className="rounded-full bg-[#fff1e0] px-2 py-0.5 text-xs font-medium text-[#6b3408]">
             Beschikbaarheid nodig
           </span>
@@ -114,8 +116,12 @@ function ProposalCard({
           </p>
           <p className="mt-0.5 text-xs text-[#6b3408]">
             {meetingAnswered
-              ? "Jullie beschikbaarheid is doorgegeven. De Ja/Nee-stemming start opnieuw na de datum van de Portal Call."
-              : "Geef aan op welke van de 3 data jullie unit kan voor de Portal Call."}
+              ? hasVoteRight
+                ? "Jullie beschikbaarheid is doorgegeven. De Ja/Nee-stemming start opnieuw na de datum van de Portal Call."
+                : "Jouw beschikbaarheid is doorgegeven. De datum kan vast als genoeg units hebben gereageerd."
+              : hasVoteRight
+                ? "Geef aan op welke van de 3 data jullie unit kan voor de Portal Call."
+                : "Geef aan op welke van de 3 data jij kunt voor de Portal Call."}
           </p>
         </div>
       ) : proposal.status === "open" && unitVoted ? (
@@ -165,7 +171,7 @@ function ProposalCard({
       ) : null}
       <Button variant="link" className="mt-2 h-auto px-0">
         {meetingOpen
-          ? hasVoteRight
+          ? canGivePreference
             ? meetingAnswered
               ? "Bekijk groepsoverleg →"
               : "Geef beschikbaarheid door →"
@@ -222,7 +228,7 @@ export default async function ProposalsPage() {
       <PageIntro
         title="Voorstellen"
         description="Dien een verbeter- of investeringsvoorstel in. Stemmen gaat per investeerder-unit (zoals Ferry/Yashodra = één stem). Niet stemmen telt stilzwijgend als akkoord. Groepsoverleg is geen Ja en geen Nee."
-        hint="Partners in één unit delen één stem — geen dubbele stemmen. Bij Ok kun je optioneel een opmerking meegeven. Bij Nee is een tegenvoorstel verplicht. Dat veld is niet om de Nee te onderbouwen, maar om te zeggen wat jullie in plaats daarvan voorstellen. Bij groepsoverleg vult de aanvrager 3 momenten voor de Portal Call in; daarna geven de units hun beschikbaarheid door en begint de stemming opnieuw. Bij het indienen kun je een bijlage meesturen; die kunnen alle investeerders openen. Halverwege krijgen units die nog niet stemden een herinnering. Deadlines staan in Amsterdamse tijd."
+        hint="Partners in één unit delen één stem — geen dubbele stemmen. Bij Ok kun je optioneel een opmerking meegeven. Bij Nee is een tegenvoorstel verplicht. Dat veld is niet om de Nee te onderbouwen, maar om te zeggen wat jullie in plaats daarvan voorstellen. Bij groepsoverleg vult de aanvrager 3 momenten voor de Portal Call in; daarna geven units en admins hun beschikbaarheid door. Een admin zet de datum vast als genoeg units hebben gereageerd, en daarna begint de stemming opnieuw. Bij het indienen kun je een bijlage meesturen; die kunnen alle investeerders openen. Halverwege krijgen units die nog niet stemden een herinnering. Deadlines staan in Amsterdamse tijd."
       />
       <p className="mb-6 rounded-xl border bg-card/90 px-4 py-3 text-sm leading-relaxed">
         Elke investeerder-unit heeft één stem. Heeft iemand uit jullie unit al
@@ -240,7 +246,8 @@ export default async function ProposalsPage() {
         <p className="mb-6 rounded-xl border border-dashed px-4 py-3 text-sm text-muted-foreground">
           Je bent admin zonder investeerder-unit: je hebt geen stemrecht, maar
           kunt alles bekijken (inclusief voorvertoning van het stembiljet) en
-          admin-acties doen.
+          admin-acties doen. Bij een Portal Call geef je wel je eigen
+          beschikbaarheid door.
         </p>
       ) : null}
 
@@ -269,6 +276,7 @@ export default async function ProposalsPage() {
                 key={proposal.id}
                 proposal={proposal}
                 hasVoteRight={hasVoteRight}
+                canGivePreference={hasVoteRight || isAdmin}
                 voteLines={
                   isAdmin ? votesByProposal.get(proposal.id) : undefined
                 }
@@ -301,6 +309,7 @@ export default async function ProposalsPage() {
                 key={proposal.id}
                 proposal={proposal}
                 hasVoteRight={hasVoteRight}
+                canGivePreference={hasVoteRight || isAdmin}
                 voteLines={votesByProposal.get(proposal.id)}
                 activeUnits={activeUnits}
                 nowIso={nowIso}

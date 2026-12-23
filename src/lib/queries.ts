@@ -16,6 +16,7 @@ import type {
   InvestorMember,
   Proposal,
   ProposalAttachment,
+  ProposalMeetingAdminResponse,
   ProposalMeetingResponse,
   ProposalMeetingSlot,
   ProposalTally,
@@ -454,7 +455,13 @@ export async function listProposals(viewerId?: string | null) {
             (select count(*)::int from proposals c where c.parent_proposal_id = p.id) as child_count,
             (select count(*)::int from proposal_attachments a where a.proposal_id = p.id) as attachment_count,
             my.choice as my_choice,
-            (mr.investor_id is not null) as my_meeting_answered
+            (
+              mr.investor_id is not null
+              or (
+                im.investor_id is null
+                and ar.user_id is not null
+              )
+            ) as my_meeting_answered
      from proposals p
      left join users u on u.id = p.author_id
      left join proposals parent on parent.id = p.parent_proposal_id
@@ -465,6 +472,10 @@ export async function listProposals(viewerId?: string | null) {
        on mr.proposal_id = p.id
       and mr.vote_round = p.vote_round
       and mr.investor_id = im.investor_id
+     left join proposal_meeting_admin_responses ar
+       on ar.proposal_id = p.id
+      and ar.vote_round = p.vote_round
+      and ar.user_id = $1
      order by
        case when p.status = 'open' then 0 else 1 end,
        p.ends_at desc,
@@ -484,7 +495,13 @@ export async function getProposal(id: string, viewerId?: string | null) {
             (select count(*)::int from proposals c where c.parent_proposal_id = p.id) as child_count,
             (select count(*)::int from proposal_attachments a where a.proposal_id = p.id) as attachment_count,
             my.choice as my_choice,
-            (mr.investor_id is not null) as my_meeting_answered
+            (
+              mr.investor_id is not null
+              or (
+                im.investor_id is null
+                and ar.user_id is not null
+              )
+            ) as my_meeting_answered
      from proposals p
      left join users u on u.id = p.author_id
      left join users ou on ou.id = p.outcome_set_by
@@ -496,6 +513,10 @@ export async function getProposal(id: string, viewerId?: string | null) {
        on mr.proposal_id = p.id
       and mr.vote_round = p.vote_round
       and mr.investor_id = im.investor_id
+     left join proposal_meeting_admin_responses ar
+       on ar.proposal_id = p.id
+      and ar.vote_round = p.vote_round
+      and ar.user_id = $2
      where p.id = $1
      limit 1`,
     [id, viewerId ?? null],
@@ -740,13 +761,44 @@ export async function listProposalMeetingResponses(
   );
   return rows.map((row) => ({
     ...row,
-    slot_ids: Array.isArray(row.slot_ids)
-      ? row.slot_ids
-      : String(row.slot_ids ?? "")
-          .replace(/^{|}$/g, "")
-          .split(",")
-          .filter(Boolean),
+    slot_ids: parseSlotIds(row.slot_ids),
   }));
+}
+
+export async function listProposalMeetingAdminResponses(
+  proposalId: string,
+  voteRound: number,
+) {
+  await readyDb();
+  const rows = await sql<ProposalMeetingAdminResponse & { slot_ids: string[] | string }>(
+    `select r.user_id, u.name as admin_name, r.none_available, r.updated_at,
+            coalesce(
+              array_agg(a.slot_id) filter (where a.slot_id is not null),
+              '{}'
+            ) as slot_ids
+     from proposal_meeting_admin_responses r
+     join users u on u.id = r.user_id
+     left join proposal_meeting_admin_availability a
+       on a.proposal_id = r.proposal_id
+      and a.vote_round = r.vote_round
+      and a.user_id = r.user_id
+     where r.proposal_id = $1 and r.vote_round = $2
+     group by r.user_id, u.name, r.none_available, r.updated_at
+     order by u.name`,
+    [proposalId, voteRound],
+  );
+  return rows.map((row) => ({
+    ...row,
+    slot_ids: parseSlotIds(row.slot_ids),
+  }));
+}
+
+function parseSlotIds(value: string[] | string | null | undefined) {
+  if (Array.isArray(value)) return value;
+  return String(value ?? "")
+    .replace(/^{|}$/g, "")
+    .split(",")
+    .filter(Boolean);
 }
 
 export async function listProposalVoteHistory(proposalId: string) {

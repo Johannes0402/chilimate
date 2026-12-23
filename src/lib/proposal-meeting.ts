@@ -4,9 +4,14 @@ import { newId } from "@/lib/ids";
 import type { MeetingCallMode } from "@/lib/online-meeting";
 import {
   listActiveInvestorUnits,
+  listProposalMeetingAdminResponses,
   listProposalMeetingResponses,
   listProposalMeetingSlots,
 } from "@/lib/queries";
+
+export function meetingMajorityNeeded(unitCount: number) {
+  return unitCount <= 0 ? 1 : Math.floor(unitCount / 2) + 1;
+}
 
 export function parseMeetingSlots(input: unknown): string[] | { error: string } {
   if (!Array.isArray(input) || input.length !== 3) {
@@ -123,7 +128,49 @@ export async function saveMeetingAvailability(input: {
   return { ok: true as const };
 }
 
-export async function leadingMeetingSlotIds(proposalId: string, voteRound: number) {
+export async function saveAdminMeetingAvailability(input: {
+  proposalId: string;
+  voteRound: number;
+  userId: string;
+  slotIds: string[];
+  noneAvailable: boolean;
+}) {
+  const slots = await listProposalMeetingSlots(input.proposalId, input.voteRound);
+  const allowed = new Set(slots.map((slot) => slot.id));
+  const chosen = [...new Set(input.slotIds)].filter((id) => allowed.has(id));
+  if (!input.noneAvailable && chosen.length === 0) {
+    return { error: "Kies minstens één datum, of geef aan dat geen van de 3 lukt." };
+  }
+  if (input.noneAvailable && chosen.length > 0) {
+    return { error: "Kies data, of geef aan dat geen van de 3 lukt." };
+  }
+
+  await sql(
+    `insert into proposal_meeting_admin_responses
+      (proposal_id, vote_round, user_id, none_available, updated_at)
+     values ($1::text, $2::int, $3::text, $4::boolean, now())
+     on conflict (proposal_id, vote_round, user_id) do update
+       set none_available = excluded.none_available,
+           updated_at = now()`,
+    [input.proposalId, input.voteRound, input.userId, input.noneAvailable],
+  );
+  await sql(
+    `delete from proposal_meeting_admin_availability
+     where proposal_id = $1::text and vote_round = $2::int and user_id = $3::text`,
+    [input.proposalId, input.voteRound, input.userId],
+  );
+  for (const slotId of chosen) {
+    await sql(
+      `insert into proposal_meeting_admin_availability
+        (proposal_id, vote_round, user_id, slot_id)
+       values ($1::text, $2::int, $3::text, $4::text)`,
+      [input.proposalId, input.voteRound, input.userId, slotId],
+    );
+  }
+  return { ok: true as const };
+}
+
+export async function meetingSlotCounts(proposalId: string, voteRound: number) {
   const [slots, responses] = await Promise.all([
     listProposalMeetingSlots(proposalId, voteRound),
     listProposalMeetingResponses(proposalId, voteRound),
@@ -135,8 +182,42 @@ export async function leadingMeetingSlotIds(proposalId: string, voteRound: numbe
       counts.set(slotId, (counts.get(slotId) ?? 0) + 1);
     }
   }
+  return { slots, responses, counts };
+}
+
+export async function leadingMeetingSlotIds(proposalId: string, voteRound: number) {
+  const { slots, counts } = await meetingSlotCounts(proposalId, voteRound);
   const best = Math.max(0, ...counts.values());
+  if (best <= 0) return [];
   return slots.filter((slot) => (counts.get(slot.id) ?? 0) === best).map((slot) => slot.id);
+}
+
+export async function meetingScheduleReadiness(input: {
+  proposalId: string;
+  voteRound: number;
+  adminUserId: string;
+  adminInvestorId: string | null;
+}) {
+  const [{ responses, counts }, units, adminResponses] = await Promise.all([
+    meetingSlotCounts(input.proposalId, input.voteRound),
+    listActiveInvestorUnits(),
+    listProposalMeetingAdminResponses(input.proposalId, input.voteRound),
+  ]);
+  const needed = meetingMajorityNeeded(units.length);
+  const answered = responses.length;
+  const best = Math.max(0, ...counts.values());
+  const adminAnswered = input.adminInvestorId
+    ? responses.some((response) => response.investor_id === input.adminInvestorId)
+    : adminResponses.some((response) => response.user_id === input.adminUserId);
+  return {
+    answered,
+    units: units.length,
+    needed,
+    enoughResponses: answered >= needed,
+    hasLeadingAvailability: best > 0,
+    adminAnswered,
+    ready: adminAnswered && answered >= needed && best > 0,
+  };
 }
 
 export async function scheduleMeetingAndRestart(input: {
@@ -146,7 +227,32 @@ export async function scheduleMeetingAndRestart(input: {
   votingDays: number;
   callMode: MeetingCallMode;
   externalUrl: string | null;
+  adminUserId: string;
+  adminInvestorId: string | null;
+  confirmed: boolean;
 }) {
+  if (!input.confirmed) {
+    return { error: "Vink aan dat je de beschikbaarheid bevestigt en de datum vastzet." };
+  }
+  const readiness = await meetingScheduleReadiness({
+    proposalId: input.proposalId,
+    voteRound: input.voteRound,
+    adminUserId: input.adminUserId,
+    adminInvestorId: input.adminInvestorId,
+  });
+  if (!readiness.adminAnswered) {
+    return { error: "Sla eerst je eigen beschikbaarheid op." };
+  }
+  if (!readiness.enoughResponses) {
+    return {
+      error: `Vastzetten kan pas als minstens ${readiness.needed} van ${readiness.units} units hebben gereageerd.`,
+    };
+  }
+  if (!readiness.hasLeadingAvailability) {
+    return {
+      error: "Nog geen unit kan op een van deze data. Kies een datum pas als minstens één unit kan.",
+    };
+  }
   const leaders = await leadingMeetingSlotIds(input.proposalId, input.voteRound);
   if (!leaders.includes(input.slotId)) {
     return {

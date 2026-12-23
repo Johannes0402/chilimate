@@ -113,10 +113,12 @@ export default async function DashboardPage() {
                     </p>
                     <p className="mt-1 text-sm">
                       {meetingOpen
-                        ? hasVoteRight
+                        ? hasVoteRight || user?.role === "admin"
                           ? meetingAnswered
                             ? "Beschikbaarheid doorgegeven · wacht op de datum van de Portal Call"
-                            : "Geef aan op welke data jullie unit kan voor de Portal Call"
+                            : hasVoteRight
+                              ? "Geef aan op welke data jullie unit kan voor de Portal Call"
+                              : "Geef aan op welke data jij kunt voor de Portal Call"
                           : "Groepsoverleg loopt"
                         : hasVoteRight
                           ? unitVoted
