@@ -839,6 +839,103 @@ export async function flushPendingPortalCallCorrectionMail(): Promise<MeetingMai
   return result;
 }
 
+const PENDING_MEETING_BUG_MAIL = "pending_meeting_bug_mail";
+
+function buildMeetingBugEmail() {
+  const housingLink = `${appOrigin()}/voorstellen/775dab0f-0dd6-4819-9230-7991e5b4b4ec`;
+  const communityLink = `${appOrigin()}/voorstellen/5e07a949-f6db-4a9b-9cd3-abe118b401a2`;
+  const meetingLink = `${appOrigin()}/online-overleg/5e07a949-f6db-4a9b-9cd3-abe118b401a2`;
+  const subject = "Correctie: overlegdata te vroeg vastgezet";
+  const html = `
+    <div style="font-family:Georgia,serif;line-height:1.5;color:#1a1a1a">
+      <p>Door een fout in het portaal zijn twee overlegdata te vroeg vastgezet. Die fout is nu opgelost.</p>
+      <p>Een admin kan een datum pas vastzetten als de eigen beschikbaarheid is opgeslagen, genoeg units hebben gereageerd, en de admin dat met een vinkje bevestigt.</p>
+      <p>Wat er misging:</p>
+      <ul>
+        <li>Bij <strong>Focus op bewoonbaar maken</strong> is 28 december 2026 om 12:27 vastgezet, terwijl nog geen enkele unit beschikbaarheid had doorgegeven.</li>
+        <li>Bij <strong>Community Online Overleg</strong> is 28 december 2026 om 18:11 vastgezet, terwijl nog maar één unit had gereageerd.</li>
+      </ul>
+      <p>Het moment van 28 december om 12:27 vervalt. Het overleg over het woonvoorstel nemen we mee in Community Online Overleg.</p>
+      <p>Ferry kan alleen op 28 december om 18:11 Amsterdamse tijd. Als dat iedereen schikt, houden we die datum aan. Laat het weten als 28 december om 18:11 niet lukt.</p>
+      <p>Op beide voorstellen is de Ja/Nee-stemming opnieuw open. Daar moet nog op gestemd worden. Niet stemmen telt na de deadline stilzwijgend als akkoord.</p>
+      <ul>
+        <li>Woonvoorstel: stemmen tot 6 januari 2027, 21:22 Amsterdamse tijd. <a href="${escapeHtml(housingLink)}">Open het voorstel</a></li>
+        <li>Community Online Overleg: stemmen tot 6 januari 2027, 21:42 Amsterdamse tijd. <a href="${escapeHtml(communityLink)}">Open het voorstel</a></li>
+      </ul>
+      <p><a href="${escapeHtml(meetingLink)}">Open het online overleg</a></p>
+      <p style="color:#666;font-size:13px">De links werken alleen na inloggen met je eigen portaalaccount.</p>
+    </div>
+  `;
+  const text = [
+    "Door een fout in het portaal zijn twee overlegdata te vroeg vastgezet. Die fout is nu opgelost.",
+    "",
+    "Een admin kan een datum pas vastzetten als de eigen beschikbaarheid is opgeslagen, genoeg units hebben gereageerd, en de admin dat met een vinkje bevestigt.",
+    "",
+    "Wat er misging:",
+    "- Bij Focus op bewoonbaar maken is 28 december 2026 om 12:27 vastgezet, terwijl nog geen enkele unit beschikbaarheid had doorgegeven.",
+    "- Bij Community Online Overleg is 28 december 2026 om 18:11 vastgezet, terwijl nog maar één unit had gereageerd.",
+    "",
+    "Het moment van 28 december om 12:27 vervalt. Het overleg over het woonvoorstel nemen we mee in Community Online Overleg.",
+    "",
+    "Ferry kan alleen op 28 december om 18:11 Amsterdamse tijd. Als dat iedereen schikt, houden we die datum aan. Laat het weten als 28 december om 18:11 niet lukt.",
+    "",
+    "Op beide voorstellen is de Ja/Nee-stemming opnieuw open. Daar moet nog op gestemd worden. Niet stemmen telt na de deadline stilzwijgend als akkoord.",
+    `- Woonvoorstel: stemmen tot 6 januari 2027, 21:22 Amsterdamse tijd. ${housingLink}`,
+    `- Community Online Overleg: stemmen tot 6 januari 2027, 21:42 Amsterdamse tijd. ${communityLink}`,
+    "",
+    meetingLink,
+    "",
+    "De links werken alleen na inloggen met je eigen portaalaccount.",
+  ].join("\n");
+  return { subject, html, text, bodyForLog: text };
+}
+
+/** Send the one-time correction mail about the early Portal Call locks. */
+export async function flushPendingMeetingBugMail(): Promise<MeetingMailResult | null> {
+  await readyDb();
+  const claimed = await sql<{ value: string }>(
+    `delete from settings where key = $1 returning value`,
+    [PENDING_MEETING_BUG_MAIL],
+  );
+  if (!claimed[0]?.value) return null;
+
+  let recipients: MailRecipient[];
+  try {
+    recipients = await listActiveMailRecipients();
+  } catch (error) {
+    await sql(
+      `insert into settings (key, value) values ($1, $2)
+       on conflict (key) do update set value = excluded.value`,
+      [PENDING_MEETING_BUG_MAIL, "1"],
+    );
+    return {
+      configured: true,
+      attempted: 0,
+      sent: 0,
+      failed: 0,
+      error: error instanceof Error ? error.message : "Ontvangers laden mislukt.",
+    };
+  }
+
+  const prepared = buildMeetingBugEmail();
+  const result = await sendPreparedMail({
+    kind: "proposal",
+    subject: prepared.subject,
+    html: prepared.html,
+    text: prepared.text,
+    bodyForLog: prepared.bodyForLog,
+    recipients,
+  });
+  if (result.sent === 0) {
+    await sql(
+      `insert into settings (key, value) values ($1, $2)
+       on conflict (key) do update set value = excluded.value`,
+      [PENDING_MEETING_BUG_MAIL, "1"],
+    );
+  }
+  return result;
+}
+
 /** Notify all active members that a proposal is live (title + link only). */
 export async function sendProposalLiveEmails(input: {
   proposalId: string;

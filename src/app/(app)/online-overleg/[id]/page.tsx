@@ -1,5 +1,9 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import {
+  COMMUNITY_OVERLEG_PROPOSAL_ID,
+  HOUSING_PROPOSAL_ID,
+} from "@/lib/meeting-correction";
 import { OnlineMeetingAdminForm } from "@/components/online-meeting-admin-form";
 import { OnlineMeetingCall } from "@/components/online-meeting-call";
 import { OnlineMeetingGuide } from "@/components/online-meeting-guide";
@@ -16,6 +20,9 @@ export default async function OnlineMeetingDetailPage({
   const { id } = await params;
   const user = await getSessionUser();
   const meeting = await getOnlineMeeting(id);
+  if (!meeting && id === HOUSING_PROPOSAL_ID) {
+    redirect(`/online-overleg/${COMMUNITY_OVERLEG_PROPOSAL_ID}`);
+  }
   if (!meeting) notFound();
 
   return (

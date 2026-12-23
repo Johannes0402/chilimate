@@ -16,6 +16,10 @@ import {
   formatAmsterdamDateTime,
   formatAmsterdamDeadline,
 } from "@/lib/format";
+import {
+  COMMUNITY_OVERLEG_PROPOSAL_ID,
+  HOUSING_PROPOSAL_ID,
+} from "@/lib/meeting-correction";
 import { meetingMajorityNeeded } from "@/lib/proposal-meeting";
 import { processProposalJobs } from "@/lib/proposal-jobs";
 import {
@@ -169,6 +173,27 @@ export default async function ProposalDetailPage({
           >
             Open het online overleg
           </Link>
+        </p>
+      ) : null}
+      {proposal.id === HOUSING_PROPOSAL_ID && !chosenSlot && !meetingOpen ? (
+        <p className="mt-2 text-sm leading-relaxed">
+          Het moment van 28 december om 12:27 is vervallen. Het overleg over dit
+          voorstel nemen we mee in{" "}
+          <Link
+            href={`/voorstellen/${COMMUNITY_OVERLEG_PROPOSAL_ID}`}
+            className="underline underline-offset-2"
+          >
+            Community Online Overleg
+          </Link>
+          . Ferry kan alleen op 28 december om 18:11 Amsterdamse tijd. Als dat
+          iedereen schikt, houden we die datum aan.
+        </p>
+      ) : null}
+      {proposal.id === COMMUNITY_OVERLEG_PROPOSAL_ID && chosenSlot && !meetingOpen ? (
+        <p className="mt-2 text-sm leading-relaxed">
+          Het overleg over het woonvoorstel nemen we hierin mee. Ferry kan
+          alleen op 28 december om 18:11 Amsterdamse tijd. Als dat iedereen
+          schikt, houden we die datum aan.
         </p>
       ) : null}
       {proposal.parent_proposal_id ? (

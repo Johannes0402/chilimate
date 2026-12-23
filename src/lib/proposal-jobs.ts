@@ -1,5 +1,6 @@
 import { sql } from "@/lib/db";
 import {
+  flushPendingMeetingBugMail,
   flushPendingPortalCallCorrectionMail,
   flushPendingPortalCallMail,
   sendProposalReminderEmails,
@@ -121,6 +122,9 @@ export async function processProposalJobs(now = new Date()): Promise<JobStats> {
     const correctionMail = await flushPendingPortalCallCorrectionMail();
     if (correctionMail?.error) stats.errors.push(correctionMail.error);
     if (correctionMail) stats.reminderMailSent += correctionMail.sent;
+    const bugMail = await flushPendingMeetingBugMail();
+    if (bugMail?.error) stats.errors.push(bugMail.error);
+    if (bugMail) stats.reminderMailSent += bugMail.sent;
   } catch (error) {
     stats.errors.push(
       error instanceof Error
