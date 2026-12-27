@@ -36,6 +36,7 @@ import {
 import {
   APP_CURRENCIES,
   CATEGORIES,
+  categoryLabel,
   currencyLabel,
   formatDate,
   money,
@@ -558,7 +559,7 @@ export function KasboekClient({
               <SelectContent>
                 {CATEGORIES.map((c) => (
                   <SelectItem key={c} value={c}>
-                    {c}
+                    {categoryLabel(c)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -721,7 +722,7 @@ export function KasboekClient({
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <p className="font-medium">
-                      {t.direction === "in" ? "+" : "−"} {t.category}
+                      {t.direction === "in" ? "+" : "−"} {categoryLabel(t.category)}
                     </p>
                     <p className="text-xs text-muted-foreground">
                       {formatDate(t.transaction_date)}
@@ -837,7 +838,7 @@ export function KasboekClient({
                     <TableCell>{formatDate(t.transaction_date)}</TableCell>
                     <TableCell className="max-w-[28rem] whitespace-normal">
                       <p className="font-medium">
-                        {t.direction === "in" ? "+" : "−"} {t.category}
+                        {t.direction === "in" ? "+" : "−"} {categoryLabel(t.category)}
                       </p>
                       <p className="text-xs text-muted-foreground">
                         {t.description || "—"} · {t.funding} · {t.paid_by_name}
@@ -1113,7 +1114,7 @@ function CorrectionDialog({
                     : CATEGORIES.filter((c) => c !== CLAIM_REPAYMENT_CATEGORY)
                   ).map((c) => (
                     <SelectItem key={c} value={c}>
-                      {c}
+                      {categoryLabel(c)}
                     </SelectItem>
                   ))}
                 </SelectContent>

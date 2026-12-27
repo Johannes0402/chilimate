@@ -185,6 +185,10 @@ export function formatLastSeen(value: string | Date | null | undefined) {
   return formatDateTime(d);
 }
 
+export function categoryLabel(category: string) {
+  return category === "Land" ? "Aanschaf land/grond" : category;
+}
+
 export const CATEGORIES = [
   "Land",
   "Bouw",

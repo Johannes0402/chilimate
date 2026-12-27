@@ -15,7 +15,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { getSessionUser } from "@/lib/auth";
-import { money, formatAmsterdamDeadline, formatDate, num } from "@/lib/format";
+import { categoryLabel, money, formatAmsterdamDeadline, formatDate, num } from "@/lib/format";
 import { openCommunityClaimBalances } from "@/lib/open-community-claims";
 import { processProposalJobs } from "@/lib/proposal-jobs";
 import {
@@ -212,8 +212,8 @@ export default async function DashboardPage() {
         <section className="rounded-2xl border border-border/80 bg-card/90 p-5 shadow-sm">
           <h2 className="font-heading text-xl font-semibold">Uitgaven per categorie</h2>
           <Hint>
-            Gebaseerd op goedgekeurde uitgaande transacties (USD). Land, Bouw,
-            Water en Rancho staan apart.
+            Gebaseerd op goedgekeurde uitgaande transacties (USD). Aanschaf
+            land/grond, Bouw, Water en Rancho staan apart.
           </Hint>
           <div className="mt-4 space-y-3">
             {categories.length === 0 ? (
@@ -228,7 +228,7 @@ export default async function DashboardPage() {
                   return (
                     <div key={c.category}>
                       <div className="mb-1 flex justify-between text-sm">
-                        <span>{c.category}</span>
+                        <span>{categoryLabel(c.category)}</span>
                         <span className="font-medium">{money(c.total)}</span>
                       </div>
                       <div className="h-2 overflow-hidden rounded-full bg-secondary">
@@ -273,7 +273,7 @@ export default async function DashboardPage() {
                     className="flex items-start justify-between gap-3 rounded-xl border bg-background/60 px-3 py-2.5"
                   >
                     <div>
-                      <p className="font-medium">{t.category}</p>
+                      <p className="font-medium">{categoryLabel(t.category)}</p>
                       <p className="text-xs text-muted-foreground">
                         {formatDate(t.transaction_date)} ·{" "}
                         {t.description || t.paid_by_name}
@@ -297,7 +297,7 @@ export default async function DashboardPage() {
                       <TableRow key={t.id}>
                         <TableCell>{formatDate(t.transaction_date)}</TableCell>
                         <TableCell>
-                          <p className="font-medium">{t.category}</p>
+                          <p className="font-medium">{categoryLabel(t.category)}</p>
                           <p className="text-xs text-muted-foreground">
                             {t.description || t.paid_by_name}
                           </p>
