@@ -49,8 +49,8 @@ export function OnlineMeetingCall({
     <div className="space-y-3">
       <p className="text-sm leading-relaxed">
         Open het gesprek in een nieuw venster. Een gesprek dat in het portaal
-        zelf wordt ingesloten, stopt na 5 minuten. Wie de kamer start, logt bij
-        Jitsi in met Google, GitHub of Facebook. De stappen staan hieronder.
+        zelf wordt ingesloten, stopt na 5 minuten. Vul je naam in en klik op
+        Join meeting. De stappen staan hieronder.
       </p>
       <Button asChild>
         <a href={joinUrl} target="_blank" rel="noreferrer">

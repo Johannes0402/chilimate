@@ -25,8 +25,12 @@ export function parseExternalMeetingUrl(value: unknown) {
   }
 }
 
-/** Direct meet.jit.si URL. Embedding that host disconnects the call after 5 minutes. */
+/**
+ * Direct Jitsi URL. Embedding a Jitsi host disconnects the call after 5 minutes.
+ * meet.jit.si room pages returned Cloudflare 502 on 28 Dec 2026, so portal calls
+ * open on meet.ffmuc.net instead.
+ */
 export function portalMeetingJoinUrl(roomName: string) {
   const room = roomName.replace(/[^A-Za-z0-9]/g, "");
-  return `https://meet.jit.si/${room}#config.prejoinPageEnabled=true`;
+  return `https://meet.ffmuc.net/${room}#config.prejoinPageEnabled=true`;
 }

@@ -4,7 +4,7 @@ const browsers = [
     steps: [
       "Kies Toestaan als Chrome vraagt om camera en microfoon te gebruiken.",
       "Staat er een geblokkeerd camera- of microfoonicoon in de adresbalk, klik erop, zet Camera en Microfoon op Toestaan en herlaad de pagina.",
-      "Of ga naar Instellingen, Privacy en beveiliging, Site-instellingen, en zet Camera en Microfoon voor meet.jit.si op Toestaan.",
+      "Of ga naar Instellingen, Privacy en beveiliging, Site-instellingen, en zet Camera en Microfoon voor meet.ffmuc.net op Toestaan.",
       "Wordt het inlogvenster van Google, GitHub of Facebook tegengehouden, klik dan in de adresbalk op Pop-up geblokkeerd en kies Pop-ups en omleidingen van deze site altijd toestaan.",
     ],
   },
@@ -13,7 +13,7 @@ const browsers = [
     steps: [
       "Kies Toestaan als Edge vraagt om camera en microfoon te gebruiken.",
       "Klik op het slotje of het pictogram links in de adresbalk, open Machtigingen voor deze site, en zet Camera, Microfoon en Pop-ups en omleidingen op Toestaan. Herlaad daarna de pagina.",
-      "Of ga naar Instellingen, Privacy, zoeken en services, Sitemachtigingen, Alle sites, open meet.jit.si en zet die drie op Toestaan.",
+      "Of ga naar Instellingen, Privacy, zoeken en services, Sitemachtigingen, Alle sites, open meet.ffmuc.net en zet die drie op Toestaan.",
     ],
   },
   {
@@ -21,7 +21,7 @@ const browsers = [
     steps: [
       "Kies Toestaan als Firefox vraagt om camera en microfoon te delen. Vink Deze beslissing onthouden aan als je dat wilt.",
       "Heb je eerder geblokkeerd, klik dan links in de adresbalk op het pictogram Toestemmingen, haal de blokkade weg, herlaad de pagina en kies opnieuw Toestaan.",
-      "Of ga naar Instellingen, Toestemmingen en gegevens, en zet bij Camera en bij Microfoon de site meet.jit.si op Toestaan.",
+      "Of ga naar Instellingen, Toestemmingen en gegevens, en zet bij Camera en bij Microfoon de site meet.ffmuc.net op Toestaan.",
       "Blokkeert Firefox het inlogvenster, klik dan op het pop-uppictogram in de adresbalk en kies Pop-ups toestaan voor deze website.",
     ],
   },
@@ -30,7 +30,7 @@ const browsers = [
     steps: [
       "Kies Sta toe als Safari vraagt om camera en microfoon te gebruiken.",
       "Klik in het adresveld en kies Website-instellingen. Zet Camera, Microfoon en Pop-upvensters op Sta toe.",
-      "Of ga naar Safari, Instellingen, Websites. Kies links Camera, daarna Microfoon, daarna Pop-upvensters, en zet meet.jit.si telkens op Sta toe.",
+      "Of ga naar Safari, Instellingen, Websites. Kies links Camera, daarna Microfoon, daarna Pop-upvensters, en zet meet.ffmuc.net telkens op Sta toe.",
       "Op de Mac moet Safari ook in Systeeminstellingen, Privacy en beveiliging, toegang hebben tot Camera en Microfoon.",
     ],
   },
@@ -47,7 +47,7 @@ const browsers = [
     name: "Brave",
     steps: [
       "Kies Toestaan als Brave vraagt om camera en microfoon te gebruiken. Een plugin is niet nodig.",
-      "Klik op het leeuwtje naast de adresbalk en zet Shields voor meet.jit.si omlaag, zodat het inloggen bij Jitsi kan openen.",
+      "Klik op het leeuwtje naast de adresbalk en zet Shields voor meet.ffmuc.net omlaag, zodat camera en microfoon kunnen starten.",
       "Klik op het slotje of de site-instellingen, open Site-instellingen, en zet Camera, Microfoon en Pop-ups en omleidingen op Toestaan.",
       "Vraagt Brave of Google-inloggen mag, kies dan Toestaan. Lukt de start daarna nog niet, open dezelfde gesprekslink in Chrome, Edge of Firefox.",
     ],
@@ -95,13 +95,10 @@ export function OnlineMeetingGuide({
         </li>
         <li>Vul je naam in en klik op Join meeting.</li>
         <li>
-          Wie als eerste in de kamer komt, logt bij Jitsi in met Google, GitHub
-          of Facebook. Tot die login is gedaan, blijft iedereen wachten en start
-          de call niet.
+          Vul je naam in en klik op Join meeting. Op deze Jitsi-server hoef je
+          niet in te loggen met Google, GitHub of Facebook.
         </li>
-        <li>
-          De anderen loggen niet in bij Jitsi. Zij vullen alleen hun naam in.
-        </li>
+        <li>De anderen doen hetzelfde: alleen hun naam invullen en joinen.</li>
       </ol>
 
       <h3 className="mt-5 font-heading text-base font-semibold">
@@ -131,10 +128,9 @@ export function OnlineMeetingGuide({
       </div>
 
       <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
-        Sluit andere apps die de camera gebruiken, zoals Zoom of Teams. Het
-        gesprek kan tot 95 minuten duren. Een koptelefoon voorkomt echo. Als een
-        admin een andere link heeft gekozen, volg je de instructies van die
-        dienst.
+        Sluit andere apps die de camera gebruiken, zoals Zoom of Teams. Een
+        koptelefoon voorkomt echo. Als een admin een andere link heeft gekozen,
+        volg je de instructies van die dienst.
       </p>
       <p className="mt-2 text-sm">
         <a
