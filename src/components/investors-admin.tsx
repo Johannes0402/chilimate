@@ -17,6 +17,29 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
+function LinkedAccounts({
+  labels,
+  active,
+}: {
+  labels: string[];
+  active: boolean;
+}) {
+  if (labels.length === 0) {
+    return (
+      <p className="mt-1 text-xs text-[#8a5a28]">
+        {active
+          ? "Nog geen account gekoppeld — deze unit kan nog niet stemmen."
+          : "Geen account gekoppeld."}
+      </p>
+    );
+  }
+  return (
+    <p className="mt-1 text-xs text-muted-foreground">
+      Stemrecht: {labels.join(", ")}
+    </p>
+  );
+}
+
 type InvestorRow = {
   id: string;
   display_name: string;
@@ -26,7 +49,21 @@ type InvestorRow = {
   active: boolean;
 };
 
-export function InvestorsAdmin({ investors }: { investors: InvestorRow[] }) {
+export function InvestorsAdmin({
+  investors,
+  members,
+}: {
+  investors: InvestorRow[];
+  members: { investor_id: string; user_name?: string | null; user_email?: string | null }[];
+}) {
+  const linkedByInvestor = new Map<string, string[]>();
+  for (const member of members) {
+    const label = [member.user_name, member.user_email].filter(Boolean).join(" · ");
+    if (!label) continue;
+    const current = linkedByInvestor.get(member.investor_id) ?? [];
+    current.push(label);
+    linkedByInvestor.set(member.investor_id, current);
+  }
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -68,6 +105,7 @@ export function InvestorsAdmin({ investors }: { investors: InvestorRow[] }) {
             <div className="flex items-start justify-between gap-2">
               <div>
                 <p className="font-medium">{inv.display_name}</p>
+                <LinkedAccounts labels={linkedByInvestor.get(inv.id) ?? []} active={inv.active} />
                 <p className="mt-1 text-sm text-muted-foreground">
                   Ingelegd {money(num(inv.contributed_usd ?? "0"))}
                 </p>
@@ -110,6 +148,7 @@ export function InvestorsAdmin({ investors }: { investors: InvestorRow[] }) {
               <TableRow key={inv.id} className={inv.active ? undefined : "opacity-70"}>
                 <TableCell>
                   <p className="font-medium">{inv.display_name}</p>
+                  <LinkedAccounts labels={linkedByInvestor.get(inv.id) ?? []} active={inv.active} />
                   {inv.notes ? (
                     <p className="mt-1 max-w-md text-xs text-muted-foreground whitespace-pre-wrap">
                       {inv.notes}

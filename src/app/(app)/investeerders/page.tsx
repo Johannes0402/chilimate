@@ -14,7 +14,12 @@ import {
 } from "@/components/ui/table";
 import { getSessionUser } from "@/lib/auth";
 import { money, num } from "@/lib/format";
-import { getSetting, listInvestors } from "@/lib/queries";
+import {
+  getSetting,
+  listInvestorMembers,
+  listInvestors,
+  listUsers,
+} from "@/lib/queries";
 
 function TargetCell({
   inv,
@@ -56,6 +61,12 @@ export default async function InvestorsPage() {
   const openCorrections = isAdmin
     ? await getSetting("nicarevolut_open_items")
     : null;
+  const [users, members] = isAdmin
+    ? await Promise.all([listUsers(), listInvestorMembers()])
+    : [[], []];
+  const unitByUser = new Map(
+    members.map((member) => [member.user_id, member.investor_name ?? null]),
+  );
 
   return (
     <div>
@@ -161,9 +172,18 @@ export default async function InvestorsPage() {
       {isAdmin ? (
         <div className="mt-8 space-y-6">
           <OpenCorrections items={openCorrections} />
-          <InvestorsAdmin investors={allInvestors} />
+          <InvestorsAdmin investors={allInvestors} members={members} />
           <div className="grid gap-6 lg:grid-cols-2">
-            <InvestorForm />
+            <InvestorForm
+              accounts={users
+                .filter((account) => account.active)
+                .map((account) => ({
+                  id: account.id,
+                  name: account.name,
+                  email: account.email,
+                  investorName: unitByUser.get(account.id) ?? null,
+                }))}
+            />
             <ContributionForm
               investors={investors.map((i) => ({
                 id: i.id,
