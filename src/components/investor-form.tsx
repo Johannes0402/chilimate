@@ -79,7 +79,7 @@ export function InvestorForm({ accounts }: { accounts: InvestorAccountOption[] }
         target_usd: Number(form.get("target_usd")),
         notes: form.get("notes"),
         contribution_amount: Number(form.get("contribution_amount") || 0),
-        contribution_currency: "USD",
+        contribution_currency: "EUR",
         members: payloadMembers,
       }),
     });
@@ -113,11 +113,11 @@ export function InvestorForm({ accounts }: { accounts: InvestorAccountOption[] }
         <Input id="display_name" name="display_name" required className="h-11 text-base md:h-8 md:text-sm" />
       </div>
       <div className="space-y-2">
-        <Label htmlFor="target_usd">Target (USD)</Label>
+        <Label htmlFor="target_usd">Target (EUR)</Label>
         <Input id="target_usd" name="target_usd" type="number" defaultValue={11000} required className="h-11 text-base md:h-8 md:text-sm" />
       </div>
       <div className="space-y-2">
-        <Label htmlFor="contribution_amount">Eerste inleg (USD, optioneel)</Label>
+        <Label htmlFor="contribution_amount">Eerste inleg (EUR, optioneel)</Label>
         <Input id="contribution_amount" name="contribution_amount" type="number" step="0.01" className="h-11 text-base md:h-8 md:text-sm" />
       </div>
       <div className="space-y-2">

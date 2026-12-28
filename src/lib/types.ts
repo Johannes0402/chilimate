@@ -11,13 +11,15 @@ export type Investor = {
   id: string;
   display_name: string;
   target_usd: string;
-  /** When set, target_usd is derived live from this EUR amount × current FX. */
+  /** Euro target for kapitaalinleg. The stored number is the euro amount. */
   target_eur: string | null;
   notes: string;
   active: boolean;
   sort_order: number;
   created_at: string;
   contributed_usd?: string;
+  /** Sum of kapitaalinleg in euro. Same figures as the recorded amounts. */
+  contributed_eur?: string;
 };
 
 export type Contribution = {

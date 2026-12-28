@@ -53,6 +53,11 @@ export function toUsd(amount: number, currency: AppCurrency, rates: FxRates) {
   return amount * usdMultiplier(currency, rates);
 }
 
+/** Eurobedrag omgerekend naar dollar met de meegegeven koers, alleen ter referentie. */
+export function eurToUsd(amountEur: number | string, rates: FxRates) {
+  return toUsd(num(amountEur), "EUR", rates);
+}
+
 /** Dollarbedrag omgerekend naar euro met de meegegeven koers. */
 export function usdToEur(amountUsd: number | string, rates: FxRates) {
   const usd = num(amountUsd);

@@ -218,7 +218,7 @@ try {
     }
     await client.query(
       `insert into contributions (id, investor_id, amount, currency, amount_usd, contributed_on, note)
-       values ($1,$2,$3,'USD',$3,$4,$5)`,
+       values ($1,$2,$3,'EUR',$3,$4,$5)`,
       [randomUUID(), inv.id, row.amount, row.date, row.note],
     );
     contribInserted++;

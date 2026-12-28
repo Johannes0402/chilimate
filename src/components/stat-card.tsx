@@ -4,11 +4,13 @@ export function StatCard({
   label,
   value,
   hint,
+  detail,
   tone = "default",
 }: {
   label: string;
   value: string;
   hint?: string;
+  detail?: string;
   tone?: "default" | "good" | "warn" | "lake";
 }) {
   const toneClass =
@@ -30,6 +32,9 @@ export function StatCard({
       <p className="font-heading mt-2 text-2xl font-semibold tracking-tight md:text-3xl">
         {value}
       </p>
+      {detail ? (
+        <p className="mt-1 text-xs text-muted-foreground">{detail}</p>
+      ) : null}
       {hint ? <CollapsibleHint>{hint}</CollapsibleHint> : null}
     </div>
   );

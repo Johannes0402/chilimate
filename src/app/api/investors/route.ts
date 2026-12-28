@@ -197,14 +197,17 @@ export async function POST(request: Request) {
 
     const investorId = newId();
     const rows = await sql(
-      `insert into investors (id, display_name, target_usd, notes, sort_order)
-       values ($1, $2, $3, $4, coalesce((select max(sort_order)+1 from investors), 1))
+      `insert into investors (id, display_name, target_usd, target_eur, notes, sort_order)
+       values ($1, $2, $3, $3, $4, coalesce((select max(sort_order)+1 from investors), 1))
        returning *`,
       [investorId, name, target, (body.notes?.trim() ?? "").slice(0, 2000)],
     );
     const investor = rows[0] as { id: string };
     if (contributionAmount > 0) {
-      const currency = parseCurrency(body.contribution_currency);
+      const currency =
+        body.contribution_currency == null
+          ? "EUR"
+          : parseCurrency(body.contribution_currency);
       const rates = await getFxRates({ fresh: true });
       await sql(
         `insert into contributions (id, investor_id, amount, currency, amount_usd, contributed_on, note)

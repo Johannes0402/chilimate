@@ -35,7 +35,7 @@ export async function POST(request: Request) {
     if (amount > 1_000_000_000) {
       return NextResponse.json({ error: "Bedrag is te groot." }, { status: 400 });
     }
-    const currency = parseCurrency(body.currency);
+    const currency = body.currency == null ? "EUR" : parseCurrency(body.currency);
     const rates = await getFxRates({ fresh: true });
     const rows = await sql(
       `insert into contributions (id, investor_id, amount, currency, amount_usd, contributed_on, note)

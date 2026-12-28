@@ -5,7 +5,7 @@ Webportaal voor de Chilamate / New Earth community op Ometepe: gedeeld overzicht
 ## Wat zit erin
 
 - **Dashboard** met kasstand, inleg, openstaande bedragen en hero-foto van Ometepe
-- **Investeerders** — target vs gestort kapitaal. Bij een nieuwe unit koppel je meteen de personen met naam en e-mailadres, zodat het stemrecht klopt. Een bestaand account wordt gekoppeld; een nieuw e-mailadres krijgt een lid-account met een tijdelijk wachtwoord.
+- **Investeerders** — target vs gestort kapitaal, in euro. De dollarkoers staat eronder ter referentie. Bij een nieuwe unit koppel je meteen de personen met naam en e-mailadres, zodat het stemrecht klopt. Een bestaand account wordt gekoppeld; een nieuw e-mailadres krijgt een lid-account met een tijdelijk wachtwoord.
 - **Jaarbijdrage** — vanaf 2026: **€2.400 / jaar** per investeerder (of **/12** maandelijks; USD via live koers)
 - **Kasboek** — leden dienen in, admins keuren goed. Bij elke boeking staat het dollarbedrag ook in euro, met de huidige koers, zodat een terugbetaling in euro kan. De boeker of een admin kan een foute boeking aanpassen, bijvoorbeeld Community-kas naar Voorgeschoten (privé); daarna keurt een andere admin opnieuw goed. Een goedgekeurd voorschot vinkt een admin af wanneer het is terugbetaald; dat wijzigt de kasstand niet.
 - **Begroting** en **vergaderingen** met actiepunten

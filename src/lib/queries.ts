@@ -68,8 +68,19 @@ export async function listInvestors(options?: { includeInactive?: boolean }) {
   await readyDb();
   const includeInactive = options?.includeInactive === true;
   const rates = await getFxRates();
-  const rows = await sql<Investor & { contributed_usd: string }>(
-    `select i.*, coalesce(sum(c.amount_usd), 0)::text as contributed_usd
+  const eurUsd = rates.eurUsd > 0 ? rates.eurUsd : 1;
+  const nioPerUsd = rates.nioPerUsd > 0 ? rates.nioPerUsd : 1;
+  const rows = await sql<Investor & { contributed_usd: string; contributed_eur: string }>(
+    `select i.*,
+            coalesce(sum(c.amount_usd), 0)::text as contributed_usd,
+            coalesce(sum(
+              case
+                when c.id is null then 0
+                when c.currency = 'EUR' then c.amount
+                when c.currency = 'NIO' then c.amount / $2 / $3
+                else c.amount / $3
+              end
+            ), 0)::text as contributed_eur
      from investors i
      left join contributions c on c.investor_id = i.id
      where ($1::boolean or i.active = true)
@@ -77,14 +88,19 @@ export async function listInvestors(options?: { includeInactive?: boolean }) {
        and i.display_name not ilike '%nieuwe mensen%'
      group by i.id
      order by i.active desc, i.sort_order, i.display_name`,
-    [includeInactive],
+    [includeInactive, nioPerUsd, eurUsd],
   );
-  // EUR targets (e.g. open unit €15.000) always reflect the live FX rate.
+  // Kapitaaltargets zijn eurobedragen. Het opgeslagen getal blijft staan.
   return rows.map((inv) => {
-    const targetEur = inv.target_eur != null ? Number(inv.target_eur) : NaN;
-    if (!Number.isFinite(targetEur) || targetEur <= 0) return inv;
-    const liveUsd = toUsd(targetEur, "EUR", rates);
-    return { ...inv, target_usd: liveUsd.toFixed(2) };
+    const targetEur =
+      inv.target_eur != null && Number(inv.target_eur) > 0
+        ? Number(inv.target_eur)
+        : Number(inv.target_usd);
+    return {
+      ...inv,
+      target_eur: Number.isFinite(targetEur) ? targetEur.toFixed(2) : inv.target_eur,
+      contributed_eur: inv.contributed_eur ?? inv.contributed_usd,
+    };
   });
 }
 
@@ -150,13 +166,6 @@ export async function claimRepaymentsPaidByClaimId() {
 
 export async function dashboardStats() {
   await readyDb();
-  const [contrib] = await sql<{ total: string }>(
-    `select coalesce(sum(c.amount_usd), 0)::text as total
-     from contributions c
-     join investors i on i.id = c.investor_id
-     where i.display_name not ilike '%open plek%'
-       and i.display_name not ilike '%nieuwe mensen%'`,
-  );
   const [cashIn] = await sql<{ total: string }>(
     `select coalesce(sum(amount_usd), 0)::text as total
      from transactions where status = 'approved' and direction = 'in' and funding = 'kas'`,
@@ -173,8 +182,14 @@ export async function dashboardStats() {
     `select count(*)::text as count from transactions where status = 'pending'`,
   );
   const investors = await listInvestors();
+  const totalContributed = investors.reduce(
+    (sum, inv) => sum + Number(inv.contributed_eur ?? inv.contributed_usd ?? 0),
+    0,
+  );
   const openInleg = investors.reduce((sum, inv) => {
-    const gap = Number(inv.target_usd) - Number(inv.contributed_usd);
+    const target = Number(inv.target_eur ?? inv.target_usd);
+    const paid = Number(inv.contributed_eur ?? inv.contributed_usd);
+    const gap = target - paid;
     return sum + (gap > 0 ? gap : 0);
   }, 0);
 
@@ -182,7 +197,7 @@ export async function dashboardStats() {
     Number(cashIn?.total ?? 0) - Number(cashOut?.total ?? 0);
 
   return {
-    totalContributed: Number(contrib?.total ?? 0),
+    totalContributed,
     totalSpent: Number(allOut?.total ?? 0),
     kasBalance: kas,
     pendingCount: Number(pending?.count ?? 0),

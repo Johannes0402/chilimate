@@ -1,7 +1,8 @@
 "use client";
 
 import { apiRequest } from "@/lib/api-fetch";
-import { money, num } from "@/lib/format";
+import { EuroAmount } from "@/components/euro-amount";
+import { num, type FxRates } from "@/lib/format";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -45,6 +46,7 @@ type InvestorRow = {
   display_name: string;
   target_usd: string;
   contributed_usd?: string;
+  contributed_eur?: string;
   notes: string;
   active: boolean;
 };
@@ -52,9 +54,11 @@ type InvestorRow = {
 export function InvestorsAdmin({
   investors,
   members,
+  rates,
 }: {
   investors: InvestorRow[];
   members: { investor_id: string; user_name?: string | null; user_email?: string | null }[];
+  rates: FxRates;
 }) {
   const linkedByInvestor = new Map<string, string[]>();
   for (const member of members) {
@@ -107,7 +111,11 @@ export function InvestorsAdmin({
                 <p className="font-medium">{inv.display_name}</p>
                 <LinkedAccounts labels={linkedByInvestor.get(inv.id) ?? []} active={inv.active} />
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Ingelegd {money(num(inv.contributed_usd ?? "0"))}
+                  Ingelegd{" "}
+                  <EuroAmount
+                    eur={num(inv.contributed_eur ?? inv.contributed_usd ?? "0")}
+                    rates={rates}
+                  />
                 </p>
               </div>
               {inv.active ? (
@@ -155,7 +163,12 @@ export function InvestorsAdmin({
                     </p>
                   ) : null}
                 </TableCell>
-                <TableCell>{money(num(inv.contributed_usd ?? "0"))}</TableCell>
+                <TableCell>
+                  <EuroAmount
+                    eur={num(inv.contributed_eur ?? inv.contributed_usd ?? "0")}
+                    rates={rates}
+                  />
+                </TableCell>
                 <TableCell>
                   {inv.active ? (
                     <Badge className="bg-[var(--canopy)] text-white">Actief</Badge>

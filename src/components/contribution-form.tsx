@@ -25,7 +25,7 @@ export function ContributionForm({
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [investorId, setInvestorId] = useState(investors[0]?.id ?? "");
-  const [currency, setCurrency] = useState<AppCurrency>("USD");
+  const [currency, setCurrency] = useState<AppCurrency>("EUR");
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -61,7 +61,7 @@ export function ContributionForm({
   return (
     <form onSubmit={onSubmit} className="rounded-2xl border bg-card/90 p-5 shadow-sm space-y-3">
       <h2 className="font-heading text-lg font-semibold">Inleg boeken</h2>
-      <Hint>Kapitaalinleg (land/bouw), niet de jaarlijkse community-bijdrage.</Hint>
+      <Hint>Kapitaalinleg in euro (land/bouw), niet de jaarlijkse community-bijdrage. Een ander valutabedrag wordt bij het tonen naar euro omgerekend.</Hint>
       <div className="space-y-2">
         <Label>Investeerder</Label>
         <Select value={investorId} onValueChange={setInvestorId}>

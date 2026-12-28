@@ -15,7 +15,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { getSessionUser } from "@/lib/auth";
-import { categoryLabel, money, formatAmsterdamDeadline, formatDate, num } from "@/lib/format";
+import { categoryLabel, eurToUsd, money, formatAmsterdamDeadline, formatDate, num } from "@/lib/format";
 import { openCommunityClaimBalances } from "@/lib/open-community-claims";
 import { processProposalJobs } from "@/lib/proposal-jobs";
 import {
@@ -24,6 +24,7 @@ import {
   dashboardStats,
   getCommunityDueSettings,
   getCommunityName,
+  getFxRates,
   getInvestorMembership,
   listMeetings,
   listProposals,
@@ -48,6 +49,7 @@ export default async function DashboardPage() {
     claimPaid,
     proposals,
     membership,
+    rates,
   ] = await Promise.all([
     dashboardStats(),
     getCommunityName(),
@@ -58,6 +60,7 @@ export default async function DashboardPage() {
     claimRepaymentsPaidByClaimId(),
     listProposals(user?.id),
     user ? getInvestorMembership(user.id) : Promise.resolve(null),
+    getFxRates(),
   ]);
   const openProposals = proposals.filter((proposal) => proposal.status === "open");
   const hasVoteRight = Boolean(membership);
@@ -143,15 +146,17 @@ export default async function DashboardPage() {
         />
         <StatCard
           label="Totale inleg"
-          value={money(stats.totalContributed)}
+          value={money(stats.totalContributed, "EUR")}
+          detail={`≈ ${money(eurToUsd(stats.totalContributed, rates))} live`}
           tone="good"
-          hint="Som van alle kapitaalinleg door investeerders (los van de jaarbijdrage vanaf 2026)."
+          hint="Som van alle kapitaalinleg door investeerders, in euro. Het dollarbedrag is de live omrekening, ter referentie. Los van de jaarbijdrage vanaf 2026."
         />
         <StatCard
           label="Nog openstaande inleg"
-          value={money(stats.openInleg)}
+          value={money(stats.openInleg, "EUR")}
+          detail={`≈ ${money(eurToUsd(stats.openInleg, rates))} live`}
           tone={stats.openInleg > 0 ? "warn" : "good"}
-          hint="Verschil tussen target-inleg per unit en wat al is gestort."
+          hint="Verschil tussen target-inleg per unit en wat al is gestort, in euro. Het dollarbedrag is de live omrekening, ter referentie."
         />
         <StatCard
           label="Wacht op goedkeuring"

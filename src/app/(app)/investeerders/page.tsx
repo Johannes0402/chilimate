@@ -12,33 +12,26 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { EuroAmount } from "@/components/euro-amount";
 import { getSessionUser } from "@/lib/auth";
-import { money, num } from "@/lib/format";
+import { num } from "@/lib/format";
 import {
+  getFxRates,
   getSetting,
   listInvestorMembers,
   listInvestors,
   listUsers,
 } from "@/lib/queries";
 
-function TargetCell({
-  inv,
-  target,
-}: {
-  inv: { target_eur: string | null };
-  target: number;
-}) {
+function capitalTarget(inv: { target_eur: string | null; target_usd: string }) {
   if (inv.target_eur != null && Number(inv.target_eur) > 0) {
-    return (
-      <>
-        <span>{money(Number(inv.target_eur), "EUR")}</span>
-        <span className="mt-0.5 block text-xs text-muted-foreground">
-          ≈ {money(target)} live
-        </span>
-      </>
-    );
+    return num(inv.target_eur);
   }
-  return <>{money(target)}</>;
+  return num(inv.target_usd);
+}
+
+function capitalPaid(inv: { contributed_eur?: string; contributed_usd?: string }) {
+  return num(inv.contributed_eur ?? inv.contributed_usd ?? "0");
 }
 
 function StatusBadge({ gap }: { gap: number }) {
@@ -67,20 +60,21 @@ export default async function InvestorsPage() {
   const unitByUser = new Map(
     members.map((member) => [member.user_id, member.investor_name ?? null]),
   );
+  const rates = await getFxRates();
 
   return (
     <div>
       <PageIntro
         title="Investeerders"
         description="Kapitaalinleg per unit: target versus wat er al gestort is."
-        hint="Negatief ‘nog in te leggen’ betekent dat iemand al boven target zit. De jaarbijdrage vanaf 2026 staat onder Jaarbijdrage."
+        hint="Inleg en targets staan in euro. Het dollarbedrag eronder is de live omrekening, ter referentie. Negatief ‘nog in te leggen’ betekent dat iemand al boven target zit. De jaarbijdrage vanaf 2026 staat onder Jaarbijdrage."
       />
 
       {/* Mobile cards */}
       <div className="space-y-3 md:hidden">
         {investors.map((inv) => {
-          const paid = num(inv.contributed_usd);
-          const target = num(inv.target_usd);
+          const paid = capitalPaid(inv);
+          const target = capitalTarget(inv);
           const gap = target - paid;
           return (
             <article
@@ -102,12 +96,14 @@ export default async function InvestorsPage() {
                 <div>
                   <dt className="text-xs text-muted-foreground">Target</dt>
                   <dd className="mt-0.5 font-medium">
-                    <TargetCell inv={inv} target={target} />
+                    <EuroAmount eur={target} rates={rates} />
                   </dd>
                 </div>
                 <div>
                   <dt className="text-xs text-muted-foreground">Ingelegd</dt>
-                  <dd className="mt-0.5 font-medium">{money(paid)}</dd>
+                  <dd className="mt-0.5 font-medium">
+                    <EuroAmount eur={paid} rates={rates} />
+                  </dd>
                 </div>
                 <div>
                   <dt className="text-xs text-muted-foreground">Saldo</dt>
@@ -116,7 +112,7 @@ export default async function InvestorsPage() {
                       gap > 0 ? "text-[#b42318]" : "text-[var(--canopy)]"
                     }`}
                   >
-                    {money(gap)}
+                    <EuroAmount eur={gap} rates={rates} />
                   </dd>
                 </div>
               </dl>
@@ -139,8 +135,8 @@ export default async function InvestorsPage() {
           </TableHeader>
           <TableBody>
             {investors.map((inv) => {
-              const paid = num(inv.contributed_usd);
-              const target = num(inv.target_usd);
+              const paid = capitalPaid(inv);
+              const target = capitalTarget(inv);
               const gap = target - paid;
               return (
                 <TableRow key={inv.id}>
@@ -153,11 +149,13 @@ export default async function InvestorsPage() {
                     ) : null}
                   </TableCell>
                   <TableCell>
-                    <TargetCell inv={inv} target={target} />
+                    <EuroAmount eur={target} rates={rates} />
                   </TableCell>
-                  <TableCell>{money(paid)}</TableCell>
+                  <TableCell>
+                    <EuroAmount eur={paid} rates={rates} />
+                  </TableCell>
                   <TableCell className={gap > 0 ? "text-[#b42318]" : "text-[var(--canopy)]"}>
-                    {money(gap)}
+                    <EuroAmount eur={gap} rates={rates} />
                   </TableCell>
                   <TableCell>
                     <StatusBadge gap={gap} />
@@ -172,7 +170,7 @@ export default async function InvestorsPage() {
       {isAdmin ? (
         <div className="mt-8 space-y-6">
           <OpenCorrections items={openCorrections} />
-          <InvestorsAdmin investors={allInvestors} members={members} />
+          <InvestorsAdmin investors={allInvestors} members={members} rates={rates} />
           <div className="grid gap-6 lg:grid-cols-2">
             <InvestorForm
               accounts={users

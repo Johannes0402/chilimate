@@ -58,7 +58,7 @@ export async function PATCH(request: Request, context: Ctx) {
       if (body.target_usd < 0 || body.target_usd > 1_000_000_000) {
         return NextResponse.json({ error: "Ongeldige target." }, { status: 400 });
       }
-      await sql(`update investors set target_usd = $2 where id = $1`, [
+      await sql(`update investors set target_usd = $2, target_eur = $2 where id = $1`, [
         id,
         body.target_usd,
       ]);
@@ -69,7 +69,7 @@ export async function PATCH(request: Request, context: Ctx) {
       if (body.target_eur < 0 || body.target_eur > 1_000_000_000) {
         return NextResponse.json({ error: "Ongeldige EUR-target." }, { status: 400 });
       }
-      await sql(`update investors set target_eur = $2 where id = $1`, [
+      await sql(`update investors set target_eur = $2, target_usd = $2 where id = $1`, [
         id,
         body.target_eur,
       ]);
