@@ -21,6 +21,7 @@ const links = [
   { href: "/investeerders", label: "Investeerders" },
   { href: "/community-bijdrage", label: "Jaarbijdrage" },
   { href: "/kasboek", label: "Kasboek" },
+  { href: "/rekeningen", label: "Rekeningen" },
   { href: "/begroting", label: "Begroting" },
   { href: "/kompas", label: "Kompas" },
   { href: "/vergaderingen", label: "Vergaderingen" },
