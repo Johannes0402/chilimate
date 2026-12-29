@@ -60,7 +60,7 @@ Deploy via GitHub/`main` naar Vercel (`chilimate.com` / `www.chilimate.com`). Ze
 - `EMAIL_FROM` — geverifieerd from-adres, bijv. `noreply@mail.chilimate.com` (send-only)
 - `EMAIL_REPLY_TO` — optioneel; standaard `johannes0402@proton.me` (Reply-To)
 - `CRON_SECRET` — Bearer-token voor `/api/cron/proposals` (Vercel Cron; half-termijn-herinnering + auto-sluiten)
-- `BUNQ_API_KEY` — bunq API-sleutel, alleen server-side. Zet in de bunq-app bij die sleutel **Allow All IP Addresses** aan, anders weigert bunq de wisselende Vercel-adressen.
+- `BUNQ_API_KEY` — bunq API-sleutel, alleen server-side. De koppeling doet `POST /installation`, `POST /device-server` en `POST /session-server`, en leest daarna alleen `GET /user/{id}/monetary-account`. Zet in de bunq-app bij die sleutel **Allow All IP Addresses** aan: de wildcard kan niet via de API, en Vercel wisselt van IP-adres.
 
 ```bash
 npm run build

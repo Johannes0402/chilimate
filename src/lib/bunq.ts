@@ -4,6 +4,7 @@ import {
   createHash,
   createSign,
   generateKeyPairSync,
+  randomBytes,
   randomUUID,
 } from "node:crypto";
 import { normalizeSecret, resolveAuthSecret } from "@/lib/auth";
@@ -33,8 +34,13 @@ type BunqContext = {
   userId: number;
 };
 
-type BunqResponse = {
+type BunqPagination = {
+  older_url?: string | null;
+};
+
+type BunqPayload = {
   Response?: Array<Record<string, unknown>>;
+  Pagination?: BunqPagination;
   Error?: Array<{ error_description?: string }>;
 };
 
@@ -54,7 +60,7 @@ function apiBase() {
 function seal(plain: string) {
   const secret = resolveAuthSecret();
   if (!secret) throw new Error("AUTH_SECRET ontbreekt.");
-  const iv = randomBytes12();
+  const iv = randomBytes(12);
   const key = createHash("sha256").update(`bunq-context:${secret}`).digest();
   const cipher = createCipheriv("aes-256-gcm", key, iv);
   const encrypted = Buffer.concat([cipher.update(plain, "utf8"), cipher.final()]);
@@ -76,10 +82,6 @@ function openSeal(payload: string) {
   );
 }
 
-function randomBytes12() {
-  return createHash("sha256").update(randomUUID()).digest().subarray(0, 12);
-}
-
 function signBody(privateKey: string, body: string) {
   const signer = createSign("SHA256");
   signer.update(body);
@@ -87,10 +89,19 @@ function signBody(privateKey: string, body: string) {
   return signer.sign(privateKey, "base64");
 }
 
-function bunqError(data: BunqResponse, status: number) {
+function bunqError(data: BunqPayload, status: number) {
   const detail = data.Error?.[0]?.error_description?.trim();
-  if (detail) return detail;
-  return `bunq gaf status ${status}.`;
+  const message = detail || `bunq gaf status ${status}.`;
+  if (/ip address/i.test(message)) {
+    return `${message} Zet in de bunq-app bij deze API-sleutel Allow All IP Addresses aan.`;
+  }
+  return message;
+}
+
+function safeMessage(message: string) {
+  const key = apiKey();
+  if (key && message.includes(key)) return message.split(key).join("[sleutel]");
+  return message;
 }
 
 async function bunqRequest(
@@ -100,6 +111,7 @@ async function bunqRequest(
     token?: string;
     privateKey?: string;
     body?: unknown;
+    sign?: boolean;
   },
 ) {
   const body = options.body == null ? "" : JSON.stringify(options.body);
@@ -113,26 +125,37 @@ async function bunqRequest(
   };
   if (body) headers["Content-Type"] = "application/json";
   if (options.token) headers["X-Bunq-Client-Authentication"] = options.token;
-  if (options.privateKey) {
+  // POST /installation is the only call without authentication or a signature.
+  // Production requires the signature on every later call, including GET.
+  if (options.sign && options.privateKey) {
     headers["X-Bunq-Client-Signature"] = signBody(options.privateKey, body);
   }
 
-  const response = await fetch(`${apiBase()}${path}`, {
+  const url = path.startsWith("http")
+    ? path
+    : `${apiBase()}${path.startsWith("/") ? path : `/${path}`}`;
+  const response = await fetch(url, {
     method,
     headers,
     body: body || undefined,
     cache: "no-store",
   });
-  const data = (await response.json().catch(() => ({}))) as BunqResponse;
+  const data = (await response.json().catch(() => ({}))) as BunqPayload;
   if (!response.ok) {
     throw new Error(bunqError(data, response.status));
   }
-  return data.Response ?? [];
+  return data;
 }
 
 function item<T>(rows: Array<Record<string, unknown>>, key: string) {
   const row = rows.find((entry) => key in entry);
   return (row?.[key] ?? null) as T | null;
+}
+
+function nextListPath(olderUrl: string | null | undefined) {
+  if (!olderUrl) return null;
+  const parsed = new URL(olderUrl, "https://api.bunq.com");
+  return `${parsed.pathname.replace(/^\/v1/, "")}${parsed.search}`;
 }
 
 async function saveContext(context: BunqContext) {
@@ -141,6 +164,10 @@ async function saveContext(context: BunqContext) {
      on conflict (key) do update set value = excluded.value`,
     [CONTEXT_KEY, seal(JSON.stringify(context))],
   );
+}
+
+async function clearContext() {
+  await sql("delete from settings where key = $1", [CONTEXT_KEY]);
 }
 
 async function loadContext(): Promise<BunqContext | null> {
@@ -173,11 +200,13 @@ function userIdFromSession(rows: Array<Record<string, unknown>>) {
 }
 
 async function openSession(context: BunqContext) {
-  const rows = await bunqRequest("POST", "/session-server", {
+  const data = await bunqRequest("POST", "/session-server", {
     token: context.installationToken,
     privateKey: context.privateKey,
+    sign: true,
     body: { secret: apiKey() },
   });
+  const rows = data.Response ?? [];
   const token = item<{ token?: string }>(rows, "Token")?.token;
   const userId = userIdFromSession(rows) ?? context.userId;
   if (!token || !userId) {
@@ -197,29 +226,36 @@ async function activate(): Promise<BunqContext> {
   });
 
   const installation = await bunqRequest("POST", "/installation", {
-    privateKey: pair.privateKey,
     body: { client_public_key: pair.publicKey },
   });
-  const installationToken = item<{ token?: string }>(installation, "Token")?.token;
+  const installationToken = item<{ token?: string }>(
+    installation.Response ?? [],
+    "Token",
+  )?.token;
   if (!installationToken) {
     throw new Error("bunq-installatie gaf geen token.");
   }
 
+  // ["*"] lets bunq whitelist the IP of this call. Allowing every IP is
+  // only possible in the bunq app, which Vercel needs because its IP changes.
   await bunqRequest("POST", "/device-server", {
     token: installationToken,
     privateKey: pair.privateKey,
+    sign: true,
     body: {
       description: "Chilamate portaal",
       secret: key,
+      permitted_ips: ["*"],
     },
   });
 
-  const sessionRows = await bunqRequest("POST", "/session-server", {
+  const session = await bunqRequest("POST", "/session-server", {
     token: installationToken,
     privateKey: pair.privateKey,
+    sign: true,
     body: { secret: key },
   });
-  const userId = userIdFromSession(sessionRows);
+  const userId = userIdFromSession(session.Response ?? []);
   if (!userId) throw new Error("bunq gaf geen gebruiker terug.");
 
   const context = {
@@ -255,6 +291,51 @@ function accountFromRow(row: Record<string, unknown>) {
   };
 }
 
+async function listMonetaryAccounts(context: BunqContext, sessionToken: string, userId: number) {
+  const rows: Array<Record<string, unknown>> = [];
+  let path: string | null = `/user/${userId}/monetary-account?count=200`;
+  for (let page = 0; path && page < 10; page += 1) {
+    const data = await bunqRequest("GET", path, {
+      token: sessionToken,
+      privateKey: context.privateKey,
+      sign: true,
+    });
+    rows.push(...(data.Response ?? []));
+    path = nextListPath(data.Pagination?.older_url);
+  }
+  return rows;
+}
+
+async function readAccounts(context: BunqContext) {
+  const session = await openSession(context);
+  const rows = await listMonetaryAccounts(context, session.token, session.userId);
+  const found = rows
+    .map(accountFromRow)
+    .filter((account): account is NonNullable<typeof account> => account != null);
+
+  return VISIBLE_BUNQ_ACCOUNTS.map((wanted) => {
+    const match = found.find(
+      (account) => normalizeName(account.name) === normalizeName(wanted),
+    );
+    if (!match) {
+      return {
+        name: wanted,
+        found: false,
+        balance: null,
+        currency: null,
+        status: null,
+      };
+    }
+    return {
+      name: match.name,
+      found: true,
+      balance: match.balance,
+      currency: match.currency,
+      status: match.status,
+    };
+  });
+}
+
 export async function listVisibleBunqAccounts(): Promise<{
   accounts: BunqAccountView[];
   error: string | null;
@@ -277,46 +358,21 @@ export async function listVisibleBunqAccounts(): Promise<{
   }
 
   try {
-    const context = (await loadContext()) ?? (await activate());
-    const session = await openSession(context);
-    const rows = await bunqRequest(
-      "GET",
-      `/user/${session.userId}/monetary-account?count=200`,
-      {
-        token: session.token,
-        privateKey: context.privateKey,
-      },
-    );
-    const found = rows
-      .map(accountFromRow)
-      .filter((account): account is NonNullable<typeof account> => account != null);
-
-    const accounts = VISIBLE_BUNQ_ACCOUNTS.map((wanted) => {
-      const match = found.find(
-        (account) => normalizeName(account.name) === normalizeName(wanted),
-      );
-      if (!match) {
-        return {
-          name: wanted,
-          found: false,
-          balance: null,
-          currency: null,
-          status: null,
-        };
-      }
-      return {
-        name: match.name,
-        found: true,
-        balance: match.balance,
-        currency: match.currency,
-        status: match.status,
-      };
-    });
-
-    return { accounts, error: null, fetchedAt: new Date().toISOString() };
+    const existing = await loadContext();
+    const context = existing ?? (await activate());
+    try {
+      const accounts = await readAccounts(context);
+      return { accounts, error: null, fetchedAt: new Date().toISOString() };
+    } catch (error) {
+      if (!existing) throw error;
+      await clearContext();
+      const fresh = await activate();
+      const accounts = await readAccounts(fresh);
+      return { accounts, error: null, fetchedAt: new Date().toISOString() };
+    }
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "bunq-saldi konden niet worden gelezen.";
-    return { accounts: empty, error: message, fetchedAt: null };
+    return { accounts: empty, error: safeMessage(message), fetchedAt: null };
   }
 }
