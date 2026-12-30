@@ -23,7 +23,7 @@ const OPEN_ITEMS = [
 /** Map sheet person label → investors.display_name fragment */
 const PERSON_MAP = {
   niels: "Niels/Eric/Joris",
-  veer: "Veer/Margot",
+  veer: "Veer",
   michel: "Michel",
   ferry: "Ferry/Yashodra",
   tom: "Tom",
