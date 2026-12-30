@@ -29,7 +29,7 @@ const primaryItems = [
 ];
 
 const memberMoreItems = [
-  { href: "/rekeningen", label: "Rekeningen", icon: Wallet },
+  { href: "/budget", label: "Budget", icon: Wallet },
   { href: "/investeerders", label: "Investeerders", icon: Users },
   { href: "/community-bijdrage", label: "Jaarbijdrage", icon: BookOpen },
   { href: "/begroting", label: "Begroting", icon: BookOpen },
