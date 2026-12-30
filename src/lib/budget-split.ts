@@ -36,7 +36,7 @@ export function splitAcrossPots(
   }
   const raw = weights.map((weight) => (cents * weight) / totalWeight);
   const floors = raw.map((value) => Math.floor(value + 1e-9));
-  let left = cents - floors.reduce((sum, value) => sum + value, 0);
+  const left = cents - floors.reduce((sum, value) => sum + value, 0);
   const order = raw
     .map((value, index) => ({
       index,
