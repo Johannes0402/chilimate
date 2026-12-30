@@ -45,7 +45,7 @@ export function BudgetForm() {
   return (
     <form onSubmit={onSubmit} className="rounded-2xl border bg-card/90 p-5 shadow-sm space-y-3 max-w-lg">
       <h2 className="font-heading text-lg font-semibold">Post toevoegen</h2>
-      <Hint>Bijv. “Zonnepanelen” voor 2026.</Hint>
+      <Hint>Voor 2025 en 2026. De begroting 2027 staat vast volgens het overzicht hierboven.</Hint>
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-2">
           <Label htmlFor="year">Jaar</Label>

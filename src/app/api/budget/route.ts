@@ -38,6 +38,12 @@ export async function POST(request: Request) {
     if (!year || year < 2000 || year > 2100 || !label) {
       return NextResponse.json({ error: "Jaar en label zijn verplicht." }, { status: 400 });
     }
+    if (year === 2027) {
+      return NextResponse.json(
+        { error: "De begroting 2027 staat vast. Loon bewaker en andere losse posten horen daar niet bij." },
+        { status: 400 },
+      );
+    }
     if (!Number.isFinite(planned) || planned < 0 || planned > 1_000_000_000) {
       return NextResponse.json({ error: "Ongeldig bedrag." }, { status: 400 });
     }

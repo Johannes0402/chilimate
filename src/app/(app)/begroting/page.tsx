@@ -1,3 +1,4 @@
+import { Begroting2027 } from "@/components/begroting-2027";
 import { PageIntro, Hint } from "@/components/hint";
 import { BudgetForm } from "@/components/budget-form";
 import {
@@ -12,9 +13,9 @@ import { getSessionUser } from "@/lib/auth";
 import { money, num } from "@/lib/format";
 import { listBudgetItems, spendingByCategory } from "@/lib/queries";
 
-export default async function BudgetPage() {
+export default async function BegrotingPage() {
   const user = await getSessionUser();
-  const items = await listBudgetItems();
+  const items = (await listBudgetItems()).filter((item) => item.year !== 2027);
   const spent = await spendingByCategory();
   const spentMap = Object.fromEntries(spent.map((s) => [s.category.toLowerCase(), num(s.total)]));
   const years = [...new Set(items.map((i) => i.year))].sort();
@@ -23,9 +24,11 @@ export default async function BudgetPage() {
     <div>
       <PageIntro
         title="Begroting"
-        description="Geplande posten per jaar naast wat er al echt is uitgegeven (uit het kasboek)."
-        hint="‘Werkelijk’ matcht grof op categorienaam. Exacte koppeling verbeteren we later; dit geeft alvast richting."
+        description="De begroting 2027 staat in euro. Eerdere jaren tonen de geplande posten naast wat er al echt is uitgegeven."
+        hint="Voor 2025 en 2026 matcht ‘Werkelijk’ grof op categorienaam. 2027 volgt de begroting: water, elektra, keuken, onderhoud en onvoorzien. Loon bewaker hoort niet bij 2027."
       />
+
+      <Begroting2027 />
 
       {years.map((year) => {
         const yearItems = items.filter((i) => i.year === year);
@@ -103,7 +106,7 @@ export default async function BudgetPage() {
       {user?.role === "admin" ? (
         <BudgetForm />
       ) : (
-        <Hint>Alleen admins kunnen begrotingsposten toevoegen.</Hint>
+        <Hint>Alleen admins kunnen begrotingsposten voor eerdere jaren toevoegen.</Hint>
       )}
     </div>
   );
