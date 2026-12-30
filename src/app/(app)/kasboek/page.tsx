@@ -12,6 +12,7 @@ import { openCommunityClaimBalances } from "@/lib/open-community-claims";
 import {
   claimRepaymentsPaidByClaimId,
   getFxRates,
+  listActiveInvestorUnits,
   listTransactions,
 } from "@/lib/queries";
 import { redirect } from "next/navigation";
@@ -20,13 +21,14 @@ export default async function KasboekPage() {
   const user = await getSessionUser();
   if (!user) redirect("/login");
   await ensureLocalFinanceAdmins();
-  const [transactions, fxRates, claimPaid, pots, bookings, canBook] = await Promise.all([
+  const [transactions, fxRates, claimPaid, pots, bookings, canBook, investors] = await Promise.all([
     listTransactions(),
     getFxRates(),
     claimRepaymentsPaidByClaimId(),
     listBudgetPots(),
     listBudgetBookings(),
     isFinanceAdmin(user.id),
+    listActiveInvestorUnits(),
   ]);
   const openClaims = openCommunityClaimBalances(
     claimPaid,
@@ -42,7 +44,13 @@ export default async function KasboekPage() {
       />
       <div id="budgetboekingen">
         <BudgetBookingsPanel
-          pots={pots.map((pot) => ({ id: pot.id, label: pot.label }))}
+          pots={pots.map((pot) => ({
+            id: pot.id,
+            label: pot.label,
+            monthly_eur: pot.monthly_eur,
+            sort_order: pot.sort_order,
+          }))}
+          investors={investors}
           bookings={bookings}
           canBook={canBook}
           userId={user.id}

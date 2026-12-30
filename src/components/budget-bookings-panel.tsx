@@ -17,42 +17,74 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import type { BudgetBooking } from "@/lib/budget-pots";
+import {
+  MONTHLY_INVESTOR_EUR,
+  groupBudgetBookings,
+  splitAcrossPots,
+} from "@/lib/budget-split";
 import { formatDate, money } from "@/lib/format";
 
-type PotOption = { id: string; label: string };
+type PotOption = {
+  id: string;
+  label: string;
+  monthly_eur: string;
+  sort_order: number;
+};
+type InvestorOption = { id: string; display_name: string };
 
 export function BudgetBookingsPanel({
   pots,
+  investors,
   bookings,
   canBook,
   userId,
 }: {
   pots: PotOption[];
+  investors: InvestorOption[];
   bookings: BudgetBooking[];
   canBook: boolean;
   userId: string;
 }) {
   const router = useRouter();
   const today = useMemo(() => new Date().toISOString().slice(0, 10), []);
+  const [mode, setMode] = useState<"bij" | "af">("bij");
+  const [investorId, setInvestorId] = useState(investors[0]?.id ?? "");
   const [potId, setPotId] = useState(pots[0]?.id ?? "");
-  const [direction, setDirection] = useState<"bij" | "af">("bij");
-  const [amount, setAmount] = useState("");
+  const [amount, setAmount] = useState(String(MONTHLY_INVESTOR_EUR));
   const [description, setDescription] = useState("");
   const [date, setDate] = useState(today);
   const [busy, setBusy] = useState(false);
+
+  const amountNumber = Number(amount.replace(",", "."));
+  const preview =
+    mode === "bij" && Number.isFinite(amountNumber) && amountNumber > 0
+      ? splitAcrossPots(amountNumber, pots)
+      : [];
+  const groups = useMemo(() => groupBudgetBookings(bookings), [bookings]);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setBusy(true);
     const result = await apiRequest<{ error?: string }>("/api/budget-bookings", {
       method: "POST",
-      body: JSON.stringify({
-        pot_id: potId,
-        direction,
-        amount_eur: Number(amount.replace(",", ".")),
-        description,
-        booking_date: date,
-      }),
+      body: JSON.stringify(
+        mode === "bij"
+          ? {
+              kind: "investor",
+              investor_id: investorId,
+              amount_eur: amountNumber,
+              description,
+              booking_date: date,
+            }
+          : {
+              kind: "af",
+              direction: "af",
+              pot_id: potId,
+              amount_eur: amountNumber,
+              description,
+              booking_date: date,
+            },
+      ),
     });
     setBusy(false);
     if (result.networkError) {
@@ -64,8 +96,8 @@ export function BudgetBookingsPanel({
       return;
     }
     toast.success("Budgetboeking ingediend. De andere financiële admin moet die nog keuren.");
-    setAmount("");
     setDescription("");
+    if (mode === "af") setAmount("");
     router.refresh();
   }
 
@@ -92,43 +124,67 @@ export function BudgetBookingsPanel({
     <section className="mb-8 rounded-2xl border bg-card/90 p-4 shadow-sm sm:p-5">
       <h2 className="font-heading text-xl font-semibold">Budgetboekingen</h2>
       <p className="mt-1 text-sm text-muted-foreground">
-        Bij zet geld in een potje, af haalt geld uit een potje. De kasstand blijft gelijk: dit is de
-        verdeling van het budget, geen tweede kasboek. Een boeking telt pas mee na goedkeuring door
-        de andere financiële admin.
+        Inboeken gaat per investeerder. Het bedrag, standaard {money(MONTHLY_INVESTOR_EUR, "EUR")},
+        wordt vanzelf over de potjes verdeeld. Afboeken gaat per potje. De kasstand blijft gelijk.
+        Een boeking telt pas mee na goedkeuring door de andere financiële admin.
       </p>
 
       {canBook ? (
         <form onSubmit={submit} className="mt-4 grid gap-3 md:grid-cols-2">
-          <div className="grid gap-1.5">
-            <Label htmlFor="budget-pot">Potje</Label>
-            <Select value={potId} onValueChange={setPotId}>
-              <SelectTrigger id="budget-pot" className="w-full">
-                <SelectValue placeholder="Kies een potje" />
-              </SelectTrigger>
-              <SelectContent>
-                {pots.map((pot) => (
-                  <SelectItem key={pot.id} value={pot.id}>
-                    {pot.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor="budget-direction">Bij of af</Label>
+          <div className="grid gap-1.5 md:col-span-2">
+            <Label htmlFor="budget-mode">Soort boeking</Label>
             <Select
-              value={direction}
-              onValueChange={(value) => setDirection(value === "af" ? "af" : "bij")}
+              value={mode}
+              onValueChange={(value) => {
+                const next = value === "af" ? "af" : "bij";
+                setMode(next);
+                setAmount(next === "bij" ? String(MONTHLY_INVESTOR_EUR) : "");
+              }}
             >
-              <SelectTrigger id="budget-direction" className="w-full">
+              <SelectTrigger id="budget-mode" className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="bij">Bij — geld in het potje</SelectItem>
-                <SelectItem value="af">Af — geld uit het potje</SelectItem>
+                <SelectItem value="bij">Inboeken — bijdrage van een investeerder</SelectItem>
+                <SelectItem value="af">Afboeken — uitgave uit een potje</SelectItem>
               </SelectContent>
             </Select>
           </div>
+
+          {mode === "bij" ? (
+            <div className="grid gap-1.5">
+              <Label htmlFor="budget-investor">Investeerder</Label>
+              <Select value={investorId} onValueChange={setInvestorId}>
+                <SelectTrigger id="budget-investor" className="w-full">
+                  <SelectValue placeholder="Kies een investeerder" />
+                </SelectTrigger>
+                <SelectContent>
+                  {investors.map((investor) => (
+                    <SelectItem key={investor.id} value={investor.id}>
+                      {investor.display_name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          ) : (
+            <div className="grid gap-1.5">
+              <Label htmlFor="budget-pot">Potje</Label>
+              <Select value={potId} onValueChange={setPotId}>
+                <SelectTrigger id="budget-pot" className="w-full">
+                  <SelectValue placeholder="Kies een potje" />
+                </SelectTrigger>
+                <SelectContent>
+                  {pots.map((pot) => (
+                    <SelectItem key={pot.id} value={pot.id}>
+                      {pot.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+
           <div className="grid gap-1.5">
             <Label htmlFor="budget-amount">Bedrag in euro</Label>
             <Input
@@ -136,7 +192,7 @@ export function BudgetBookingsPanel({
               inputMode="decimal"
               value={amount}
               onChange={(event) => setAmount(event.target.value)}
-              placeholder="83,00"
+              placeholder={mode === "bij" ? "200,00" : "83,00"}
               required
             />
           </div>
@@ -156,59 +212,92 @@ export function BudgetBookingsPanel({
               id="budget-note"
               value={description}
               onChange={(event) => setDescription(event.target.value)}
-              placeholder="Bijvoorbeeld: maandelijkse toedeling januari"
+              placeholder={
+                mode === "bij"
+                  ? "Bijvoorbeeld: maandbijdrage januari"
+                  : "Bijvoorbeeld: watertank"
+              }
               rows={2}
             />
           </div>
+
+          {mode === "bij" && preview.length > 0 ? (
+            <div className="rounded-xl border bg-background/70 p-3 text-sm md:col-span-2">
+              <p className="font-medium">Verdeling over de potjes</p>
+              <ul className="mt-2 space-y-1">
+                {preview.map((line) => {
+                  const pot = pots.find((item) => item.id === line.pot_id);
+                  return (
+                    <li key={line.pot_id} className="flex items-baseline justify-between gap-4">
+                      <span>{pot?.label ?? line.pot_id}</span>
+                      <span className="tabular-nums">{money(line.amount_eur, "EUR")}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ) : null}
+
           <div>
-            <Button type="submit" disabled={busy || !potId}>
+            <Button
+              type="submit"
+              disabled={busy || (mode === "bij" ? !investorId : !potId)}
+            >
               Boeking indienen
             </Button>
           </div>
         </form>
       ) : (
         <p className="mt-3 text-sm text-muted-foreground">
-          Alleen de financiële admin, Johannes en Ferry, kan een potje bij- of afboeken.
+          Alleen de financiële admin, Johannes en Ferry, kan inboeken of een potje afboeken.
         </p>
       )}
 
       <div className="mt-5 space-y-2">
-        {bookings.length === 0 ? (
+        {groups.length === 0 ? (
           <p className="text-sm text-muted-foreground">Nog geen budgetboekingen. Alle potjes staan op € 0.</p>
         ) : (
-          bookings.map((booking) => {
-            const own = booking.created_by === userId;
+          groups.map((group) => {
+            const own = group.created_by === userId;
             return (
               <article
-                key={booking.id}
+                key={group.id}
                 className="flex flex-col gap-2 rounded-xl border bg-background/70 p-3 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div>
                   <p className="font-medium">
-                    {booking.direction === "bij" ? "Bij" : "Af"} {money(booking.amount_eur, "EUR")} ·{" "}
-                    {booking.pot_label}
+                    {group.direction === "bij" ? "In" : "Af"} {money(group.amount_eur, "EUR")}
+                    {group.investor_name ? ` · ${group.investor_name}` : ""}
+                    {group.direction === "af" ? ` · ${group.lines[0]?.pot_label ?? ""}` : ""}
                   </p>
                   <p className="text-sm text-muted-foreground">
-                    {formatDate(booking.booking_date)}
-                    {booking.description ? ` · ${booking.description}` : ""}
-                    {booking.created_by_name ? ` · ${booking.created_by_name}` : ""}
+                    {formatDate(group.booking_date)}
+                    {group.description ? ` · ${group.description}` : ""}
+                    {group.created_by_name ? ` · ${group.created_by_name}` : ""}
                   </p>
+                  {group.direction === "bij" ? (
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {group.lines
+                        .map((line) => `${line.pot_label} ${money(line.amount_eur, "EUR")}`)
+                        .join(" · ")}
+                    </p>
+                  ) : null}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <Badge variant={booking.status === "approved" ? "default" : "outline"}>
-                    {booking.status === "pending"
+                  <Badge variant={group.status === "approved" ? "default" : "outline"}>
+                    {group.status === "pending"
                       ? "Te keuren"
-                      : booking.status === "approved"
+                      : group.status === "approved"
                         ? "Goedgekeurd"
                         : "Afgewezen"}
                   </Badge>
-                  {canBook && booking.status === "pending" && !own ? (
+                  {canBook && group.status === "pending" && !own ? (
                     <>
                       <Button
                         type="button"
                         size="sm"
                         disabled={busy}
-                        onClick={() => review(booking.id, "approved")}
+                        onClick={() => review(group.id, "approved")}
                       >
                         Goedkeuren
                       </Button>
@@ -217,7 +306,7 @@ export function BudgetBookingsPanel({
                         size="sm"
                         variant="outline"
                         disabled={busy}
-                        onClick={() => review(booking.id, "rejected")}
+                        onClick={() => review(group.id, "rejected")}
                       >
                         Afwijzen
                       </Button>

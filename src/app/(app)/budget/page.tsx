@@ -1,4 +1,5 @@
 import { BudgetBookingsPanel } from "@/components/budget-bookings-panel";
+import { BudgetPayStatus } from "@/components/budget-pay-status";
 import { PageIntro } from "@/components/hint";
 import { getSessionUser } from "@/lib/auth";
 import {
@@ -10,7 +11,9 @@ import {
   isFinanceAdmin,
   listBudgetBookings,
   listBudgetPots,
+  listInvestorPayStatus,
 } from "@/lib/budget-pots";
+import { listActiveInvestorUnits } from "@/lib/queries";
 import { money, num } from "@/lib/format";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -21,10 +24,12 @@ export default async function BudgetPage() {
   const user = await getSessionUser();
   if (!user) redirect("/login");
   await ensureLocalFinanceAdmins();
-  const [pots, bookings, canBook] = await Promise.all([
+  const [pots, bookings, canBook, investors, payStatus] = await Promise.all([
     listBudgetPots(),
     listBudgetBookings(),
     isFinanceAdmin(user.id),
+    listActiveInvestorUnits(),
+    listInvestorPayStatus(),
   ]);
   const inPots = pots.reduce((sum, pot) => sum + pot.balance_eur, 0);
   const monthlyTotal = pots.reduce((sum, pot) => sum + num(pot.monthly_eur), 0);
@@ -34,7 +39,7 @@ export default async function BudgetPage() {
       <PageIntro
         title="Budget"
         description={`Verdeling van het budget ${BUDGET_YEAR}: wat er per post verwacht wordt, hoeveel er per maand uit de community-inleg toebedeeld zou worden, en hoeveel er nu in elk potje zit.`}
-        hint="De jaarbedragen zijn de middenwaarden uit de begroting 2027. Water en elektra hebben ook een budgetindicatie; die staat bij het potje. Bij- en afboekingen doe je hieronder of in het kasboek. Alle potjes starten op € 0."
+        hint="De jaarbedragen zijn de middenwaarden uit de begroting 2027. Water en elektra hebben ook een budgetindicatie; die staat bij het potje. Inboeken gaat per investeerder en wordt verdeeld over de potjes. Afboeken gaat per potje. Alle potjes starten op € 0."
       />
       <p className="mb-4 text-sm">
         <Link href="/kasboek#budgetboekingen" className="underline underline-offset-4">
@@ -148,8 +153,16 @@ export default async function BudgetPage() {
         </p>
       </section>
 
+      <BudgetPayStatus rows={payStatus} year={BUDGET_YEAR} />
+
       <BudgetBookingsPanel
-        pots={pots.map((pot) => ({ id: pot.id, label: pot.label }))}
+        pots={pots.map((pot) => ({
+          id: pot.id,
+          label: pot.label,
+          monthly_eur: pot.monthly_eur,
+          sort_order: pot.sort_order,
+        }))}
+        investors={investors}
         bookings={bookings}
         canBook={canBook}
         userId={user.id}

@@ -41,47 +41,56 @@ export async function PATCH(
     }
 
     const existing = await sql<{
+      id: string;
       created_by: string | null;
       status: string;
       pot_id: string;
       direction: "bij" | "af";
       amount_eur: string;
+      group_id: string | null;
     }>(
-      `select created_by, status, pot_id, direction, amount_eur
-       from budget_bookings where id = $1 limit 1`,
+      `select id, created_by, status, pot_id, direction, amount_eur, group_id
+       from budget_bookings where id = $1 or group_id = $1
+       order by created_at`,
       [id],
     );
-    const row = existing[0];
-    if (!row || row.status !== "pending") {
+    const pending = existing.filter((row) => row.status === "pending");
+    const row = pending[0] ?? existing[0];
+    if (!row || pending.length === 0) {
       return NextResponse.json(
         { error: "Boeking niet gevonden of al afgehandeld." },
         { status: 404 },
       );
     }
-    if (row.created_by && row.created_by === user.id) {
+    if (pending.some((item) => item.created_by && item.created_by === user.id)) {
       return NextResponse.json(
         { error: "Je kunt je eigen budgetboeking niet goedkeuren. Vraag de andere financiële admin." },
         { status: 403 },
       );
     }
 
-    if (body.status === "approved" && row.direction === "af") {
-      const balance = await approvedPotBalance(row.pot_id);
-      if (balance < num(row.amount_eur)) {
-        return NextResponse.json(
-          { error: "Dit potje heeft niet genoeg saldo voor deze afboeking." },
-          { status: 400 },
-        );
+    if (body.status === "approved") {
+      for (const item of pending) {
+        if (item.direction !== "af") continue;
+        const balance = await approvedPotBalance(item.pot_id);
+        if (balance < num(item.amount_eur)) {
+          return NextResponse.json(
+            { error: "Dit potje heeft niet genoeg saldo voor deze afboeking." },
+            { status: 400 },
+          );
+        }
       }
     }
 
+    const groupId = pending[0].group_id;
     const rows = await sql(
       `update budget_bookings
        set status = $1, approved_by = $2, approved_at = now()
-       where id = $3 and status = 'pending'
+       where status = 'pending'
          and (created_by is null or created_by <> $2)
+         and (id = $3 or ($4::text is not null and group_id = $4))
        returning id, status, approved_by, approved_at`,
-      [body.status, user.id, id],
+      [body.status, user.id, pending[0].id, groupId],
     );
     if (!rows[0]) {
       return NextResponse.json(
