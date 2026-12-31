@@ -112,3 +112,8 @@
 
 .animate-fade-up { animation: fade-up 0.55s ease-out both; }
 .animate-fade-up-delay { animation: fade-up 0.65s ease-out 0.08s both; }
+
+/* Sonner ships z-index 999999999, which covers the mobile header and open menus. */
+[data-sonner-toaster] {
+  z-index: 45 !important;
+}

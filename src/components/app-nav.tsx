@@ -119,11 +119,11 @@ export function AppNav({
                 <Menu className="size-4" />
               </Button>
             </SheetTrigger>
-            <SheetContent side="right" className="w-72">
+            <SheetContent side="right" className="w-72 overflow-y-auto">
               <SheetHeader>
                 <SheetTitle>Menu</SheetTitle>
               </SheetHeader>
-              <nav className="mt-4 flex flex-col gap-1">{navLinks}</nav>
+              <nav className="mt-4 flex flex-col gap-1 pb-[max(0.5rem,env(safe-area-inset-bottom))]">{navLinks}</nav>
             </SheetContent>
           </Sheet>
         </div>

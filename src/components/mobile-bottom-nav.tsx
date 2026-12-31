@@ -126,7 +126,10 @@ export function MobileBottomNav({
       </nav>
 
       <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
-        <SheetContent side="bottom" className="md:hidden rounded-t-2xl">
+        <SheetContent
+          side="bottom"
+          className="md:hidden max-h-[min(85dvh,100%)] overflow-y-auto rounded-t-2xl"
+        >
           <SheetHeader>
             <SheetTitle>Meer pagina’s</SheetTitle>
           </SheetHeader>

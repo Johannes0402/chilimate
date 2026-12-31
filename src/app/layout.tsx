@@ -35,7 +35,12 @@ export default async function RootLayout({
     <html lang="nl">
       <body className={`${sans.variable} ${heading.variable} font-sans antialiased`}>
         {children}
-        <Toaster richColors position="top-center" />
+        <Toaster
+          richColors
+          position="top-center"
+          offset={{ top: "4.75rem" }}
+          mobileOffset={{ top: "4.75rem" }}
+        />
       </body>
     </html>
   );

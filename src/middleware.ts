@@ -130,6 +130,9 @@ function sameOriginMutation(request: NextRequest) {
 }
 
 function buildCsp(nonce: string) {
+  // Next.js reads this nonce from the request CSP header and stamps it on scripts.
+  // 'strict-dynamic' makes browsers ignore 'self', so scripts without that nonce are blocked.
+  const devEval = process.env.NODE_ENV === "production" ? "" : " 'unsafe-eval'";
   return [
     "default-src 'self'",
     "base-uri 'self'",
@@ -138,7 +141,7 @@ function buildCsp(nonce: string) {
     "img-src 'self' data: blob:",
     "font-src 'self' data:",
     "style-src 'self' 'unsafe-inline'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'`,
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${devEval}`,
     "connect-src 'self'",
     "frame-src 'self'",
     "object-src 'none'",
@@ -180,8 +183,11 @@ function withSecurityHeaders(response: NextResponse, nonce: string) {
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
+  const csp = buildCsp(nonce);
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-nonce", nonce);
+  // Next.js only applies the nonce when it can read the CSP from the incoming request.
+  requestHeaders.set("Content-Security-Policy", csp);
 
   const isCron = pathname.startsWith("/api/cron/");
   const isPublic =
