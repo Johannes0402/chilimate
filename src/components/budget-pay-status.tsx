@@ -1,9 +1,15 @@
 import { Badge } from "@/components/ui/badge";
 import type { InvestorPayStatus } from "@/lib/budget-pots";
 import { MONTHLY_INVESTOR_EUR } from "@/lib/budget-split";
-import { money } from "@/lib/format";
+import { euroThenUsd, type FxRates } from "@/lib/format";
 
-export function BudgetPayStatus({ rows }: { rows: InvestorPayStatus[] }) {
+export function BudgetPayStatus({
+  rows,
+  rates,
+}: {
+  rows: InvestorPayStatus[];
+  rates: FxRates;
+}) {
   const behind = rows.filter((row) => row.status === "achter");
   const onTime = rows.filter((row) => row.status === "op_tijd" || row.status === "vooruit");
 
@@ -11,7 +17,7 @@ export function BudgetPayStatus({ rows }: { rows: InvestorPayStatus[] }) {
     <section className="mb-6 rounded-2xl border bg-card/90 p-4 shadow-sm sm:p-5">
       <h2 className="font-heading text-xl font-semibold">Betalingen vanaf dec 2026</h2>
       <p className="mt-1 text-sm text-muted-foreground">
-        Elke investeerder legt {money(MONTHLY_INVESTOR_EUR, "EUR")} per maand in, van december 2026
+        Elke investeerder legt {euroThenUsd(MONTHLY_INVESTOR_EUR, rates)} per maand in, van december 2026
         tot en met december 2027. Bij het inboeken kies je voor welke maand de bijdrage is. Een maand
         kleurt groen zodra die bijdrage is ingeboekt. Een hoger bedrag schuift door naar de volgende
         maanden. Wie minder heeft ingeboekt dan de maanden die al begonnen zijn, staat als achter.
@@ -32,9 +38,9 @@ export function BudgetPayStatus({ rows }: { rows: InvestorPayStatus[] }) {
                 <div>
                   <p className="font-medium">{row.display_name}</p>
                   <p className="text-sm text-muted-foreground">
-                    Ingeboekt {money(row.paid_eur, "EUR")}
-                    {row.months_due > 0 ? ` · verwacht ${money(row.expected_eur, "EUR")}` : ""}
-                    {row.pending_eur > 0 ? ` · ${money(row.pending_eur, "EUR")} te keuren` : ""}
+                    Ingeboekt {euroThenUsd(row.paid_eur, rates)}
+                    {row.months_due > 0 ? ` · verwacht ${euroThenUsd(row.expected_eur, rates)}` : ""}
+                    {row.pending_eur > 0 ? ` · ${euroThenUsd(row.pending_eur, rates)} te keuren` : ""}
                   </p>
                 </div>
                 <StatusBadge status={row.status} />

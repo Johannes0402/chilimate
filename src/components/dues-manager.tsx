@@ -24,7 +24,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { money, type FxRates } from "@/lib/format";
+import { eurToUsd, money, type FxRates } from "@/lib/format";
 import type { DueStatus, SessionUser } from "@/lib/types";
 
 const MONTHS = [
@@ -128,12 +128,14 @@ export function DuesManager({
           <p className="font-heading mt-1 text-2xl font-semibold text-[var(--canopy)]">
             {money(totals.paid, "EUR")}
           </p>
+          <p className="mt-1 text-xs text-muted-foreground">≈ {money(eurToUsd(totals.paid, fx))} live</p>
         </div>
         <div className="rounded-2xl border bg-card p-4">
           <p className="text-xs uppercase tracking-wide text-muted-foreground">Nog due {year}</p>
           <p className="font-heading mt-1 text-2xl font-semibold text-[#b42318]">
             {money(totals.due, "EUR")}
           </p>
+          <p className="mt-1 text-xs text-muted-foreground">≈ {money(eurToUsd(totals.due, fx))} live</p>
         </div>
       </div>
       <p className="text-xs text-muted-foreground">

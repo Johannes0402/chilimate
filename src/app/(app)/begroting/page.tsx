@@ -1,4 +1,5 @@
 import { Begroting2027 } from "@/components/begroting-2027";
+import { UsdAmount } from "@/components/euro-amount";
 import { PageIntro, Hint } from "@/components/hint";
 import { BudgetForm } from "@/components/budget-form";
 import {
@@ -10,13 +11,13 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { getSessionUser } from "@/lib/auth";
-import { money, num } from "@/lib/format";
-import { listBudgetItems, spendingByCategory } from "@/lib/queries";
+import { num } from "@/lib/format";
+import { getFxRates, listBudgetItems, spendingByCategory } from "@/lib/queries";
 
 export default async function BegrotingPage() {
   const user = await getSessionUser();
   const items = (await listBudgetItems()).filter((item) => item.year !== 2027);
-  const spent = await spendingByCategory();
+  const [spent, rates] = await Promise.all([spendingByCategory(), getFxRates()]);
   const spentMap = Object.fromEntries(spent.map((s) => [s.category.toLowerCase(), num(s.total)]));
   const years = [...new Set(items.map((i) => i.year))].sort();
 
@@ -24,11 +25,11 @@ export default async function BegrotingPage() {
     <div>
       <PageIntro
         title="Begroting"
-        description="De begroting 2027 staat in euro. Eerdere jaren tonen de geplande posten naast wat er al echt is uitgegeven."
+        description="Alle bedragen staan eerst in euro. Het dollarbedrag is de live omrekening, ter referentie. Eerdere jaren tonen de geplande posten naast wat er al echt is uitgegeven."
         hint="Voor 2025 en 2026 matcht ‘Werkelijk’ grof op categorienaam. 2027 volgt de begroting: water, elektra, keuken, onderhoud en onvoorzien. Loon bewaker hoort niet bij 2027."
       />
 
-      <Begroting2027 />
+      <Begroting2027 rates={rates} />
 
       {years.map((year) => {
         const yearItems = items.filter((i) => i.year === year);
@@ -38,7 +39,10 @@ export default async function BegrotingPage() {
             <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
               <h2 className="font-heading text-xl font-semibold">{year}</h2>
               <p className="text-sm text-muted-foreground">
-                Gepland totaal: <span className="font-medium text-foreground">{money(planned)}</span>
+                Gepland totaal:{" "}
+                <span className="font-medium text-foreground">
+                  <UsdAmount usd={planned} rates={rates} />
+                </span>
               </p>
             </div>
 
@@ -58,10 +62,10 @@ export default async function BegrotingPage() {
                     <div className="mt-2 flex justify-between gap-3 text-sm">
                       <span>
                         <span className="text-muted-foreground">Gepland </span>
-                        {money(item.planned_usd)}
+                        <UsdAmount usd={item.planned_usd} rates={rates} />
                       </span>
                       <span className="text-muted-foreground">
-                        Werkelijk {money(match)}
+                        Werkelijk <UsdAmount usd={match} rates={rates} />
                       </span>
                     </div>
                   </article>
@@ -91,8 +95,12 @@ export default async function BegrotingPage() {
                     return (
                       <TableRow key={item.id}>
                         <TableCell className="font-medium">{item.label}</TableCell>
-                        <TableCell>{money(item.planned_usd)}</TableCell>
-                        <TableCell className="text-muted-foreground">{money(match)}</TableCell>
+                        <TableCell>
+                          <UsdAmount usd={item.planned_usd} rates={rates} />
+                        </TableCell>
+                        <TableCell className="text-muted-foreground">
+                          <UsdAmount usd={match} rates={rates} />
+                        </TableCell>
                       </TableRow>
                     );
                   })}

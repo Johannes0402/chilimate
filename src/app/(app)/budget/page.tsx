@@ -1,4 +1,5 @@
 import { BudgetBookingsPanel } from "@/components/budget-bookings-panel";
+import { EuroAmount } from "@/components/euro-amount";
 import { BudgetPayStatus } from "@/components/budget-pay-status";
 import { PageIntro } from "@/components/hint";
 import { getSessionUser } from "@/lib/auth";
@@ -15,8 +16,8 @@ import {
   listBudgetPots,
   listInvestorPayStatus,
 } from "@/lib/budget-pots";
-import { listActiveInvestorUnits } from "@/lib/queries";
-import { money, num } from "@/lib/format";
+import { getFxRates, listActiveInvestorUnits } from "@/lib/queries";
+import { euroThenUsd, num, type FxRates } from "@/lib/format";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
@@ -26,12 +27,13 @@ export default async function BudgetPage() {
   const user = await getSessionUser();
   if (!user) redirect("/login");
   await ensureLocalFinanceAdmins();
-  const [pots, bookings, canBook, investors, payStatus] = await Promise.all([
+  const [pots, bookings, canBook, investors, payStatus, rates] = await Promise.all([
     listBudgetPots(),
     listBudgetBookings(),
     isFinanceAdmin(user.id),
     listActiveInvestorUnits(),
     listInvestorPayStatus(),
+    getFxRates(),
   ]);
   const inPots = pots.reduce((sum, pot) => sum + pot.balance_eur, 0);
   const monthlyTotal = pots.reduce((sum, pot) => sum + num(pot.monthly_eur), 0);
@@ -50,21 +52,22 @@ export default async function BudgetPage() {
       </p>
 
       <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <SummaryCard label="Verwachte inleg 2027" value={money(EXPECTED_INCOME_EUR, "EUR")} note="6 × € 2.400" />
-        <SummaryCard label="Per maand" value={money(MONTHLY_INCOME_EUR, "EUR")} note="6 × € 200" />
+        <SummaryCard label="Verwachte inleg 2027" eur={EXPECTED_INCOME_EUR} rates={rates} note="6 × € 2.400" />
+        <SummaryCard label="Per maand" eur={MONTHLY_INCOME_EUR} rates={rates} note="6 × € 200" />
         <SummaryCard
           label="Verwachte kosten"
-          value={money(EXPECTED_COST_EUR, "EUR")}
+          eur={EXPECTED_COST_EUR}
+          rates={rates}
           note="Middenwaarde € 12.185 – € 13.435"
         />
-        <SummaryCard label="Nu in de potjes" value={money(inPots, "EUR")} note="Telt mee in de kasstand" />
+        <SummaryCard label="Nu in de potjes" eur={inPots} rates={rates} note="Telt mee in de kasstand" />
       </div>
 
       <section className="mb-6 rounded-2xl border bg-card/90 p-4 shadow-sm sm:p-5">
         <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
           <h2 className="font-heading text-xl font-semibold">Verdeling over de potjes</h2>
           <p className="text-sm text-muted-foreground">
-            Maandbedragen samen {money(monthlyTotal, "EUR")}
+            Maandbedragen samen {euroThenUsd(monthlyTotal, rates)}
           </p>
         </div>
         <div className="flex h-4 overflow-hidden rounded-full bg-muted" aria-hidden>
@@ -106,7 +109,7 @@ export default async function BudgetPage() {
                     {pot.label}
                   </p>
                   <p className="font-heading mt-2 text-3xl font-semibold tracking-tight">
-                    {money(pot.balance_eur, "EUR")}
+                    <EuroAmount eur={pot.balance_eur} rates={rates} />
                   </p>
                   <p className="mt-1 text-sm text-muted-foreground">In dit potje</p>
                 </div>
@@ -127,11 +130,11 @@ export default async function BudgetPage() {
               <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
                 <div>
                   <dt className="text-muted-foreground">Verwacht per jaar</dt>
-                  <dd className="font-medium">{money(pot.expected_eur, "EUR")}</dd>
+                  <dd className="font-medium">{euroThenUsd(pot.expected_eur, rates)}</dd>
                 </div>
                 <div>
                   <dt className="text-muted-foreground">Per maand toebedeeld</dt>
-                  <dd className="font-medium">{money(pot.monthly_eur, "EUR")}</dd>
+                  <dd className="font-medium">{euroThenUsd(pot.monthly_eur, rates)}</dd>
                 </div>
               </dl>
               {pot.expected_note ? (
@@ -155,7 +158,7 @@ export default async function BudgetPage() {
         </p>
       </section>
 
-      <BudgetPayStatus rows={payStatus} />
+      <BudgetPayStatus rows={payStatus} rates={rates} />
 
       <BudgetBookingsPanel
         pots={pots.map((pot) => ({
@@ -169,6 +172,7 @@ export default async function BudgetPage() {
         canBook={canBook}
         userId={user.id}
         defaultMonth={defaultContributionMonth(amsterdamToday())}
+        fxRates={rates}
       />
     </div>
   );
@@ -176,17 +180,21 @@ export default async function BudgetPage() {
 
 function SummaryCard({
   label,
-  value,
+  eur,
+  rates,
   note,
 }: {
   label: string;
-  value: string;
+  eur: number;
+  rates: FxRates;
   note: string;
 }) {
   return (
     <article className="rounded-2xl border bg-card/90 p-4 shadow-sm">
       <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
-      <p className="font-heading mt-2 text-2xl font-semibold tracking-tight">{value}</p>
+      <p className="font-heading mt-2 text-2xl font-semibold tracking-tight">
+        <EuroAmount eur={eur} rates={rates} />
+      </p>
       <p className="mt-1 text-xs text-muted-foreground">{note}</p>
     </article>
   );

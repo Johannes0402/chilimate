@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import {
   Table,
   TableBody,
@@ -17,26 +18,46 @@ import {
   BEGROTING_2027_SUMMARY,
   type BegrotingAmount,
 } from "@/lib/begroting-2027";
-import { money } from "@/lib/format";
+import { eurToUsd, money, type FxRates } from "@/lib/format";
 import Link from "next/link";
 
-function formatAmount(amount: BegrotingAmount) {
-  const value =
+function Amount({
+  amount,
+  rates,
+  align = "end",
+}: {
+  amount: BegrotingAmount;
+  rates: FxRates;
+  align?: "start" | "end";
+}) {
+  const euro =
     amount.min === amount.max
       ? money(amount.min, "EUR")
       : `${money(amount.min, "EUR")} – ${money(amount.max, "EUR")}`;
-  return amount.suffix ? `${value} ${amount.suffix}` : value;
+  const usd =
+    amount.min === amount.max
+      ? money(eurToUsd(amount.min, rates))
+      : `${money(eurToUsd(amount.min, rates))} – ${money(eurToUsd(amount.max, rates))}`;
+  return (
+    <span className={`inline-flex flex-col ${align === "end" ? "items-end" : "items-start"}`}>
+      <span>
+        {euro}
+        {amount.suffix ? ` ${amount.suffix}` : ""}
+      </span>
+      <span className="text-xs font-normal text-muted-foreground">≈ {usd}</span>
+    </span>
+  );
 }
 
-export function Begroting2027() {
+export function Begroting2027({ rates }: { rates: FxRates }) {
   return (
     <section className="mb-8">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
         <div>
           <h2 className="font-heading text-xl font-semibold">2027</h2>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-            Geplande basisinvesteringen voor water, elektra en onderhoud. Alle bedragen in euro.
-            Schattingen zijn gemarkeerd.
+            Geplande basisinvesteringen voor water, elektra en onderhoud. Alle bedragen eerst in euro,
+            met de dollaromrekening ernaast. Schattingen zijn gemarkeerd.
           </p>
         </div>
         <Link href="/budget" className="text-sm underline underline-offset-4">
@@ -47,17 +68,17 @@ export function Begroting2027() {
       <div className="mb-4 grid gap-3 sm:grid-cols-3">
         <SummaryCard
           label="Verwachte kosten"
-          value={formatAmount(BEGROTING_2027_COST)}
+          value={<Amount amount={BEGROTING_2027_COST} rates={rates} align="start" />}
           note="Som van de posten hieronder"
         />
         <SummaryCard
           label="Verwachte inleg"
-          value={formatAmount(BEGROTING_2027_INCOME)}
+          value={<Amount amount={BEGROTING_2027_INCOME} rates={rates} align="start" />}
           note="6 × € 2.400"
         />
         <SummaryCard
           label="Open saldo"
-          value={formatAmount(BEGROTING_2027_BALANCE)}
+          value={<Amount amount={BEGROTING_2027_BALANCE} rates={rates} align="start" />}
           note="Buffer na de verwachte kosten"
         />
       </div>
@@ -78,7 +99,9 @@ export function Begroting2027() {
                   {line.note ? (
                     <p className="mt-1 text-xs text-muted-foreground">{line.note}</p>
                   ) : null}
-                  <p className="mt-2 text-sm tabular-nums">{formatAmount(line.amount)}</p>
+                  <div className="mt-2 text-sm tabular-nums">
+                    <Amount amount={line.amount} rates={rates} align="start" />
+                  </div>
                 </div>
               ))}
             </div>
@@ -104,7 +127,7 @@ export function Begroting2027() {
                         ) : null}
                       </TableCell>
                       <TableCell className="text-right tabular-nums">
-                        {formatAmount(line.amount)}
+                        <Amount amount={line.amount} rates={rates} />
                       </TableCell>
                     </TableRow>
                   ))}
@@ -114,7 +137,9 @@ export function Begroting2027() {
 
             <div className="mt-4 flex flex-wrap items-baseline justify-between gap-2 border-t pt-3">
               <p className="text-sm font-medium">{section.totalLabel}</p>
-              <p className="text-sm font-semibold tabular-nums">{formatAmount(section.total)}</p>
+              <div className="text-sm font-semibold tabular-nums">
+                <Amount amount={section.total} rates={rates} />
+              </div>
             </div>
             {section.indication ? (
               <p className="mt-1 text-xs text-muted-foreground">{section.indication}</p>
@@ -148,7 +173,9 @@ export function Begroting2027() {
           {BEGROTING_2027_SUMMARY.map((row) => (
             <div key={row.label} className="flex items-start justify-between gap-3 text-sm">
               <span>{row.label}</span>
-              <span className="shrink-0 tabular-nums">{formatAmount(row.amount)}</span>
+              <span className="shrink-0 tabular-nums">
+                <Amount amount={row.amount} rates={rates} />
+              </span>
             </div>
           ))}
         </div>
@@ -164,7 +191,9 @@ export function Begroting2027() {
               {BEGROTING_2027_SUMMARY.map((row) => (
                 <TableRow key={row.label}>
                   <TableCell>{row.label}</TableCell>
-                  <TableCell className="text-right tabular-nums">{formatAmount(row.amount)}</TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    <Amount amount={row.amount} rates={rates} />
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -173,15 +202,21 @@ export function Begroting2027() {
         <dl className="mt-4 space-y-2 border-t pt-3 text-sm">
           <div className="flex items-baseline justify-between gap-3">
             <dt className="font-medium">Totaal verwachte kosten</dt>
-            <dd className="font-semibold tabular-nums">{formatAmount(BEGROTING_2027_COST)}</dd>
+            <dd className="font-semibold tabular-nums">
+              <Amount amount={BEGROTING_2027_COST} rates={rates} />
+            </dd>
           </div>
           <div className="flex items-baseline justify-between gap-3">
             <dt>Verwachte inleg investeerders</dt>
-            <dd className="tabular-nums">{formatAmount(BEGROTING_2027_INCOME)}</dd>
+            <dd className="tabular-nums">
+              <Amount amount={BEGROTING_2027_INCOME} rates={rates} />
+            </dd>
           </div>
           <div className="flex items-baseline justify-between gap-3">
             <dt className="font-medium">Open / overblijvend saldo</dt>
-            <dd className="font-semibold tabular-nums">{formatAmount(BEGROTING_2027_BALANCE)}</dd>
+            <dd className="font-semibold tabular-nums">
+              <Amount amount={BEGROTING_2027_BALANCE} rates={rates} />
+            </dd>
           </div>
         </dl>
         <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{BEGROTING_2027_BALANCE_NOTE}</p>
@@ -196,7 +231,7 @@ function SummaryCard({
   note,
 }: {
   label: string;
-  value: string;
+  value: ReactNode;
   note: string;
 }) {
   return (

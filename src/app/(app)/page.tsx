@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { UsdAmount } from "@/components/euro-amount";
 import { HeroBanner } from "@/components/hero-banner";
 import { Hint } from "@/components/hint";
 import { OpenClaimsAlert } from "@/components/open-claims-alert";
@@ -148,7 +149,7 @@ export default async function DashboardPage() {
           value={kasstandEur == null ? "—" : money(kasstandEur, "EUR")}
           detail={`≈ ${money(kasstandUsd)} live · Kasboek ${kasboekEurLabel} (≈ ${money(stats.kasboekBalance)}) · budget ${money(stats.budgetEur, "EUR")}`}
           tone="lake"
-          hint="Goedgekeurde kas-inkomsten min kas-uitgaven, plus het saldo van de budgetpotjes. De kasstand staat in euro. Het kasboek staat in dollar en wordt omgerekend met de live koers. Maandbijdragen op de budgetpagina tellen meteen mee. Een goedgekeurde afboeking uit een potje verlaagt de kasstand. Voorgeschoten bedragen tellen niet mee. In het kasboek vink je af wanneer zo'n voorschot is terugbetaald; dat vinkje wijzigt de kasstand niet."
+          hint="Goedgekeurde kas-inkomsten min kas-uitgaven, plus het saldo van de budgetpotjes. De kasstand staat in euro. Het kasboek wordt met de live koers naar euro omgerekend. Het dollarbedrag staat eronder ter referentie. Maandbijdragen op de budgetpagina tellen meteen mee. Een goedgekeurde afboeking uit een potje verlaagt de kasstand. Voorgeschoten bedragen tellen niet mee. In het kasboek vink je af wanneer zo'n voorschot is terugbetaald; dat vinkje wijzigt de kasstand niet."
         />
         <StatCard
           label="Totale inleg"
@@ -172,7 +173,7 @@ export default async function DashboardPage() {
         />
       </div>
 
-      <OpenClaimsAlert balances={claimBalances} />
+      <OpenClaimsAlert balances={claimBalances} rates={rates} />
 
       <section className="mb-8 rounded-2xl border border-border/80 bg-card/90 p-5 shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -211,6 +212,9 @@ export default async function DashboardPage() {
                 <p className="text-sm font-medium">{d.display_name}</p>
                 <p className="text-xs text-muted-foreground">
                   {money(d.paid_eur, "EUR")} / {money(d.annual_due_eur, "EUR")}
+                  <span className="mt-0.5 block">
+                    ≈ {money(eurToUsd(d.paid_eur, rates))} / {money(eurToUsd(d.annual_due_eur, rates))}
+                  </span>
                 </p>
               </div>
               <DueStatusBadge status={d.status} />
@@ -223,7 +227,8 @@ export default async function DashboardPage() {
         <section className="rounded-2xl border border-border/80 bg-card/90 p-5 shadow-sm">
           <h2 className="font-heading text-xl font-semibold">Uitgaven per categorie</h2>
           <Hint>
-            Gebaseerd op goedgekeurde uitgaande transacties (USD). Aanschaf
+            Gebaseerd op goedgekeurde uitgaande transacties, eerst in euro.
+            Het dollarbedrag is de live omrekening. Aanschaf
             land/grond, Bouw, Water en Rancho staan apart.
           </Hint>
           <div className="mt-4 space-y-3">
@@ -240,7 +245,9 @@ export default async function DashboardPage() {
                     <div key={c.category}>
                       <div className="mb-1 flex justify-between text-sm">
                         <span>{categoryLabel(c.category)}</span>
-                        <span className="font-medium">{money(c.total)}</span>
+                        <span className="text-right font-medium">
+                          <UsdAmount usd={c.total} rates={rates} />
+                        </span>
                       </div>
                       <div className="h-2 overflow-hidden rounded-full bg-secondary">
                         <div
@@ -253,7 +260,9 @@ export default async function DashboardPage() {
                 })}
                 <div className="flex justify-between border-t border-border/70 pt-3 text-sm font-semibold">
                   <span>Totaal</span>
-                  <span>{money(stats.totalSpent)}</span>
+                  <span className="text-right">
+                    <UsdAmount usd={stats.totalSpent} rates={rates} />
+                  </span>
                 </div>
               </>
             )}
@@ -290,7 +299,9 @@ export default async function DashboardPage() {
                         {t.description || t.paid_by_name}
                       </p>
                     </div>
-                    <p className="shrink-0 font-medium">{money(t.amount_usd)}</p>
+                    <p className="shrink-0 text-right font-medium">
+                      <UsdAmount usd={t.amount_usd} rates={rates} />
+                    </p>
                   </div>
                 ))}
               </div>
@@ -313,7 +324,9 @@ export default async function DashboardPage() {
                             {t.description || t.paid_by_name}
                           </p>
                         </TableCell>
-                        <TableCell className="text-right">{money(t.amount_usd)}</TableCell>
+                        <TableCell className="text-right">
+                          <UsdAmount usd={t.amount_usd} rates={rates} />
+                        </TableCell>
                       </TableRow>
                     ))}
                   </TableBody>

@@ -1,6 +1,6 @@
 export type AppCurrency = "USD" | "EUR" | "NIO";
 
-export const APP_CURRENCIES: AppCurrency[] = ["USD", "EUR", "NIO"];
+export const APP_CURRENCIES: AppCurrency[] = ["EUR", "USD", "NIO"];
 
 export function parseCurrency(value: unknown): AppCurrency {
   if (value === "EUR" || value === "NIO" || value === "USD") return value;
@@ -63,6 +63,29 @@ export function usdToEur(amountUsd: number | string, rates: FxRates) {
   const usd = num(amountUsd);
   if (!(rates.eurUsd > 0)) return null;
   return usd / rates.eurUsd;
+}
+
+/** Euro eerst, dollar erachter als live omrekening. */
+export function euroThenUsd(amountEur: number | string, rates: FxRates) {
+  const eur = num(amountEur);
+  return `${money(eur, "EUR")} (≈ ${money(eurToUsd(eur, rates))})`;
+}
+
+/** Een opgeslagen dollarbedrag, eerst in euro en daarna in dollar. */
+export function usdAsEuroThenUsd(amountUsd: number | string, rates: FxRates) {
+  const usd = num(amountUsd);
+  const eur = usdToEur(usd, rates);
+  if (eur == null) return money(usd);
+  return `${money(eur, "EUR")} (≈ ${money(usd)})`;
+}
+
+export function euroRangeThenUsd(
+  minEur: number,
+  maxEur: number,
+  rates: FxRates,
+) {
+  if (minEur === maxEur) return euroThenUsd(minEur, rates);
+  return `${money(minEur, "EUR")} – ${money(maxEur, "EUR")} (≈ ${money(eurToUsd(minEur, rates))} – ${money(eurToUsd(maxEur, rates))})`;
 }
 
 export function formatDate(value: string | Date | null | undefined) {

@@ -3,7 +3,8 @@ import { jsonSafe } from "@/lib/json";
 import { AuthError, requireAdmin, requireUser } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { newId } from "@/lib/ids";
-import { listBudgetItems } from "@/lib/queries";
+import { eurToUsd } from "@/lib/format";
+import { getFxRates, listBudgetItems } from "@/lib/queries";
 import { BodyTooLargeError, readJsonLimited } from "@/lib/request-meta";
 import { ensureSeeded } from "@/lib/seed";
 
@@ -23,7 +24,7 @@ export async function POST(request: Request) {
   try {
     await ensureSeeded();
     await requireAdmin();
-    let body: { year?: number; label?: string; planned_usd?: number };
+    let body: { year?: number; label?: string; planned_usd?: number; planned_eur?: number };
     try {
       body = await readJsonLimited(request, 16_384);
     } catch (error) {
@@ -34,7 +35,11 @@ export async function POST(request: Request) {
     }
     const year = Number(body.year);
     const label = body.label?.trim().slice(0, 200);
-    const planned = Number(body.planned_usd ?? 0);
+    const plannedEur = body.planned_eur == null ? null : Number(body.planned_eur);
+    const planned =
+      plannedEur == null
+        ? Number(body.planned_usd ?? 0)
+        : eurToUsd(plannedEur, await getFxRates({ fresh: true }));
     if (!year || year < 2000 || year > 2100 || !label) {
       return NextResponse.json({ error: "Jaar en label zijn verplicht." }, { status: 400 });
     }

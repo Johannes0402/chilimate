@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { MeerLezen } from "@/components/meer-lezen";
-import { money } from "@/lib/format";
+import { money, usdAsEuroThenUsd, usdToEur, type FxRates } from "@/lib/format";
 import type { OpenCommunityClaimBalance } from "@/lib/open-community-claims";
 import {
   MARIUS_ANNUAL_INTEREST_RATE,
@@ -12,7 +12,13 @@ import {
   openCommunityClaimsRemainingTotal,
 } from "@/lib/open-community-claims";
 
-function MariusMonthlyScenarios({ claim }: { claim: OpenCommunityClaimBalance }) {
+function MariusMonthlyScenarios({
+  claim,
+  rates,
+}: {
+  claim: OpenCommunityClaimBalance;
+  rates: FxRates;
+}) {
   if (claim.id !== "marius-voorland" || claim.amountEur == null || claim.settled) {
     return null;
   }
@@ -24,8 +30,8 @@ function MariusMonthlyScenarios({ claim }: { claim: OpenCommunityClaimBalance })
   return (
     <div className="mt-1 space-y-1 text-[11px] leading-relaxed text-[#6b1a12]/80">
       <p>
-        Hoofdsom {money(claim.amountEur, "EUR")} · rente ({interestPct}%){" "}
-        {money(totalInterest, "EUR")} · totaal {money(totalPayment, "EUR")} ·{" "}
+        Hoofdsom {money(claim.amountEur, "EUR")} (≈ {money(claim.amountEur * rates.eurUsd)}) · rente ({interestPct}%){" "}
+        {money(totalInterest, "EUR")} (≈ {money(totalInterest * rates.eurUsd)}) · totaal {money(totalPayment, "EUR")} (≈ {money(totalPayment * rates.eurUsd)}) ·{" "}
         {MARIUS_REPAYMENT_MONTHS} mnd
       </p>
       <ul className="space-y-0.5">
@@ -48,23 +54,31 @@ function MariusMonthlyScenarios({ claim }: { claim: OpenCommunityClaimBalance })
   );
 }
 
-function ClaimRow({ claim }: { claim: OpenCommunityClaimBalance }) {
+function claimRemainingEur(claim: OpenCommunityClaimBalance, rates: FxRates) {
+  const displayEur = claimDisplayEur(claim);
+  if (displayEur != null) {
+    if (!(claim.amountUsd > 0)) return displayEur;
+    return Math.round((claim.remainingUsd / claim.amountUsd) * displayEur * 100) / 100;
+  }
+  return usdToEur(claim.remainingUsd, rates);
+}
+
+function ClaimRow({
+  claim,
+  rates,
+}: {
+  claim: OpenCommunityClaimBalance;
+  rates: FxRates;
+}) {
   const progress =
     claim.amountUsd > 0
       ? Math.min(100, Math.round((claim.paidUsd / claim.amountUsd) * 100))
       : 100;
-  const displayEur = claimDisplayEur(claim);
+  const remainingEur = claimRemainingEur(claim, rates);
   const remainingLabel =
-    displayEur != null
-      ? `${money(
-          claim.amountUsd > 0
-            ? Math.round(
-                (claim.remainingUsd / claim.amountUsd) * displayEur * 100,
-              ) / 100
-            : displayEur,
-          "EUR",
-        )} ≈ ${money(claim.remainingUsd)}`
-      : money(claim.remainingUsd);
+    remainingEur == null
+      ? money(claim.remainingUsd)
+      : `${money(remainingEur, "EUR")} (≈ ${money(claim.remainingUsd)})`;
 
   return (
     <li className="space-y-1.5">
@@ -91,7 +105,7 @@ function ClaimRow({ claim }: { claim: OpenCommunityClaimBalance }) {
       {!claim.settled && (claim.detail || claim.id === "marius-voorland") ? (
         <MeerLezen className="text-[11px] leading-relaxed text-[#6b1a12]/80">
           {claim.detail ? <p>{claim.detail}</p> : null}
-          <MariusMonthlyScenarios claim={claim} />
+          <MariusMonthlyScenarios claim={claim} rates={rates} />
         </MeerLezen>
       ) : null}
       {claim.paidUsd > 0 && !claim.settled ? (
@@ -103,7 +117,7 @@ function ClaimRow({ claim }: { claim: OpenCommunityClaimBalance }) {
             />
           </div>
           <p className="text-[11px] text-[#6b1a12]/75">
-            {money(claim.paidUsd)} van {money(claim.amountUsd)} afgelost
+            {usdAsEuroThenUsd(claim.paidUsd, rates)} van {usdAsEuroThenUsd(claim.amountUsd, rates)} afgelost
           </p>
         </div>
       ) : null}
@@ -114,12 +128,17 @@ function ClaimRow({ claim }: { claim: OpenCommunityClaimBalance }) {
 /** Dashboard callout: open claims visible to every signed-in member. */
 export function OpenClaimsAlert({
   balances,
+  rates,
 }: {
   balances: OpenCommunityClaimBalance[];
+  rates: FxRates;
 }) {
   const remaining = openCommunityClaimsRemainingTotal(balances);
   const original = balances.reduce((sum, c) => sum + c.amountUsd, 0);
   const paidTotal = Math.max(0, original - remaining);
+  const remainingEur = usdToEur(remaining, rates);
+  const originalEur = usdToEur(original, rates);
+  const paidEur = usdToEur(paidTotal, rates);
   const expliciet = balances.filter((c) => c.group === "expliciet");
   const overleg = balances.filter((c) => c.group === "overleg");
   const allSettled = remaining <= 0.009;
@@ -151,7 +170,10 @@ export function OpenClaimsAlert({
               Nog open
             </p>
             <p className="font-heading mt-1 text-2xl font-semibold text-[var(--canopy)] md:text-3xl">
-              {money(0)}
+              {money(0, "EUR")}
+            </p>
+            <p className="mt-1 text-xs text-[var(--canopy)]">
+              ≈ {money(0)} live
             </p>
           </div>
         </div>
@@ -196,11 +218,14 @@ export function OpenClaimsAlert({
             Totaal open
           </p>
           <p className="font-heading mt-1 text-2xl font-semibold text-[#8f1d14] md:text-3xl">
-            {money(remaining)}
-          </p>
+            {remainingEur == null ? money(remaining) : money(remainingEur, "EUR")}
+            </p>
+            <p className="mt-1 text-xs text-[#6b1a12]/80">≈ {money(remaining)} live</p>
           {paidTotal > 0 ? (
             <p className="mt-1 text-xs text-[#6b1a12]/80">
-              {money(paidTotal)} afgelost van {money(original)}
+              {paidEur == null ? money(paidTotal) : money(paidEur, "EUR")} afgelost van{" "}
+              {originalEur == null ? money(original) : money(originalEur, "EUR")}
+              {" "}(≈ {money(paidTotal)} van {money(original)})
             </p>
           ) : null}
         </div>
@@ -211,7 +236,7 @@ export function OpenClaimsAlert({
           <h3 className="text-sm font-semibold text-[#8f1d14]">Expliciet open</h3>
           <ul className="mt-2 space-y-2.5">
             {expliciet.map((c) => (
-              <ClaimRow key={c.id} claim={c} />
+              <ClaimRow key={c.id} claim={c} rates={rates} />
             ))}
           </ul>
         </div>
@@ -221,7 +246,7 @@ export function OpenClaimsAlert({
           </h3>
           <ul className="mt-2 space-y-2.5">
             {overleg.map((c) => (
-              <ClaimRow key={c.id} claim={c} />
+              <ClaimRow key={c.id} claim={c} rates={rates} />
             ))}
           </ul>
         </div>

@@ -24,7 +24,7 @@ export function BudgetForm() {
       body: JSON.stringify({
         year: Number(form.get("year")),
         label: form.get("label"),
-        planned_usd: Number(form.get("planned_usd")),
+        planned_eur: Number(form.get("planned_eur")),
       }),
     });
     setLoading(false);
@@ -52,8 +52,8 @@ export function BudgetForm() {
           <Input id="year" name="year" type="number" defaultValue={2026} required className="h-11 text-base md:h-8 md:text-sm" />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="planned_usd">Gepland USD</Label>
-          <Input id="planned_usd" name="planned_usd" type="number" step="0.01" required className="h-11 text-base md:h-8 md:text-sm" />
+          <Label htmlFor="planned_eur">Gepland (EUR)</Label>
+          <Input id="planned_eur" name="planned_eur" type="number" step="0.01" required className="h-11 text-base md:h-8 md:text-sm" />
         </div>
       </div>
       <div className="space-y-2">

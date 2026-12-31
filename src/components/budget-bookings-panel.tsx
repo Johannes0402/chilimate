@@ -24,7 +24,7 @@ import {
   groupBudgetBookings,
   splitAcrossPots,
 } from "@/lib/budget-split";
-import { formatDate, money } from "@/lib/format";
+import { euroThenUsd, formatDate, type FxRates } from "@/lib/format";
 
 type PotOption = {
   id: string;
@@ -41,6 +41,7 @@ export function BudgetBookingsPanel({
   canBook,
   userId,
   defaultMonth,
+  fxRates,
 }: {
   pots: PotOption[];
   investors: InvestorOption[];
@@ -48,6 +49,7 @@ export function BudgetBookingsPanel({
   canBook: boolean;
   userId: string;
   defaultMonth: string;
+  fxRates: FxRates;
 }) {
   const router = useRouter();
   const today = useMemo(() => new Date().toISOString().slice(0, 10), []);
@@ -135,7 +137,7 @@ export function BudgetBookingsPanel({
       <h2 className="font-heading text-xl font-semibold">Budgetboekingen</h2>
       <p className="mt-1 text-sm text-muted-foreground">
         Inboeken gaat per investeerder. Kies de maand waarvoor de bijdrage is; die maand staat daarna
-        in het betalingsoverzicht. Het bedrag, standaard {money(MONTHLY_INVESTOR_EUR, "EUR")}, wordt
+        in het betalingsoverzicht. Het bedrag, standaard {euroThenUsd(MONTHLY_INVESTOR_EUR, fxRates)}, wordt
         vanzelf over de potjes verdeeld en telt meteen mee. Afboeken gaat per potje en telt pas mee
         na goedkeuring door de andere financiële admin. Beide tellen mee in de kasstand op de homepage.
       </p>
@@ -262,7 +264,7 @@ export function BudgetBookingsPanel({
                   return (
                     <li key={line.pot_id} className="flex items-baseline justify-between gap-4">
                       <span>{pot?.label ?? line.pot_id}</span>
-                      <span className="tabular-nums">{money(line.amount_eur, "EUR")}</span>
+                      <span className="tabular-nums">{euroThenUsd(line.amount_eur, fxRates)}</span>
                     </li>
                   );
                 })}
@@ -298,7 +300,7 @@ export function BudgetBookingsPanel({
               >
                 <div>
                   <p className="font-medium">
-                    {group.direction === "bij" ? "In" : "Af"} {money(group.amount_eur, "EUR")}
+                    {group.direction === "bij" ? "In" : "Af"} {euroThenUsd(group.amount_eur, fxRates)}
                     {group.investor_name ? ` · ${group.investor_name}` : ""}
                     {group.direction === "bij" && group.contribution_month
                       ? ` · ${contributionMonthLabel(group.contribution_month.slice(0, 7))}`
@@ -313,7 +315,7 @@ export function BudgetBookingsPanel({
                   {group.direction === "bij" ? (
                     <p className="mt-1 text-xs text-muted-foreground">
                       {group.lines
-                        .map((line) => `${line.pot_label} ${money(line.amount_eur, "EUR")}`)
+                        .map((line) => `${line.pot_label} ${euroThenUsd(line.amount_eur, fxRates)}`)
                         .join(" · ")}
                     </p>
                   ) : null}

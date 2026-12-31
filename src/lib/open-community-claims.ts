@@ -23,14 +23,14 @@ export const OPEN_COMMUNITY_CLAIMS: OpenCommunityClaim[] = [
     label: "Terugbetaling Duco",
     amountUsd: 5000,
     group: "expliciet",
-    detail: "Deel van totaal $7.000 (Duco $5.000 + Pieter $2.000).",
+    detail: "Deel van de gezamenlijke terugbetaling aan Duco en Pieter.",
   },
   {
     id: "pieter-duco-pieter",
     label: "Terugbetaling Pieter",
     amountUsd: 2000,
     group: "expliciet",
-    detail: "Deel van totaal $7.000 (Duco $5.000 + Pieter $2.000).",
+    detail: "Deel van de gezamenlijke terugbetaling aan Duco en Pieter.",
   },
   {
     id: "pieter-duco-retour-tom",
@@ -38,7 +38,7 @@ export const OPEN_COMMUNITY_CLAIMS: OpenCommunityClaim[] = [
     amountUsd: 6000,
     group: "expliciet",
     detail:
-      "Afgelost door Tom — Pieter + Duco retour Tom? Uit te zoeken t.o.v. de $7.000-splitsing.",
+      "Afgelost door Tom. Pieter en Duco retour Tom? Uit te zoeken tegenover de splitsing tussen Pieter en Duco.",
   },
   {
     id: "erlin-tom",

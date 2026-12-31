@@ -41,6 +41,7 @@ import {
   formatDate,
   money,
   toUsd,
+  usdAsEuroThenUsd,
   usdToEur,
   type AppCurrency,
   type FxRates,
@@ -101,10 +102,8 @@ function BookingAmount({
   const eur = usdToEur(amountUsd, fxRates);
   return (
     <div className={align === "right" ? "text-right" : undefined}>
-      <p className="font-semibold">{money(amountUsd)}</p>
-      {eur != null ? (
-        <p className="text-xs font-normal text-muted-foreground">≈ {money(eur, "EUR")}</p>
-      ) : null}
+      <p className="font-semibold">{eur == null ? "—" : money(eur, "EUR")}</p>
+      <p className="text-xs font-normal text-muted-foreground">≈ {money(amountUsd)} live</p>
     </div>
   );
 }
@@ -160,7 +159,7 @@ export function KasboekClient({
     "all" | "pending" | "approved" | "repay"
   >("all");
   const [loading, setLoading] = useState(false);
-  const [currency, setCurrency] = useState<AppCurrency>("USD");
+  const [currency, setCurrency] = useState<AppCurrency>("EUR");
   const [amountDraft, setAmountDraft] = useState("");
   const [category, setCategory] = useState<string>(CATEGORIES[0]);
   const [direction, setDirection] = useState<"in" | "uit">("uit");
@@ -200,10 +199,7 @@ export function KasboekClient({
     if (!needsDualInvestorAck) setDualInvestorAck(false);
   }, [needsDualInvestorAck]);
 
-  const usdPreview = useMemo(() => {
-    if (amountUsd == null || currency === "USD") return null;
-    return amountUsd;
-  }, [amountUsd, currency]);
+  const amountEur = amountUsd == null ? null : usdToEur(amountUsd, fxRates);
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -279,7 +275,7 @@ export function KasboekClient({
     formEl.reset();
     setReceiptName("");
     setAmountDraft("");
-    setCurrency("USD");
+    setCurrency("EUR");
     setClaimId(NONE_CLAIM);
     setDescription("");
     setCategory(CATEGORIES[0]);
@@ -374,8 +370,8 @@ export function KasboekClient({
         <div className={showTips ? "block" : "hidden md:block"}>
           <Hint>
             Voeg altijd een factuur of bon toe (PDF of foto; iPhone HEIC wordt
-            omgezet). Goedkeuren doet een andere admin. EUR/NIO → USD via live
-            koers. Kies bij Betaald uit ‘Voorgeschoten (privé)’ als iemand het
+            omgezet). Goedkeuren doet een andere admin. Euro is de hoofdvaluta.
+            Dollar en córdoba worden met de live koers omgerekend. Kies bij Betaald uit ‘Voorgeschoten (privé)’ als iemand het
             zelf heeft betaald: na goedkeuring kan een admin dat bedrag
             terugboeken naar de rekening van degene die heeft voorgeschoten.
             Kies bij afbetaling van openstaande community-gelden die post
@@ -396,8 +392,8 @@ export function KasboekClient({
                 return (
                   <SelectItem key={c.id} value={c.id}>
                     {displayEur != null
-                      ? `${c.label} · ${money(displayEur, "EUR")} ≈ ${money(c.remainingUsd)}`
-                      : `${c.label} · nog ${money(c.remainingUsd)}`}
+                      ? `${c.label} · ${money(displayEur, "EUR")} (≈ ${money(c.remainingUsd)})`
+                      : `${c.label} · nog ${usdAsEuroThenUsd(c.remainingUsd, fxRates)}`}
                   </SelectItem>
                 );
               })}
@@ -414,9 +410,9 @@ export function KasboekClient({
                 {(() => {
                   const displayEur = claimDisplayEur(selectedClaim);
                   if (displayEur != null) {
-                    return `${money(displayEur, "EUR")} ≈ ${money(selectedClaim.remainingUsd)}`;
+                    return `${money(displayEur, "EUR")} (≈ ${money(selectedClaim.remainingUsd)})`;
                   }
-                  return `${money(selectedClaim.remainingUsd)} van ${money(selectedClaim.amountUsd)}`;
+                  return `${usdAsEuroThenUsd(selectedClaim.remainingUsd, fxRates)} van ${usdAsEuroThenUsd(selectedClaim.amountUsd, fxRates)}`;
                 })()}
                 . Categorie wordt automatisch{" "}
                 <span className="font-medium">{CLAIM_REPAYMENT_CATEGORY}</span>.
@@ -436,10 +432,10 @@ export function KasboekClient({
                     return (
                       <>
                         <p>
-                          Hoofdsom {money(selectedClaim.amountEur, "EUR")} ·
+                          Hoofdsom {money(selectedClaim.amountEur, "EUR")} (≈ {money(selectedClaim.amountEur * fxRates.eurUsd)}) ·
                           rente ({interestPct}%){" "}
-                          {money(totals.totalInterest, "EUR")} · totaal{" "}
-                          {money(totals.totalPayment, "EUR")} ·{" "}
+                          {money(totals.totalInterest, "EUR")} (≈ {money(totals.totalInterest * fxRates.eurUsd)}) · totaal{" "}
+                          {money(totals.totalPayment, "EUR")} (≈ {money(totals.totalPayment * fxRates.eurUsd)}) ·{" "}
                           {MARIUS_REPAYMENT_MONTHS} mnd
                         </p>
                         {MARIUS_INVESTOR_SCENARIOS.map((n) => {
@@ -518,12 +514,9 @@ export function KasboekClient({
                 {fxRates.source === "fallback" ? " (laatst opgeslagen)" : ""}
               </p>
             ) : null}
-            {usdPreview != null ? (
+            {amountEur != null && amountUsd != null ? (
               <p className="text-xs font-medium text-[var(--canopy)]">
-                Wordt geboekt als {money(usdPreview, "USD")}
-                {usdToEur(usdPreview, fxRates) != null
-                  ? ` · ≈ ${money(usdToEur(usdPreview, fxRates) ?? 0, "EUR")}`
-                  : ""}
+                Wordt getoond als {money(amountEur, "EUR")} · ≈ {money(amountUsd)}
               </p>
             ) : null}
           </div>
@@ -640,7 +633,7 @@ export function KasboekClient({
             />
             <span>
               Ik bevestig dat deze betaling van{" "}
-              <span className="font-medium">{money(amountUsd ?? 0)}</span>{" "}
+              <span className="font-medium">{usdAsEuroThenUsd(amountUsd ?? 0, fxRates)}</span>{" "}
               (boven $200) is goedgekeurd door{" "}
               <span className="font-medium">2 medeinvesteerders</span>.
             </span>
@@ -681,13 +674,13 @@ export function KasboekClient({
           <div>
             <h2 className="font-heading text-lg font-semibold">Kasboek</h2>
             <p className="mt-1 text-xs text-muted-foreground">
-              Bij elke boeking staat het eurobedrag, omgerekend van dollar met de
-              huidige koers (€1 = $
+              Elke boeking staat eerst in euro, omgerekend met de huidige koers
+              (€1 = $
               {fxRates.eurUsd.toLocaleString("nl-NL", {
                 maximumFractionDigits: 4,
               })}
-              {fxRates.source === "fallback" ? ", laatst opgeslagen" : ""}). Zo
-              kan een terugbetaling ook in euro.
+              {fxRates.source === "fallback" ? ", laatst opgeslagen" : ""}). Het
+              dollarbedrag staat eronder ter referentie.
             </p>
           </div>
           <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
@@ -732,7 +725,7 @@ export function KasboekClient({
                 </div>
                 <p className="mt-2 text-sm text-muted-foreground">
                   {t.description || "—"} · {t.funding} · {t.paid_by_name}
-                  {t.currency !== "USD" ? ` · bon ${money(t.amount, t.currency)}` : ""}
+                  {t.currency !== "EUR" ? ` · bon ${money(t.amount, t.currency)}` : ""}
                   {t.claim_id
                     ? ` · community-gelden: ${openCommunityClaimById(t.claim_id)?.label ?? t.claim_id}`
                     : ""}
@@ -842,7 +835,7 @@ export function KasboekClient({
                       </p>
                       <p className="text-xs text-muted-foreground">
                         {t.description || "—"} · {t.funding} · {t.paid_by_name}
-                        {t.currency !== "USD"
+                        {t.currency !== "EUR"
                           ? ` · bon ${money(t.amount, t.currency)}`
                           : ""}
                         {t.claim_id
@@ -1180,7 +1173,7 @@ function CorrectionDialog({
                 onChange={(e) => setAck(e.target.checked)}
               />
               <span>
-                Ik bevestig dat deze betaling van {money(amountUsd)} is
+                Ik bevestig dat deze betaling van {usdAsEuroThenUsd(amountUsd, fxRates)} is
                 goedgekeurd door 2 medeinvesteerders.
               </span>
             </label>
