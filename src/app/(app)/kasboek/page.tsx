@@ -3,6 +3,8 @@ import { PageIntro } from "@/components/hint";
 import { KasboekClient } from "@/components/kasboek-client";
 import { getSessionUser } from "@/lib/auth";
 import {
+  amsterdamToday,
+  defaultContributionMonth,
   ensureLocalFinanceAdmins,
   isFinanceAdmin,
   listBudgetBookings,
@@ -54,6 +56,7 @@ export default async function KasboekPage() {
           bookings={bookings}
           canBook={canBook}
           userId={user.id}
+          defaultMonth={defaultContributionMonth(amsterdamToday())}
         />
       </div>
       <KasboekClient

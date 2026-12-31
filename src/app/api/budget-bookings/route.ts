@@ -3,6 +3,8 @@ import { AuthError, requireUser } from "@/lib/auth";
 import {
   ensureLocalFinanceAdmins,
   isFinanceAdmin,
+  defaultContributionMonth,
+  isContributionMonth,
   listBudgetBookings,
   listBudgetPots,
   splitAcrossPots,
@@ -47,6 +49,7 @@ export async function POST(request: Request) {
       amount_eur?: number;
       description?: string;
       booking_date?: string;
+      contribution_month?: string;
     };
     try {
       body = (await readJsonLimited(request, 8_192)) as typeof body;
@@ -65,7 +68,14 @@ export async function POST(request: Request) {
 
     const investorDeposit = body.kind === "investor" || body.direction === "bij";
     if (investorDeposit) {
-      return createInvestorDeposit(user.id, body, description, date);
+      const month = (body.contribution_month?.trim() || defaultContributionMonth(date)).slice(0, 7);
+      if (!isContributionMonth(month)) {
+        return NextResponse.json(
+          { error: "Kies een maand van december 2026 tot en met december 2027." },
+          { status: 400 },
+        );
+      }
+      return createInvestorDeposit(user.id, body, description, date, month);
     }
     return createPotWithdrawal(user.id, body, description, date);
   } catch (error) {
@@ -82,6 +92,7 @@ async function createInvestorDeposit(
   body: { investor_id?: string; amount_eur?: number },
   description: string,
   date: string,
+  contributionMonth: string,
 ) {
   const investorId = body.investor_id?.trim() ?? "";
   const amount = Number(body.amount_eur);
@@ -117,15 +128,16 @@ async function createInvestorDeposit(
     for (const line of split) {
       await sql(
         `insert into budget_bookings
-          (id, pot_id, direction, amount_eur, description, booking_date, status, created_by,
+          (id, pot_id, direction, amount_eur, description, booking_date, contribution_month, status, created_by,
            group_id, investor_id, source)
-         values ($1, $2, 'bij', $3, $4, $5, 'pending', $6, $7, $8, 'investor')`,
+         values ($1, $2, 'bij', $3, $4, $5, $6, 'pending', $7, $8, $9, 'investor')`,
         [
           newId(),
           line.pot_id,
           line.amount_eur.toFixed(2),
           note,
           date,
+          `${contributionMonth}-01`,
           userId,
           groupId,
           investorId,

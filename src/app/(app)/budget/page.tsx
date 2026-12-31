@@ -7,6 +7,8 @@ import {
   EXPECTED_COST_EUR,
   EXPECTED_INCOME_EUR,
   MONTHLY_INCOME_EUR,
+  amsterdamToday,
+  defaultContributionMonth,
   ensureLocalFinanceAdmins,
   isFinanceAdmin,
   listBudgetBookings,
@@ -153,7 +155,7 @@ export default async function BudgetPage() {
         </p>
       </section>
 
-      <BudgetPayStatus rows={payStatus} year={BUDGET_YEAR} />
+      <BudgetPayStatus rows={payStatus} />
 
       <BudgetBookingsPanel
         pots={pots.map((pot) => ({
@@ -166,6 +168,7 @@ export default async function BudgetPage() {
         bookings={bookings}
         canBook={canBook}
         userId={user.id}
+        defaultMonth={defaultContributionMonth(amsterdamToday())}
       />
     </div>
   );

@@ -18,7 +18,9 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import type { BudgetBooking } from "@/lib/budget-pots";
 import {
+  CONTRIBUTION_MONTHS,
   MONTHLY_INVESTOR_EUR,
+  contributionMonthLabel,
   groupBudgetBookings,
   splitAcrossPots,
 } from "@/lib/budget-split";
@@ -38,12 +40,14 @@ export function BudgetBookingsPanel({
   bookings,
   canBook,
   userId,
+  defaultMonth,
 }: {
   pots: PotOption[];
   investors: InvestorOption[];
   bookings: BudgetBooking[];
   canBook: boolean;
   userId: string;
+  defaultMonth: string;
 }) {
   const router = useRouter();
   const today = useMemo(() => new Date().toISOString().slice(0, 10), []);
@@ -53,6 +57,7 @@ export function BudgetBookingsPanel({
   const [amount, setAmount] = useState(String(MONTHLY_INVESTOR_EUR));
   const [description, setDescription] = useState("");
   const [date, setDate] = useState(today);
+  const [contributionMonth, setContributionMonth] = useState(defaultMonth);
   const [busy, setBusy] = useState(false);
 
   const amountNumber = Number(amount.replace(",", "."));
@@ -75,6 +80,7 @@ export function BudgetBookingsPanel({
               amount_eur: amountNumber,
               description,
               booking_date: date,
+              contribution_month: contributionMonth,
             }
           : {
               kind: "af",
@@ -124,9 +130,10 @@ export function BudgetBookingsPanel({
     <section className="mb-8 rounded-2xl border bg-card/90 p-4 shadow-sm sm:p-5">
       <h2 className="font-heading text-xl font-semibold">Budgetboekingen</h2>
       <p className="mt-1 text-sm text-muted-foreground">
-        Inboeken gaat per investeerder. Het bedrag, standaard {money(MONTHLY_INVESTOR_EUR, "EUR")},
-        wordt vanzelf over de potjes verdeeld. Afboeken gaat per potje. De kasstand blijft gelijk.
-        Een boeking telt pas mee na goedkeuring door de andere financiële admin.
+        Inboeken gaat per investeerder. Kies de maand waarvoor de bijdrage is; die maand staat daarna
+        in het betalingsoverzicht. Het bedrag, standaard {money(MONTHLY_INVESTOR_EUR, "EUR")}, wordt
+        vanzelf over de potjes verdeeld. Afboeken gaat per potje. De kasstand blijft gelijk. Een
+        boeking telt pas mee na goedkeuring door de andere financiële admin.
       </p>
 
       {canBook ? (
@@ -206,6 +213,27 @@ export function BudgetBookingsPanel({
               required
             />
           </div>
+          {mode === "bij" ? (
+            <div className="grid gap-1.5">
+              <Label htmlFor="budget-month">Voor welke maand</Label>
+              <Select value={contributionMonth} onValueChange={setContributionMonth}>
+                <SelectTrigger id="budget-month" className="w-full">
+                  <SelectValue placeholder="Kies een maand" />
+                </SelectTrigger>
+                <SelectContent>
+                  {CONTRIBUTION_MONTHS.map((month) => (
+                    <SelectItem key={month.key} value={month.key}>
+                      {month.key === "2026-12"
+                        ? "December 2026"
+                        : month.key === "2027-12"
+                          ? "December 2027"
+                          : `${month.label} 2027`}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          ) : null}
           <div className="grid gap-1.5 md:col-span-2">
             <Label htmlFor="budget-note">Toelichting</Label>
             <Textarea
@@ -214,7 +242,7 @@ export function BudgetBookingsPanel({
               onChange={(event) => setDescription(event.target.value)}
               placeholder={
                 mode === "bij"
-                  ? "Bijvoorbeeld: maandbijdrage januari"
+                  ? "Bijvoorbeeld: maandbijdrage december 2026"
                   : "Bijvoorbeeld: watertank"
               }
               rows={2}
@@ -268,6 +296,9 @@ export function BudgetBookingsPanel({
                   <p className="font-medium">
                     {group.direction === "bij" ? "In" : "Af"} {money(group.amount_eur, "EUR")}
                     {group.investor_name ? ` · ${group.investor_name}` : ""}
+                    {group.direction === "bij" && group.contribution_month
+                      ? ` · ${contributionMonthLabel(group.contribution_month.slice(0, 7))}`
+                      : ""}
                     {group.direction === "af" ? ` · ${group.lines[0]?.pot_label ?? ""}` : ""}
                   </p>
                   <p className="text-sm text-muted-foreground">

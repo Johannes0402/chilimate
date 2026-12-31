@@ -1,4 +1,10 @@
-import { MONTHLY_INVESTOR_EUR } from "@/lib/budget-split";
+import {
+  CONTRIBUTION_MONTHS,
+  MONTHLY_INVESTOR_EUR,
+  contributionMonthFromDate,
+  contributionMonthsDue,
+  coverContributionMonths,
+} from "@/lib/budget-split";
 import { sql } from "@/lib/db";
 import { num } from "@/lib/format";
 
@@ -22,6 +28,7 @@ export type BudgetBooking = {
   amount_eur: string;
   description: string;
   booking_date: string;
+  contribution_month: string | null;
   status: "pending" | "approved" | "rejected";
   created_by: string | null;
   created_by_name: string | null;
@@ -39,6 +46,7 @@ export type BudgetBookingGroup = {
   amount_eur: number;
   description: string;
   booking_date: string;
+  contribution_month: string | null;
   status: "pending" | "approved" | "rejected";
   created_by: string | null;
   created_by_name: string | null;
@@ -55,6 +63,12 @@ export type InvestorPayStatus = {
   months_paid: number;
   months_due: number;
   status: "op_tijd" | "achter" | "vooruit" | "nog_niet";
+  months: Array<{
+    key: string;
+    label: string;
+    paid: boolean;
+    due: boolean;
+  }>;
 };
 
 export const BUDGET_YEAR = 2027;
@@ -62,7 +76,15 @@ export const EXPECTED_INCOME_EUR = 14400;
 export const MONTHLY_INCOME_EUR = 1200;
 export const EXPECTED_COST_EUR = 12810;
 
-export { MONTHLY_INVESTOR_EUR, groupBudgetBookings, monthLabels, splitAcrossPots } from "@/lib/budget-split";
+export {
+  CONTRIBUTION_MONTHS,
+  MONTHLY_INVESTOR_EUR,
+  contributionMonthLabel,
+  defaultContributionMonth,
+  isContributionMonth,
+  groupBudgetBookings,
+  splitAcrossPots,
+} from "@/lib/budget-split";
 
 export function amsterdamToday(now = new Date()) {
   return new Intl.DateTimeFormat("en-CA", {
@@ -73,12 +95,9 @@ export function amsterdamToday(now = new Date()) {
   }).format(now);
 }
 
-/** Months of the budget year that have already started, Amsterdam time. */
-export function monthsDueInYear(year: number, today = amsterdamToday()) {
-  const [y, m] = today.split("-").map(Number);
-  if (y < year) return 0;
-  if (y > year) return 12;
-  return m;
+/** Contribution months that have already started, from December 2026. */
+export function monthsDueInYear(_year: number, today = amsterdamToday()) {
+  return contributionMonthsDue(today);
 }
 
 /** Local PGlite has no production user ids; any local admin may book so the page can be tried. */
@@ -129,7 +148,7 @@ export async function listBudgetPots(year = BUDGET_YEAR): Promise<BudgetPot[]> {
 export async function listBudgetBookings(year = BUDGET_YEAR): Promise<BudgetBooking[]> {
   return sql<BudgetBooking>(
     `select b.id, b.pot_id, p.label as pot_label, b.direction, b.amount_eur,
-            b.description, b.booking_date::text, b.status, b.created_by,
+            b.description, b.booking_date::text, b.contribution_month::text, b.status, b.created_by,
             maker.name as created_by_name, approver.name as approved_by_name,
             b.created_at, b.group_id, b.investor_id, inv.display_name as investor_name,
             coalesce(b.source, 'pot') as source
@@ -158,28 +177,43 @@ export async function listInvestorPayStatus(
   const paid = await sql<{
     investor_id: string;
     status: string;
+    contribution_month: string | null;
+    booking_date: string;
     total: string;
   }>(
-    `select b.investor_id, b.status, coalesce(sum(b.amount_eur), 0)::text as total
+    `select b.investor_id, b.status,
+            coalesce(b.contribution_month, b.booking_date)::text as contribution_month,
+            b.booking_date::text as booking_date,
+            coalesce(sum(b.amount_eur), 0)::text as total
      from budget_bookings b
      join budget_pots p on p.id = b.pot_id
      where b.investor_id is not null
        and b.direction = 'bij'
        and b.status in ('approved', 'pending')
        and p.year = $1
-     group by b.investor_id, b.status`,
+     group by b.investor_id, b.status, coalesce(b.contribution_month, b.booking_date), b.booking_date`,
     [year],
   );
   const approved = new Map<string, number>();
   const pending = new Map<string, number>();
+  const approvedByMonth = new Map<string, Array<{ month: string; amount: number }>>();
   for (const row of paid) {
-    const map = row.status === "approved" ? approved : pending;
-    map.set(row.investor_id, (map.get(row.investor_id) ?? 0) + num(row.total));
+    const amount = num(row.total);
+    if (row.status === "pending") {
+      pending.set(row.investor_id, (pending.get(row.investor_id) ?? 0) + amount);
+      continue;
+    }
+    approved.set(row.investor_id, (approved.get(row.investor_id) ?? 0) + amount);
+    const month = contributionMonthFromDate(row.contribution_month || row.booking_date);
+    const list = approvedByMonth.get(row.investor_id) ?? [];
+    list.push({ month, amount });
+    approvedByMonth.set(row.investor_id, list);
   }
   const expected = monthsDue * MONTHLY_INVESTOR_EUR;
   return investors.map((investor) => {
     const paidEur = approved.get(investor.id) ?? 0;
     const monthsPaid = MONTHLY_INVESTOR_EUR > 0 ? paidEur / MONTHLY_INVESTOR_EUR : 0;
+    const covered = coverContributionMonths(approvedByMonth.get(investor.id) ?? []);
     let status: InvestorPayStatus["status"] = "nog_niet";
     if (monthsDue === 0) status = paidEur > 0 ? "vooruit" : "nog_niet";
     else if (paidEur + 0.009 >= expected && paidEur > expected + 0.009) status = "vooruit";
@@ -194,6 +228,12 @@ export async function listInvestorPayStatus(
       months_paid: monthsPaid,
       months_due: monthsDue,
       status,
+      months: CONTRIBUTION_MONTHS.map((month, index) => ({
+        key: month.key,
+        label: month.label,
+        paid: covered[index] + 0.009 >= MONTHLY_INVESTOR_EUR,
+        due: index < monthsDue,
+      })),
     };
   });
 }
