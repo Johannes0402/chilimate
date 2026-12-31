@@ -15,7 +15,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { getSessionUser } from "@/lib/auth";
-import { categoryLabel, eurToUsd, money, formatAmsterdamDeadline, formatDate, num } from "@/lib/format";
+import { categoryLabel, eurToUsd, money, formatAmsterdamDeadline, formatDate, num, usdToEur } from "@/lib/format";
 import { openCommunityClaimBalances } from "@/lib/open-community-claims";
 import { processProposalJobs } from "@/lib/proposal-jobs";
 import {
@@ -71,8 +71,11 @@ export default async function DashboardPage() {
     claimPaid,
     dueSettings.fx.eurUsd,
   );
+  const kasboekEur = usdToEur(stats.kasboekBalance, rates);
   const budgetUsd = eurToUsd(stats.budgetEur, rates);
-  const kasstand = stats.kasboekBalance + budgetUsd;
+  const kasstandUsd = stats.kasboekBalance + budgetUsd;
+  const kasstandEur = kasboekEur == null ? null : kasboekEur + stats.budgetEur;
+  const kasboekEurLabel = kasboekEur == null ? "—" : money(kasboekEur, "EUR");
 
   return (
     <div>
@@ -142,10 +145,10 @@ export default async function DashboardPage() {
       <div className="mb-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
           label="Kasstand"
-          value={money(kasstand)}
-          detail={`Kasboek ${money(stats.kasboekBalance)} · budget ${money(stats.budgetEur, "EUR")} (≈ ${money(budgetUsd)})`}
+          value={kasstandEur == null ? "—" : money(kasstandEur, "EUR")}
+          detail={`≈ ${money(kasstandUsd)} live · Kasboek ${kasboekEurLabel} (≈ ${money(stats.kasboekBalance)}) · budget ${money(stats.budgetEur, "EUR")}`}
           tone="lake"
-          hint="Goedgekeurde kas-inkomsten min kas-uitgaven, plus het saldo van de budgetpotjes. Maandbijdragen op de budgetpagina tellen meteen mee. Een goedgekeurde afboeking uit een potje verlaagt de kasstand. Het budgetbedrag staat in euro en wordt voor de kasstand omgerekend met de live koers. Voorgeschoten bedragen tellen niet mee. In het kasboek vink je af wanneer zo'n voorschot is terugbetaald; dat vinkje wijzigt de kasstand niet."
+          hint="Goedgekeurde kas-inkomsten min kas-uitgaven, plus het saldo van de budgetpotjes. De kasstand staat in euro. Het kasboek staat in dollar en wordt omgerekend met de live koers. Maandbijdragen op de budgetpagina tellen meteen mee. Een goedgekeurde afboeking uit een potje verlaagt de kasstand. Voorgeschoten bedragen tellen niet mee. In het kasboek vink je af wanneer zo'n voorschot is terugbetaald; dat vinkje wijzigt de kasstand niet."
         />
         <StatCard
           label="Totale inleg"

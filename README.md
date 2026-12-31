@@ -4,7 +4,7 @@ Webportaal voor de Chilamate / New Earth community op Ometepe: gedeeld overzicht
 
 ## Wat zit erin
 
-- **Dashboard** met kasstand, inleg, openstaande bedragen en hero-foto van Ometepe. De kasstand is het kasboeksaldo plus het goedgekeurde saldo van de budgetpotjes. Euro wordt omgerekend met de live koers. Op de kaart staat het kasboek en het budget apart.
+- **Dashboard** met kasstand, inleg, openstaande bedragen en hero-foto van Ometepe. De kasstand is het kasboeksaldo plus het goedgekeurde saldo van de budgetpotjes, in euro. Het dollarbedrag staat eronder ter referentie, met de live koers. Op de kaart staat het kasboek en het budget apart.
 - **Investeerders** — target vs gestort kapitaal, in euro. De dollarkoers staat eronder ter referentie. Bij een nieuwe unit koppel je meteen de personen met naam en e-mailadres, zodat het stemrecht klopt. Een bestaand account wordt gekoppeld; een nieuw e-mailadres krijgt een lid-account met een tijdelijk wachtwoord.
 - **Jaarbijdrage** — vanaf 2026: **€2.400 / jaar** per investeerder (of **/12** maandelijks; USD via live koers)
 - **Budget** — potjes 2027 met het verwachte jaarbedrag, de maandelijkse toedeling uit de community-inleg en het huidige saldo. Alle potjes starten op € 0. Johannes en Ferry boeken de maandbijdrage per investeerder in; die wordt verdeeld over de potjes. Afboeken gaat per potje. De andere financiële admin keurt goed. Op de pagina staat wie op tijd heeft betaald en wie achterligt. Goedgekeurde budgetboekingen tellen mee in de kasstand op de homepage. De oude pagina Rekeningen stuurt door naar Budget.
