@@ -128,9 +128,9 @@ async function createInvestorDeposit(
     for (const line of split) {
       await sql(
         `insert into budget_bookings
-          (id, pot_id, direction, amount_eur, description, booking_date, contribution_month, status, created_by,
-           group_id, investor_id, source)
-         values ($1, $2, 'bij', $3, $4, $5, $6, 'pending', $7, $8, $9, 'investor')`,
+          (id, pot_id, direction, amount_eur, description, booking_date, contribution_month, status,
+           created_by, approved_by, approved_at, group_id, investor_id, source)
+         values ($1, $2, 'bij', $3, $4, $5, $6, 'approved', $7, $7, now(), $8, $9, 'investor')`,
         [
           newId(),
           line.pot_id,
@@ -145,7 +145,7 @@ async function createInvestorDeposit(
       );
     }
   } catch (error) {
-    await sql("delete from budget_bookings where group_id = $1 and status = 'pending'", [groupId]);
+    await sql("delete from budget_bookings where group_id = $1", [groupId]);
     throw error;
   }
 

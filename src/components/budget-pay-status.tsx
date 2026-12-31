@@ -13,9 +13,8 @@ export function BudgetPayStatus({ rows }: { rows: InvestorPayStatus[] }) {
       <p className="mt-1 text-sm text-muted-foreground">
         Elke investeerder legt {money(MONTHLY_INVESTOR_EUR, "EUR")} per maand in, van december 2026
         tot en met december 2027. Bij het inboeken kies je voor welke maand de bijdrage is. Een maand
-        kleurt groen na een goedgekeurde inboeking van die maand. Een hoger bedrag schuift door naar
-        de volgende maanden. Wie minder heeft ingeboekt dan de maanden die al begonnen zijn, staat
-        als achter.
+        kleurt groen zodra die bijdrage is ingeboekt. Een hoger bedrag schuift door naar de volgende
+        maanden. Wie minder heeft ingeboekt dan de maanden die al begonnen zijn, staat als achter.
       </p>
       <p className="mt-2 text-sm">
         {rows[0]?.months_due === 0

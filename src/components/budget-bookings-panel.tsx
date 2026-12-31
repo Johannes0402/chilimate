@@ -101,7 +101,11 @@ export function BudgetBookingsPanel({
       toast.error(result.data.error || "Opslaan mislukt.");
       return;
     }
-    toast.success("Budgetboeking ingediend. De andere financiële admin moet die nog keuren.");
+    toast.success(
+      mode === "bij"
+        ? "Maandbijdrage ingeboekt."
+        : "Afboeking ingediend. De andere financiële admin moet die nog keuren.",
+    );
     setDescription("");
     if (mode === "af") setAmount("");
     router.refresh();
@@ -132,8 +136,8 @@ export function BudgetBookingsPanel({
       <p className="mt-1 text-sm text-muted-foreground">
         Inboeken gaat per investeerder. Kies de maand waarvoor de bijdrage is; die maand staat daarna
         in het betalingsoverzicht. Het bedrag, standaard {money(MONTHLY_INVESTOR_EUR, "EUR")}, wordt
-        vanzelf over de potjes verdeeld. Afboeken gaat per potje. De kasstand blijft gelijk. Een
-        boeking telt pas mee na goedkeuring door de andere financiële admin.
+        vanzelf over de potjes verdeeld en telt meteen mee. Afboeken gaat per potje en telt pas mee
+        na goedkeuring door de andere financiële admin. De kasstand blijft gelijk.
       </p>
 
       {canBook ? (
@@ -319,7 +323,9 @@ export function BudgetBookingsPanel({
                     {group.status === "pending"
                       ? "Te keuren"
                       : group.status === "approved"
-                        ? "Goedgekeurd"
+                        ? group.direction === "bij"
+                          ? "Ingeboekt"
+                          : "Goedgekeurd"
                         : "Afgewezen"}
                   </Badge>
                   {canBook && group.status === "pending" && !own ? (
