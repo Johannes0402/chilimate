@@ -1,3 +1,4 @@
+import { approvedBudgetBalanceEur } from "./budget-pots";
 import { sql } from "./db";
 import { toUsd } from "./format";
 import { ensureSeeded } from "./seed";
@@ -193,13 +194,16 @@ export async function dashboardStats() {
     return sum + (gap > 0 ? gap : 0);
   }, 0);
 
-  const kas =
+  const kasboek =
     Number(cashIn?.total ?? 0) - Number(cashOut?.total ?? 0);
+  const budgetEur = await approvedBudgetBalanceEur();
 
   return {
     totalContributed,
     totalSpent: Number(allOut?.total ?? 0),
-    kasBalance: kas,
+    kasboekBalance: kasboek,
+    budgetEur,
+    kasBalance: kasboek,
     pendingCount: Number(pending?.count ?? 0),
     openInleg,
     investorCount: investors.length,

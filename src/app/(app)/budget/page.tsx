@@ -57,7 +57,7 @@ export default async function BudgetPage() {
           value={money(EXPECTED_COST_EUR, "EUR")}
           note="Middenwaarde € 12.185 – € 13.435"
         />
-        <SummaryCard label="Nu in de potjes" value={money(inPots, "EUR")} note="Alleen goedgekeurde boekingen" />
+        <SummaryCard label="Nu in de potjes" value={money(inPots, "EUR")} note="Telt mee in de kasstand" />
       </div>
 
       <section className="mb-6 rounded-2xl border bg-card/90 p-4 shadow-sm sm:p-5">

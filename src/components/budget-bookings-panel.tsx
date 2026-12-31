@@ -137,7 +137,7 @@ export function BudgetBookingsPanel({
         Inboeken gaat per investeerder. Kies de maand waarvoor de bijdrage is; die maand staat daarna
         in het betalingsoverzicht. Het bedrag, standaard {money(MONTHLY_INVESTOR_EUR, "EUR")}, wordt
         vanzelf over de potjes verdeeld en telt meteen mee. Afboeken gaat per potje en telt pas mee
-        na goedkeuring door de andere financiële admin. De kasstand blijft gelijk.
+        na goedkeuring door de andere financiële admin. Beide tellen mee in de kasstand op de homepage.
       </p>
 
       {canBook ? (

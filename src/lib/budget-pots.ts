@@ -238,6 +238,21 @@ export async function listInvestorPayStatus(
   });
 }
 
+/** Net euro balance of approved budget deposits and withdrawals. */
+export async function approvedBudgetBalanceEur() {
+  const rows = await sql<{ balance: string }>(
+    `select coalesce(sum(
+       case
+         when status = 'approved' and direction = 'bij' then amount_eur
+         when status = 'approved' and direction = 'af' then -amount_eur
+         else 0
+       end
+     ), 0)::text as balance
+     from budget_bookings`,
+  );
+  return num(rows[0]?.balance ?? 0);
+}
+
 export async function approvedPotBalance(potId: string) {
   const rows = await sql<{ balance: string }>(
     `select coalesce(sum(

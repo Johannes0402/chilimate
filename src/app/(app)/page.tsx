@@ -71,6 +71,8 @@ export default async function DashboardPage() {
     claimPaid,
     dueSettings.fx.eurUsd,
   );
+  const budgetUsd = eurToUsd(stats.budgetEur, rates);
+  const kasstand = stats.kasboekBalance + budgetUsd;
 
   return (
     <div>
@@ -140,9 +142,10 @@ export default async function DashboardPage() {
       <div className="mb-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
           label="Kasstand"
-          value={money(stats.kasBalance)}
+          value={money(kasstand)}
+          detail={`Kasboek ${money(stats.kasboekBalance)} · budget ${money(stats.budgetEur, "EUR")} (≈ ${money(budgetUsd)})`}
           tone="lake"
-          hint="Goedgekeurde kas-inkomsten min kas-uitgaven, inclusief geboekte maand-/jaarbijdragen. Voorgeschoten bedragen tellen niet mee in de kasstand. In het kasboek vink je af wanneer zo'n voorschot is terugbetaald; dat vinkje wijzigt de kasstand niet."
+          hint="Goedgekeurde kas-inkomsten min kas-uitgaven, plus het saldo van de budgetpotjes. Maandbijdragen op de budgetpagina tellen meteen mee. Een goedgekeurde afboeking uit een potje verlaagt de kasstand. Het budgetbedrag staat in euro en wordt voor de kasstand omgerekend met de live koers. Voorgeschoten bedragen tellen niet mee. In het kasboek vink je af wanneer zo'n voorschot is terugbetaald; dat vinkje wijzigt de kasstand niet."
         />
         <StatCard
           label="Totale inleg"
