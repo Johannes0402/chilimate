@@ -19,8 +19,10 @@ export function BudgetPayStatus({
       <p className="mt-1 text-sm text-muted-foreground">
         Elke investeerder legt {euroThenUsd(MONTHLY_INVESTOR_EUR, rates)} per maand in, van december 2026
         tot en met december 2027. Bij het inboeken kies je voor welke maand de bijdrage is. Een maand
-        kleurt groen zodra die bijdrage is ingeboekt. Een hoger bedrag schuift door naar de volgende
-        maanden. Wie minder heeft ingeboekt dan de maanden die al begonnen zijn, staat als achter.
+        kleurt groen zodra die bijdrage is ingeboekt, of als die maand zonder boeking op betaald is
+        gezet. Een hoger bedrag schuift door naar de volgende maanden. Wie een begonnen maand nog
+        open heeft, staat als achter. Een markering zonder boeking telt niet mee in het ingeboekte
+        bedrag, de potjes of de kasstand.
       </p>
       <p className="mt-2 text-sm">
         {rows[0]?.months_due === 0
@@ -42,6 +44,11 @@ export function BudgetPayStatus({
                     {row.months_due > 0 ? ` · verwacht ${euroThenUsd(row.expected_eur, rates)}` : ""}
                     {row.pending_eur > 0 ? ` · ${euroThenUsd(row.pending_eur, rates)} te keuren` : ""}
                   </p>
+                  {row.marked_labels.length > 0 ? (
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      {row.marked_labels.join(", ")} staat op betaald, zonder boeking.
+                    </p>
+                  ) : null}
                 </div>
                 <StatusBadge status={row.status} />
               </div>
@@ -57,7 +64,7 @@ export function BudgetPayStatus({
                           : "rounded-md bg-muted px-1.5 py-0.5 text-xs text-muted-foreground"
                     }
                   >
-                    {month.label}
+                    {month.marked ? `${month.label} · zonder boeking` : month.label}
                   </span>
                 ))}
               </div>

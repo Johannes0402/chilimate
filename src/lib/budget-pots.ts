@@ -68,7 +68,9 @@ export type InvestorPayStatus = {
     label: string;
     paid: boolean;
     due: boolean;
+    marked: boolean;
   }>;
+  marked_labels: string[];
 };
 
 export const BUDGET_YEAR = 2027;
@@ -209,16 +211,40 @@ export async function listInvestorPayStatus(
     list.push({ month, amount });
     approvedByMonth.set(row.investor_id, list);
   }
+  const marks = await sql<{ investor_id: string; contribution_month: string }>(
+    `select investor_id, contribution_month::text as contribution_month
+     from budget_month_marks`,
+  );
+  const markedByInvestor = new Map<string, Set<string>>();
+  for (const row of marks) {
+    const set = markedByInvestor.get(row.investor_id) ?? new Set<string>();
+    set.add(row.contribution_month.slice(0, 7));
+    markedByInvestor.set(row.investor_id, set);
+  }
   const expected = monthsDue * MONTHLY_INVESTOR_EUR;
   return investors.map((investor) => {
     const paidEur = approved.get(investor.id) ?? 0;
     const monthsPaid = MONTHLY_INVESTOR_EUR > 0 ? paidEur / MONTHLY_INVESTOR_EUR : 0;
     const covered = coverContributionMonths(approvedByMonth.get(investor.id) ?? []);
+    const marked = markedByInvestor.get(investor.id) ?? new Set<string>();
+    const months = CONTRIBUTION_MONTHS.map((month, index) => {
+      const booked = covered[index] + 0.009 >= MONTHLY_INVESTOR_EUR;
+      const markedPaid = marked.has(month.key);
+      return {
+        key: month.key,
+        label: month.label,
+        paid: booked || markedPaid,
+        due: index < monthsDue,
+        marked: markedPaid && !booked,
+      };
+    });
+    const unpaidDue = months.some((month) => month.due && !month.paid);
+    const paidAhead = months.some((month, index) => index >= monthsDue && month.paid);
     let status: InvestorPayStatus["status"] = "nog_niet";
-    if (monthsDue === 0) status = paidEur > 0 ? "vooruit" : "nog_niet";
-    else if (paidEur + 0.009 >= expected && paidEur > expected + 0.009) status = "vooruit";
-    else if (paidEur + 0.009 >= expected) status = "op_tijd";
-    else status = "achter";
+    if (monthsDue === 0) status = paidEur > 0 || months.some((month) => month.paid) ? "vooruit" : "nog_niet";
+    else if (unpaidDue) status = "achter";
+    else if (paidAhead || paidEur > expected + 0.009) status = "vooruit";
+    else status = "op_tijd";
     return {
       investor_id: investor.id,
       display_name: investor.display_name,
@@ -228,12 +254,8 @@ export async function listInvestorPayStatus(
       months_paid: monthsPaid,
       months_due: monthsDue,
       status,
-      months: CONTRIBUTION_MONTHS.map((month, index) => ({
-        key: month.key,
-        label: month.label,
-        paid: covered[index] + 0.009 >= MONTHLY_INVESTOR_EUR,
-        due: index < monthsDue,
-      })),
+      months,
+      marked_labels: months.filter((month) => month.marked).map((month) => month.label),
     };
   });
 }
